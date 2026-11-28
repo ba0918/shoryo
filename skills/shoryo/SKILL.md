@@ -111,9 +111,10 @@ measure — and give it as `observed`. When you cannot verify it, ask the questi
 A term-confirmation question, which shows your reading of the person's words so they can correct
 it, keeps your reading as the recommendation, with `inference` and a note quoting the words.
 
-On the screen an `observed` recommendation starts selected; an `inference` one is marked but
-not selected, so the person chooses before stamping, and a question with `no_recommendation`
-starts with nothing selected.
+On the screen an `observed` recommendation starts selected. On a human question an `inference`
+one is marked but not selected, so the person chooses before stamping, and a question with
+`no_recommendation` starts with nothing selected. A provisional question starts with its
+recommendation selected and pre-approved whatever its basis.
 
 ### What each consequence says
 
