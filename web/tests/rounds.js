@@ -10,7 +10,14 @@ export function option(text, recommended, extra = {}) {
   };
 }
 
-export function question(id, text, { cls = "human", premises = [], options } = {}) {
+/// A basis naming something read in this session, so the recommendation starts selected.
+export const observed = { kind: "observed", note: "Read in the project's README." };
+
+/// A question as the agent writes it. A question with a recommended option rests on `basis`
+/// (observed unless given); one without rests on nothing and carries `noRecommendation`.
+export function question(id, text, { cls = "human", premises = [], options, basis = observed, noRecommendation } = {}) {
+  const chosen = options ?? [option(`${id} yes`, true), option(`${id} no`, false)];
+  const recommended = chosen.some((o) => o.recommended);
   return {
     id,
     text,
@@ -18,7 +25,9 @@ export function question(id, text, { cls = "human", premises = [], options } = {
     why_now: `Later questions rest on ${id}.`,
     premises,
     background: [{ type: "text", body: `Background for ${id}: the terms it uses.` }],
-    options: options ?? [option(`${id} yes`, true), option(`${id} no`, false)],
+    options: chosen,
+    ...(recommended ? { recommendation_basis: basis } : {}),
+    ...(noRecommendation ? { no_recommendation: noRecommendation } : {}),
   };
 }
 

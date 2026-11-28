@@ -8,8 +8,9 @@ use serde::Deserialize;
 
 use crate::ids::{DecisionId, QuestionId};
 use crate::state::{
-    Answer, Choice, Class, Decision, DecisionChange, DecisionContent, Delegated, Fix, NodeRef,
-    Origin, Question, Rejected, ReviewConclusion, Revision, Round, RoundRecords, Topic, Undecided,
+    Answer, BasisKind, Choice, Class, Decision, DecisionChange, DecisionContent, Delegated, Fix,
+    NoRecommendation, NodeRef, Origin, Question, RecommendationBasis, Rejected, ReviewConclusion,
+    Revision, Round, RoundRecords, Topic, Undecided,
 };
 
 /// A round as the agent writes it.
@@ -54,6 +55,8 @@ pub struct QuestionInput {
     #[serde(default)]
     pub background: Vec<crate::Part>,
     pub options: Vec<Choice>,
+    pub no_recommendation: Option<NoRecommendation>,
+    pub recommendation_basis: Option<RecommendationBasis>,
     pub reasks: Option<QuestionId>,
 }
 
@@ -120,6 +123,24 @@ pub enum RoundRefusal {
         question: QuestionId,
         count: usize,
     },
+    ProvisionalWithoutRecommendation {
+        question: QuestionId,
+    },
+    NoRecommendationOnProvisional {
+        question: QuestionId,
+    },
+    MissingNoRecommendation {
+        question: QuestionId,
+    },
+    BasisWithoutRecommendation {
+        question: QuestionId,
+    },
+    NoRecommendationWithRecommendation {
+        question: QuestionId,
+    },
+    MissingRecommendationBasis {
+        question: QuestionId,
+    },
     MissingConsequence {
         question: QuestionId,
         option: usize,
@@ -143,7 +164,39 @@ impl fmt::Display for RoundRefusal {
             }
             Self::RecommendedCount { question, count } => write!(
                 f,
-                "question {question} has {count} recommended options; it needs exactly one"
+                "question {question} has {count} recommended options; mark only one as recommended"
+            ),
+            Self::ProvisionalWithoutRecommendation { question } => write!(
+                f,
+                "provisional question {question} has no recommended option; mark exactly one, \
+                 or make it a human question with no_recommendation"
+            ),
+            Self::NoRecommendationOnProvisional { question } => write!(
+                f,
+                "provisional question {question} has no_recommendation; a provisional question \
+                 always has a recommendation, so remove no_recommendation or make it a human \
+                 question without a recommended option"
+            ),
+            Self::MissingNoRecommendation { question } => write!(
+                f,
+                "human question {question} has no recommended option; give no_recommendation \
+                 with a non-blank reason and verify (what to read, prototype or measure), or \
+                 mark one option recommended and give recommendation_basis"
+            ),
+            Self::BasisWithoutRecommendation { question } => write!(
+                f,
+                "question {question} has recommendation_basis but no recommended option; mark \
+                 the recommended option, or replace recommendation_basis with no_recommendation"
+            ),
+            Self::NoRecommendationWithRecommendation { question } => write!(
+                f,
+                "question {question} has a recommended option and no_recommendation; remove \
+                 one of them"
+            ),
+            Self::MissingRecommendationBasis { question } => write!(
+                f,
+                "question {question} needs recommendation_basis with kind \"observed\" or \
+                 \"inference\" and a non-blank note saying what the recommendation rests on"
             ),
             Self::MissingConsequence { question, option } => write!(
                 f,
@@ -262,13 +315,7 @@ impl Topic {
                     question: question.id.clone(),
                 });
             }
-            let count = question.options.iter().filter(|o| o.recommended).count();
-            if count != 1 {
-                return Err(RoundRefusal::RecommendedCount {
-                    question: question.id.clone(),
-                    count,
-                });
-            }
+            check_recommendation(question)?;
             if let Some(option) = question
                 .options
                 .iter()
@@ -359,14 +406,80 @@ impl Topic {
     }
 }
 
+/// Whether the question has a recommendation, and what it says about it, agree with its class
+/// (`docs/spec/server.md`, "ラウンドを出す").
+fn check_recommendation(question: &QuestionInput) -> Result<(), RoundRefusal> {
+    let id = || question.id.clone();
+    let count = question.options.iter().filter(|o| o.recommended).count();
+    if count > 1 {
+        return Err(RoundRefusal::RecommendedCount {
+            question: id(),
+            count,
+        });
+    }
+    let recommended = count == 1;
+    let basis_note_blank = question
+        .recommendation_basis
+        .as_ref()
+        .is_some_and(|basis| blank(&basis.note));
+    match question.class {
+        Class::Provisional => {
+            if !recommended {
+                return Err(RoundRefusal::ProvisionalWithoutRecommendation { question: id() });
+            }
+            if question.no_recommendation.is_some() {
+                return Err(RoundRefusal::NoRecommendationOnProvisional { question: id() });
+            }
+            if basis_note_blank {
+                return Err(RoundRefusal::MissingRecommendationBasis { question: id() });
+            }
+        }
+        Class::Human if recommended => {
+            if question.no_recommendation.is_some() {
+                return Err(RoundRefusal::NoRecommendationWithRecommendation { question: id() });
+            }
+            if question.recommendation_basis.is_none() || basis_note_blank {
+                return Err(RoundRefusal::MissingRecommendationBasis { question: id() });
+            }
+        }
+        Class::Human => {
+            if question.recommendation_basis.is_some() {
+                return Err(RoundRefusal::BasisWithoutRecommendation { question: id() });
+            }
+            let explained = question
+                .no_recommendation
+                .as_ref()
+                .is_some_and(|none| !blank(&none.reason) && !blank(&none.verify));
+            if !explained {
+                return Err(RoundRefusal::MissingNoRecommendation { question: id() });
+            }
+        }
+    }
+    Ok(())
+}
+
+fn blank(text: &str) -> bool {
+    text.trim().is_empty()
+}
+
+/// The option a question starts with chosen: the recommendation, unless the person decides
+/// the question and the recommendation rests on inference only.
+fn preselected(
+    class: Class,
+    recommended: Option<usize>,
+    basis: Option<BasisKind>,
+) -> Option<usize> {
+    match (class, basis) {
+        (Class::Provisional, _) | (Class::Human, Some(BasisKind::Observed)) => recommended,
+        (Class::Human, Some(BasisKind::Inference) | None) => None,
+    }
+}
+
 fn new_question(input: QuestionInput) -> Question {
-    let recommended = input
-        .options
-        .iter()
-        .position(|option| option.recommended)
-        .expect("a round is applied only after each question is checked for one recommendation");
+    let recommended = input.options.iter().position(|option| option.recommended);
+    let basis = input.recommendation_basis.as_ref().map(|basis| basis.kind);
     Question {
-        answer: Answer::initial(recommended, input.class),
+        answer: Answer::initial(preselected(input.class, recommended, basis), input.class),
         id: input.id,
         text: input.text,
         class: input.class,
@@ -374,6 +487,8 @@ fn new_question(input: QuestionInput) -> Question {
         premises: input.premises,
         background: input.background,
         options: input.options,
+        no_recommendation: input.no_recommendation,
+        recommendation_basis: input.recommendation_basis,
         reasks: input.reasks,
     }
 }

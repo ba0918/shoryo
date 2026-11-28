@@ -28,7 +28,9 @@ refused, so a misspelt field name fails loudly instead of being ignored.
 | `why_now` | One line: why this is decided now. |
 | `premises` | Ids of the decisions this question rests on, most important first. Each must be in the records, or in this round's `records.decisions`. |
 | `background` | Ordered explanation parts with the terms/background needed to read the question; see `explanations.md`. |
-| `options` | The options, each `{ "text", "description", "recommended", "consequence" }`. Exactly one is `"recommended": true`; every `consequence` (この答えだと) is filled in. |
+| `options` | The options, each `{ "text", "description", "recommended", "consequence" }`. At most one is `"recommended": true` (a provisional question has exactly one); every `consequence` (この答えだと) is filled in. |
+| `recommendation_basis` | What the recommendation rests on: `{ "kind": "observed" \| "inference", "note" }`. Required on a human question with a recommended option, optional on a provisional one; `note` is never blank. See "What a recommendation rests on" below. |
+| `no_recommendation` | A human question with no recommended option: `{ "reason", "verify" }` — why you give none, and what would verify an answer (what to read, prototype or measure). Both are non-blank. Never on a provisional question, and never beside a recommended option. |
 | `reasks` | Optional: the id of the deferred question this one asks again. |
 
 Every option's `description` is also an explanation-part array, not a string. Its schema,
@@ -36,6 +38,37 @@ representation choices, defaults, finite bounds and rendering repair are in `exp
 
 Other (write my answer) is a system-provided answer method, not an entry in `options`.
 Do not add it to create a free-text field, recommend it, or write a consequence for it.
+
+### What a recommendation rests on
+
+- `observed`: something observed in this session — a file you read, a command you ran, a
+  measurement, current official documentation, or the person's own stated intent or decision
+  used as they stated it. The `note` names what was observed. Never write `observed` for
+  something you did not actually read, run or measure in this session.
+- `inference`: anything else — your own reasoning, what you remember, a report or handoff note
+  not checked at its source, or your interpretation of what the person's words mean. The
+  `note` says what it was inferred from.
+
+On a human question, the screen pre-selects an `observed` recommendation; an `inference`
+recommendation is marked but left unselected, and a question with `no_recommendation` starts
+with nothing selected. The person has to choose (or write their own answer, or defer) before
+stamping it. A provisional question always starts with its recommendation pre-approved.
+
+On a human question that shapes behaviour or design, do not give an `inference` recommendation.
+Verify first — read the code or documents, build a throwaway prototype, or measure — and give
+the recommendation as `observed`; or, when you cannot verify it, ask without a recommendation
+and say in `no_recommendation` why and what would verify an answer.
+
+A term-confirmation question — one that shows your reading of the person's words so they can
+correct it — keeps your reading as the recommendation, with `inference` and a note quoting the
+words it reads:
+
+```json
+"recommendation_basis": {
+  "kind": "inference",
+  "note": "My reading of \"kept somewhere I can read later\" in the original request."
+}
+```
 
 ### Records
 
@@ -65,9 +98,19 @@ it as an ordinary `submitted` event with no answers.
 ## Refusals
 
 `shoryo round` refuses the round, prints the reason and exits non-zero, leaving the screen as it
-was, when a question has not exactly one recommended option, an option has no consequence, a
-premise names an unknown decision, a question id was used before, or the previous round has not
-been sent. Fix the round and send it again.
+was, when:
+
+- a question has more than one recommended option, or a provisional question has none;
+- a human question has no recommended option and no `no_recommendation` with a non-blank
+  `reason` and `verify`;
+- a question has a recommended option and `no_recommendation`, or `recommendation_basis` and no
+  recommended option, or a provisional question has `no_recommendation`;
+- a human question has a recommended option but no `recommendation_basis`, or any basis has a
+  blank `note`;
+- an option has no consequence, a premise names an unknown decision, a question id was used
+  before, or the previous round has not been sent.
+
+Fix the round and send it again.
 
 ## Examples
 
@@ -99,7 +142,11 @@ A first round:
           "recommended": false,
           "consequence": "Reading the data needs that library or its tools."
         }
-      ]
+      ],
+      "recommendation_basis": {
+        "kind": "observed",
+        "note": "Ran jq on a sample state file in this session; it read every field with no other tool."
+      }
     },
     {
       "id": "q2",
@@ -121,15 +168,20 @@ A first round:
           "recommended": false,
           "consequence": "The file is topic.json in the topic's directory."
         }
-      ]
+      ],
+      "recommendation_basis": {
+        "kind": "inference",
+        "note": "Reasoned from what the file holds; any name keeps the same behaviour."
+      }
     }
   ],
   "finished_picture": "agent = Agent\nshoryo = shoryo\nstore = ? Where the data lives\n| agent | shoryo | store |\nagent -> shoryo : rounds\nshoryo -> agent : answers\nshoryo -> store : saves"
 }
 ```
 
-The next round, after the person sent the first one: the answers become records, and a new
-question rests on a decision made from them.
+The next round, after the person sent the first one: the answers become records, a new
+question rests on a decision made from them, and a question you could not verify is asked
+without a recommendation.
 
 ```json round
 {
@@ -155,7 +207,37 @@ question rests on a decision made from them.
           "recommended": false,
           "consequence": "A topic not opened for a month is gone."
         }
-      ]
+      ],
+      "recommendation_basis": {
+        "kind": "observed",
+        "note": "The person said in the conversation that shoryo must never delete data on its own."
+      }
+    },
+    {
+      "id": "q5",
+      "text": "Should shoryo warn when a topic's file grows large?",
+      "class": "human",
+      "why_now": "The file format is settled, so its size is the next thing that affects reading.",
+      "premises": ["d1"],
+      "background": [{"type":"text","body":"Every round adds its questions, answers and asks to the one file."}],
+      "options": [
+        {
+          "text": "No warning",
+          "description": [{"type":"text","body":"The file grows as the topic does."}],
+          "recommended": false,
+          "consequence": "A long topic is read as it is, however large it gets."
+        },
+        {
+          "text": "Warn above a size",
+          "description": [{"type":"text","body":"The screen shows a warning once the file passes a size."}],
+          "recommended": false,
+          "consequence": "A size limit has to be chosen and kept."
+        }
+      ],
+      "no_recommendation": {
+        "reason": "No topic file has been measured; whether size ever slows reading is unknown.",
+        "verify": "Write topics of 10, 50 and 200 rounds and time opening each on the screen."
+      }
     }
   ],
   "records": {
@@ -193,14 +275,16 @@ changed a decision, the review changed `d2`, and a point resting on `d1` is conf
       "options": [
         { "text": "Yes", "description": [{"type":"text","body":"Nothing else to change."}], "recommended": true, "consequence": "The workflow writes the specification." },
         { "text": "No", "description": [{"type":"text","body":"Something is still wrong."}], "recommended": false, "consequence": "Another review round follows." }
-      ]
+      ],
+      "recommendation_basis": { "kind": "observed", "note": "Every review request has a conclusion in this round." }
     }
   ],
   "records": {
     "decisions": [
       { "id": "d1", "name": "One JSON file", "text": "Each topic's data is one JSON file under ~/.local/share/shoryo/ on Linux.", "decided_by": { "question": "q1" } },
       { "id": "d2", "name": "topic.json", "text": "The file is called topic.json.", "decided_by": { "question": "q2" } },
-      { "id": "d3", "name": "Person deletes", "text": "Only the person deletes a topic's data.", "decided_by": { "question": "q3" } }
+      { "id": "d3", "name": "Person deletes", "text": "Only the person deletes a topic's data.", "decided_by": { "question": "q3" } },
+      { "id": "d5", "name": "No size warning", "text": "shoryo shows no warning about a topic file's size.", "decided_by": { "question": "q5" } }
     ],
     "delegated": [
       { "text": "The JSON field names", "reason": "Any names keep the same behaviour." }

@@ -101,9 +101,52 @@ pub struct Question {
     #[serde(default)]
     pub background: Vec<Part>,
     pub options: Vec<Choice>,
+    /// Why the question has no recommended option; only a human question can lack one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub no_recommendation: Option<NoRecommendation>,
+    /// 推奨の根拠: what the recommended option rests on.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub recommendation_basis: Option<RecommendationBasis>,
     /// The deferred question this one asks again.
     pub reasks: Option<QuestionId>,
     pub answer: Answer,
+}
+
+// The agent writes it inside a round, where a misspelt field must be refused.
+/// 推奨なしの問い: why no option is recommended, and what would verify an answer.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct NoRecommendation {
+    pub reason: String,
+    /// What to read, prototype or measure to verify an answer.
+    pub verify: String,
+}
+
+// The agent writes it inside a round, where a misspelt field must be refused.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RecommendationBasis {
+    pub kind: BasisKind,
+    /// What was observed, or what the recommendation was inferred from.
+    pub note: String,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum BasisKind {
+    /// Rests on something observed in this LLM session: a file read, a command run, a
+    /// measurement, current official documentation, or the person's own words used as stated.
+    Observed,
+    /// Rests on anything else: reasoning, remembered knowledge, an unchecked report, or an
+    /// interpretation of the person's words.
+    Inference,
+}
+
+impl Question {
+    /// The index of the recommended option, if the question has one.
+    pub fn recommended(&self) -> Option<usize> {
+        self.options.iter().position(|option| option.recommended)
+    }
 }
 
 // The agent writes it inside a round, where a misspelt field must be refused.
@@ -124,8 +167,8 @@ pub struct Answer {
     pub method: AnswerMethod,
     #[serde(default)]
     pub free_text: String,
-    /// Index into the question's options.
-    pub selected: usize,
+    /// Index into the question's options; `None` while no option is chosen.
+    pub selected: Option<usize>,
     pub note: String,
     pub deferred: bool,
     /// 判子: whether the answer (deferring included) has been confirmed, and by whom.
@@ -453,9 +496,9 @@ impl Topic {
 }
 
 impl Answer {
-    /// The initial answer of a question of `class`: the recommended option selected, with
-    /// the stamp that class starts with.
-    pub fn initial(selected: usize, class: Class) -> Self {
+    /// The initial answer of a question of `class`: `selected` chosen, with the stamp that
+    /// class starts with.
+    pub fn initial(selected: Option<usize>, class: Class) -> Self {
         Self {
             selected,
             method: AnswerMethod::Choice,

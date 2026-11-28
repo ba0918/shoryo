@@ -1,7 +1,10 @@
 use serde::Serialize;
 
 use super::{ResultReadError, json};
-use crate::{AskId, AskState, QuestionId, SentAnswer, Timestamp, Topic};
+use crate::{
+    AskId, AskState, NoRecommendation, QuestionId, RecommendationBasis, SentAnswer, Timestamp,
+    Topic,
+};
 
 pub(super) fn answer(topic: &Topic, id: &QuestionId) -> Result<String, ResultReadError> {
     let (round, question) = topic
@@ -36,6 +39,8 @@ pub(super) fn answer(topic: &Topic, id: &QuestionId) -> Result<String, ResultRea
     Ok(json(&AnswerReceipt {
         question: &question.id,
         text: &question.text,
+        no_recommendation: question.no_recommendation.as_ref(),
+        recommendation_basis: question.recommendation_basis.as_ref(),
         round: round.number,
         submitted: round.submitted,
         sent_at: round.sent_at.as_ref(),
@@ -49,6 +54,10 @@ pub(super) fn answer(topic: &Topic, id: &QuestionId) -> Result<String, ResultRea
 struct AnswerReceipt<'a> {
     question: &'a QuestionId,
     text: &'a str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    no_recommendation: Option<&'a NoRecommendation>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    recommendation_basis: Option<&'a RecommendationBasis>,
     round: u32,
     submitted: bool,
     sent_at: Option<&'a Timestamp>,

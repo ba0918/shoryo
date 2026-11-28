@@ -18,6 +18,14 @@ pub enum OperationRefusal {
     EmptyFreeText {
         questions: Vec<QuestionId>,
     },
+    /// These questions are answered with the options, not deferred, and have none chosen.
+    NoChoice {
+        questions: Vec<QuestionId>,
+    },
+    /// A question without a recommendation has nothing to pre-approve, so it stays human.
+    SwapWithoutRecommendation {
+        question: QuestionId,
+    },
     InvalidAnswer {
         question: QuestionId,
     },
@@ -72,6 +80,13 @@ impl fmt::Display for OperationRefusal {
             Self::EmptyFreeText { questions } => {
                 write!(f, "custom answers are empty: {questions:?}")
             }
+            Self::NoChoice { questions } => {
+                write!(f, "no option is chosen: {questions:?}")
+            }
+            Self::SwapWithoutRecommendation { question } => write!(
+                f,
+                "question {question} has no recommendation, so it cannot be made provisional"
+            ),
             Self::Explanation(error) => error.fmt(f),
             Self::NoRound => write!(f, "no round has been sent yet"),
             Self::RoundSubmitted => write!(f, "the round has already been sent"),

@@ -1,0 +1,405 @@
+//! What a recommendation rests on, and questions asked without one: the checks a round
+//! passes, the answer each question starts with, and what stamping and swapping allow.
+
+use serde_json::{Value, json};
+use shoryo_core::{
+    Answer, BasisKind, Class, Operation, OperationRefusal, QuestionId, RoundRefusal, Stamp, Topic,
+};
+
+use crate::common::{any_time, option, question, round, submit_current};
+
+fn q(id: &str) -> QuestionId {
+    QuestionId::new(id)
+}
+
+fn without_recommendation(id: &str) -> Value {
+    let mut value = question(id, &[]);
+    value["options"] = json!([option("A", false), option("B", false)]);
+    value
+        .as_object_mut()
+        .expect("a question is an object")
+        .remove("recommendation_basis");
+    value["no_recommendation"] = json!({
+        "reason": "Nothing was measured yet.",
+        "verify": "Time both on the sample data.",
+    });
+    value
+}
+
+fn inference(id: &str) -> Value {
+    let mut value = question(id, &[]);
+    value["recommendation_basis"] =
+        json!({ "kind": "inference", "note": "Reasoned from how similar tools work." });
+    value
+}
+
+fn provisional(id: &str) -> Value {
+    let mut value = question(id, &[]);
+    value["class"] = json!("provisional");
+    value
+}
+
+fn refusal_of(question: Value) -> RoundRefusal {
+    let mut topic = Topic::new("Original", "Keep this");
+    let before = topic.clone();
+    let refusal = topic
+        .apply_round(round(json!({ "subject": "S", "questions": [question] })))
+        .expect_err("the round is refused");
+    assert_eq!(topic, before, "a refused round leaves the topic as it was");
+    refusal
+}
+
+fn topic_with(questions: Vec<Value>) -> Topic {
+    let mut topic = Topic::new("", "");
+    topic
+        .apply_round(round(json!({ "subject": "S", "questions": questions })))
+        .expect("the round is valid");
+    topic
+}
+
+fn answer<'a>(topic: &'a Topic, id: &str) -> &'a Answer {
+    &topic
+        .current_round()
+        .expect("the topic has a round")
+        .questions
+        .iter()
+        .find(|question| question.id == q(id))
+        .expect("the question is in the current round")
+        .answer
+}
+
+fn press(topic: &mut Topic, id: &str) -> Result<(), OperationRefusal> {
+    topic.apply(
+        Operation::Stamp {
+            question: q(id),
+            stamped: true,
+        },
+        any_time(),
+    )
+}
+
+#[test]
+fn human_question_without_a_recommendation_needs_a_reason_and_a_way_to_verify() {
+    let mut missing = without_recommendation("q1");
+    missing
+        .as_object_mut()
+        .expect("a question is an object")
+        .remove("no_recommendation");
+    let mut blank_reason = without_recommendation("q1");
+    blank_reason["no_recommendation"]["reason"] = json!("  ");
+    let mut blank_verify = without_recommendation("q1");
+    blank_verify["no_recommendation"]["verify"] = json!("\n");
+
+    for refused in [missing, blank_reason, blank_verify] {
+        assert_eq!(
+            refusal_of(refused),
+            RoundRefusal::MissingNoRecommendation { question: q("q1") }
+        );
+    }
+}
+
+#[test]
+fn human_question_without_a_recommendation_is_accepted_with_no_recommendation() {
+    let topic = topic_with(vec![without_recommendation("q1")]);
+    let stored = &topic.current_round().unwrap().questions[0];
+    let reason = stored.no_recommendation.as_ref().map(|n| n.reason.as_str());
+    assert_eq!(reason, Some("Nothing was measured yet."));
+}
+
+#[test]
+fn a_basis_without_a_recommendation_is_refused() {
+    let mut value = without_recommendation("q1");
+    value["recommendation_basis"] = json!({ "kind": "observed", "note": "Read it." });
+    assert_eq!(
+        refusal_of(value),
+        RoundRefusal::BasisWithoutRecommendation { question: q("q1") }
+    );
+}
+
+#[test]
+fn human_question_with_a_recommendation_needs_a_basis_with_a_note() {
+    let mut missing = question("q1", &[]);
+    missing
+        .as_object_mut()
+        .expect("a question is an object")
+        .remove("recommendation_basis");
+    let mut blank = question("q1", &[]);
+    blank["recommendation_basis"]["note"] = json!(" ");
+
+    assert_eq!(
+        refusal_of(missing),
+        RoundRefusal::MissingRecommendationBasis { question: q("q1") }
+    );
+    assert_eq!(
+        refusal_of(blank),
+        RoundRefusal::MissingRecommendationBasis { question: q("q1") }
+    );
+}
+
+#[test]
+fn a_recommendation_and_no_recommendation_together_are_refused() {
+    let mut value = question("q1", &[]);
+    value["no_recommendation"] = json!({ "reason": "Unsure.", "verify": "Measure it." });
+    assert_eq!(
+        refusal_of(value),
+        RoundRefusal::NoRecommendationWithRecommendation { question: q("q1") }
+    );
+}
+
+#[test]
+fn a_basis_kind_other_than_observed_or_inference_is_not_a_valid_round() {
+    let mut value = question("q1", &[]);
+    value["recommendation_basis"]["kind"] = json!("guess");
+    let body = json!({ "subject": "S", "questions": [value] }).to_string();
+    assert!(shoryo_core::RoundInput::from_json(&body).is_err());
+}
+
+#[test]
+fn provisional_question_needs_exactly_one_recommendation_and_never_no_recommendation() {
+    let mut none = provisional("q1");
+    none["options"] = json!([option("A", false), option("B", false)]);
+    let mut with_no_recommendation = provisional("q1");
+    with_no_recommendation["no_recommendation"] =
+        json!({ "reason": "Unsure.", "verify": "Measure it." });
+
+    assert_eq!(
+        refusal_of(none),
+        RoundRefusal::ProvisionalWithoutRecommendation { question: q("q1") }
+    );
+    assert_eq!(
+        refusal_of(with_no_recommendation),
+        RoundRefusal::NoRecommendationOnProvisional { question: q("q1") }
+    );
+}
+
+#[test]
+fn provisional_question_may_leave_out_the_basis_but_not_give_a_blank_note() {
+    let mut without = provisional("q1");
+    without
+        .as_object_mut()
+        .expect("a question is an object")
+        .remove("recommendation_basis");
+    let mut blank = provisional("q2");
+    blank["recommendation_basis"]["note"] = json!("");
+
+    topic_with(vec![without]);
+    assert_eq!(
+        refusal_of(blank),
+        RoundRefusal::MissingRecommendationBasis { question: q("q2") }
+    );
+}
+
+#[test]
+fn initial_answer_selects_only_an_observed_or_provisional_recommendation() {
+    let mut provisional_inference = inference("q4");
+    provisional_inference["class"] = json!("provisional");
+    let topic = topic_with(vec![
+        question("q1", &[]),
+        inference("q2"),
+        without_recommendation("q3"),
+        provisional_inference,
+    ]);
+
+    let started: Vec<_> = ["q1", "q2", "q3", "q4"]
+        .iter()
+        .map(|id| (answer(&topic, id).selected, answer(&topic, id).stamp))
+        .collect();
+    assert_eq!(
+        started,
+        [
+            (Some(0), None),
+            (None, None),
+            (None, None),
+            (Some(0), Some(Stamp::PreApproved)),
+        ]
+    );
+}
+
+#[test]
+fn the_basis_is_kept_with_the_question() {
+    let topic = topic_with(vec![inference("q1")]);
+    let basis = topic.current_round().unwrap().questions[0]
+        .recommendation_basis
+        .clone()
+        .expect("the basis is stored");
+    assert_eq!(basis.kind, BasisKind::Inference);
+    assert_eq!(basis.note, "Reasoned from how similar tools work.");
+}
+
+#[test]
+fn stamping_with_no_option_chosen_is_refused_and_changes_nothing() {
+    let mut topic = topic_with(vec![inference("q1"), without_recommendation("q2")]);
+    let before = topic.clone();
+
+    for id in ["q1", "q2"] {
+        assert_eq!(
+            press(&mut topic, id),
+            Err(OperationRefusal::NoChoice {
+                questions: vec![q(id)]
+            })
+        );
+    }
+    assert_eq!(topic, before);
+}
+
+#[test]
+fn a_question_with_no_option_chosen_can_be_deferred_answered_in_own_words_or_chosen() {
+    let mut topic = topic_with(vec![
+        without_recommendation("q1"),
+        without_recommendation("q2"),
+        inference("q3"),
+    ]);
+    topic
+        .apply(
+            Operation::Defer {
+                question: q("q1"),
+                deferred: true,
+            },
+            any_time(),
+        )
+        .unwrap();
+    for operation in [
+        Operation::AnswerMethod {
+            question: q("q2"),
+            method: shoryo_core::AnswerMethod::Custom,
+        },
+        Operation::FreeText {
+            question: q("q2"),
+            text: "Neither; measure first.".into(),
+        },
+        Operation::Choose {
+            question: q("q3"),
+            option: 0,
+        },
+    ] {
+        topic.apply(operation, any_time()).unwrap();
+    }
+
+    for id in ["q1", "q2", "q3"] {
+        assert_eq!(press(&mut topic, id), Ok(()));
+    }
+    assert_eq!(submit_current(&mut topic), Ok(()));
+}
+
+#[test]
+fn sending_with_no_option_chosen_is_refused_before_missing_stamps() {
+    let mut topic = topic_with(vec![question("q1", &[]), inference("q2")]);
+    let refusal = topic.apply(
+        Operation::Submit {
+            round: 1,
+            expected_answers: None,
+        },
+        any_time(),
+    );
+    assert_eq!(
+        refusal,
+        Err(OperationRefusal::NoChoice {
+            questions: vec![q("q2")]
+        })
+    );
+}
+
+#[test]
+fn a_question_without_a_recommendation_cannot_be_made_provisional() {
+    let mut topic = topic_with(vec![without_recommendation("q1")]);
+    let before = topic.clone();
+    assert_eq!(
+        topic.apply(Operation::SwapClass { question: q("q1") }, any_time()),
+        Err(OperationRefusal::SwapWithoutRecommendation { question: q("q1") })
+    );
+    assert_eq!(topic, before);
+}
+
+#[test]
+fn making_an_inference_question_provisional_selects_and_pre_approves_the_recommendation() {
+    let mut topic = topic_with(vec![inference("q1")]);
+    topic
+        .apply(Operation::SwapClass { question: q("q1") }, any_time())
+        .unwrap();
+    let swapped = &topic.current_round().unwrap().questions[0];
+    assert_eq!(swapped.class, Class::Provisional);
+    assert_eq!(swapped.answer.selected, Some(0));
+    assert_eq!(swapped.answer.stamp, Some(Stamp::PreApproved));
+}
+
+#[test]
+fn making_an_inference_question_provisional_keeps_an_option_the_person_chose() {
+    let mut topic = topic_with(vec![inference("q1")]);
+    topic
+        .apply(
+            Operation::Choose {
+                question: q("q1"),
+                option: 1,
+            },
+            any_time(),
+        )
+        .unwrap();
+    topic
+        .apply(Operation::SwapClass { question: q("q1") }, any_time())
+        .unwrap();
+    assert_eq!(answer(&topic, "q1").selected, Some(1));
+}
+
+#[test]
+fn a_stored_answer_stamped_with_no_option_chosen_is_refused_on_load() {
+    let mut topic = topic_with(vec![inference("q1")]);
+    topic.rounds[0].questions[0].answer.stamp = Some(Stamp::Person);
+    let error = Topic::from_json(&topic.to_json()).unwrap_err();
+    assert!(matches!(
+        error,
+        shoryo_core::LoadError::Answer(OperationRefusal::NoChoice { .. })
+    ));
+}
+
+#[test]
+fn state_written_before_bases_existed_loads_with_its_numeric_selection() {
+    let mut topic = topic_with(vec![question("q1", &[])]);
+    submit_current(&mut topic).unwrap();
+    let mut stored: Value = serde_json::from_str(&topic.to_json()).unwrap();
+    let question = &mut stored["rounds"][0]["questions"][0];
+    let object = question.as_object_mut().unwrap();
+    object.remove("recommendation_basis");
+    object.remove("no_recommendation");
+    question["answer"]["selected"] = json!(1);
+    stored["events"][0]["answers"][0]["choice"] = json!(1);
+
+    let loaded = Topic::from_json(&stored.to_string()).expect("the old state loads");
+
+    let question = &loaded.rounds[0].questions[0];
+    assert_eq!(question.answer.selected, Some(1));
+    assert_eq!(question.recommendation_basis, None);
+    assert_eq!(question.no_recommendation, None);
+}
+
+#[test]
+fn result_of_an_answer_says_what_the_recommendation_rested_on_or_why_there_was_none() {
+    let mut topic = topic_with(vec![inference("q1"), without_recommendation("q2")]);
+    for (id, option) in [("q1", 0), ("q2", 1)] {
+        topic
+            .apply(
+                Operation::Choose {
+                    question: q(id),
+                    option,
+                },
+                any_time(),
+            )
+            .unwrap();
+    }
+    submit_current(&mut topic).unwrap();
+    let read = |id: &str| -> Value {
+        let selection = shoryo_core::ResultSelection::Answer { id: q(id) };
+        serde_json::from_str(&topic.selected_result(&selection).unwrap()).unwrap()
+    };
+
+    let first = read("q1");
+    let second = read("q2");
+
+    assert_eq!(first["recommendation_basis"]["kind"], "inference");
+    assert!(first.get("no_recommendation").is_none());
+    assert_eq!(
+        second["no_recommendation"]["verify"],
+        "Time both on the sample data."
+    );
+    assert!(second.get("recommendation_basis").is_none());
+    assert_eq!(second["selected_option"]["text"], "B");
+}

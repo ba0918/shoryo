@@ -31,8 +31,10 @@ fn question(id: &str) -> Question {
                 consequence: "The state needs a service.".into(),
             },
         ],
+        no_recommendation: None,
+        recommendation_basis: None,
         reasks: None,
-        answer: Answer::initial(0, Class::Human),
+        answer: Answer::initial(Some(0), Class::Human),
     }
 }
 

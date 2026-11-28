@@ -77,7 +77,7 @@ fn choosing_an_option_selects_it() {
         )
         .unwrap();
 
-    assert_eq!(current_answer(&topic, "q2").selected, 1);
+    assert_eq!(current_answer(&topic, "q2").selected, Some(1));
 }
 
 #[test]

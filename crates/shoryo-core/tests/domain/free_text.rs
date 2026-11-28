@@ -42,7 +42,7 @@ fn custom_projection_refuses_preapproval_and_invalid_retained_options_without_mu
     );
     assert_eq!(topic, before);
     topic.rounds[0].questions[0].answer.stamp = Some(shoryo_core::Stamp::Person);
-    topic.rounds[0].questions[0].answer.selected = 99;
+    topic.rounds[0].questions[0].answer.selected = Some(99);
     let before = topic.clone();
     assert!(
         topic

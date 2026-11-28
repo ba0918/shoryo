@@ -75,6 +75,7 @@ fn skill_examples_are_accepted() {
             server.operate(json!({ "op": "stop_review", "decision": "d1" }));
             server.operate(json!({ "op": "request_review", "decision": "d2" }));
         }
+        choose_where_nothing_is_chosen(&server);
         server.submit();
         // Acknowledge what was received, as the skill tells the agent to.
         let ack: Vec<String> = seen.iter().map(|event| event["id"].to_string()).collect();
@@ -112,6 +113,27 @@ fn skill_examples_are_accepted() {
             documented, actual,
             "the documented events differ from what wait prints"
         );
+    }
+}
+
+/// Chooses the first option of every question that starts with none chosen, as the person
+/// must before stamping it.
+fn choose_where_nothing_is_chosen(server: &Server) {
+    let view = server.view();
+    let round = view["topic"]["rounds"]
+        .as_array()
+        .and_then(|rounds| rounds.last())
+        .expect("a round was sent");
+    for question in round["questions"]
+        .as_array()
+        .expect("a round lists questions")
+    {
+        if question["answer"]["selected"].is_null() {
+            let status = server.operate(json!({
+                "op": "choose", "question": question["id"], "option": 0
+            }));
+            assert_eq!(status, 200);
+        }
     }
 }
 

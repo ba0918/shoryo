@@ -42,6 +42,26 @@ fn refused_round_returns_the_reason() {
 }
 
 #[test]
+fn round_without_a_recommendation_basis_is_refused_with_how_to_fix_it() {
+    let env = Env::new();
+    let _server = env.start("store", &[]);
+    let mut round: Value = serde_json::from_str(&first_round()).expect("the round is JSON");
+    round["questions"][0]
+        .as_object_mut()
+        .expect("a question is an object")
+        .remove("recommendation_basis");
+
+    let output = env.run(&["round", "store"], &round.to_string());
+
+    assert!(!output.status.success());
+    assert!(
+        text(&output).contains("question q1 needs recommendation_basis"),
+        "{}",
+        text(&output)
+    );
+}
+
+#[test]
 fn end_refuses_while_a_round_is_unsent() {
     let env = Env::new();
     let _server = env.start("store", &[]);

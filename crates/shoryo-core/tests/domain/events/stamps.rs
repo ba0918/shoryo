@@ -141,7 +141,7 @@ fn saving_identical_choice_and_defer_values_keeps_the_stamp_and_its_time() {
     for operation in [
         Operation::Choose {
             question: q("q2"),
-            option: before.selected,
+            option: before.selected.expect("the recommendation is selected"),
         },
         Operation::Defer {
             question: q("q2"),

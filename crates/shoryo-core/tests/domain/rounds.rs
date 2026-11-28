@@ -354,19 +354,3 @@ fn refusing_duplicate_questions_does_not_partially_apply_metadata_or_records() {
     );
     assert_eq!(topic, before);
 }
-
-#[test]
-fn questions_without_a_recommendation_are_refused_before_initializing_answers() {
-    let mut topic = Topic::new("Original", "Keep this");
-    let before = topic.clone();
-    let mut q = question("q1", &[]);
-    q["options"] = json!([option("A", false), option("B", false)]);
-    assert_eq!(
-        topic.apply_round(round(json!({"subject":"S", "questions":[q]}))),
-        Err(RoundRefusal::RecommendedCount {
-            question: QuestionId::new("q1"),
-            count: 0
-        }),
-    );
-    assert_eq!(topic, before);
-}

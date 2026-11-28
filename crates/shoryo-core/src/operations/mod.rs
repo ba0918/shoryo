@@ -193,8 +193,8 @@ impl Topic {
                     return Err(OperationRefusal::UnknownOption { option });
                 }
                 // A changed answer needs stamping again; the same answer keeps its stamp.
-                if q.answer.selected != option || q.answer.method != AnswerMethod::Choice {
-                    q.answer.selected = option;
+                if q.answer.selected != Some(option) || q.answer.method != AnswerMethod::Choice {
+                    q.answer.selected = Some(option);
                     q.answer.method = AnswerMethod::Choice;
                     q.answer.set_stamp(None, now);
                 }
@@ -216,6 +216,11 @@ impl Topic {
                         questions: vec![question],
                     });
                 }
+                if stamped && q.answer.no_choice() {
+                    return Err(OperationRefusal::NoChoice {
+                        questions: vec![question],
+                    });
+                }
                 match (stamped, q.answer.stamp) {
                     (false, _) => q.answer.set_stamp(None, now),
                     // Pressing a stamp already there keeps it and the time it was pressed.
@@ -224,15 +229,22 @@ impl Topic {
                 }
             }
             Operation::SwapClass { question } => {
-                // Checked before allocating so an unknown question uses up no event ID, and
-                // looked up again because allocating borrows the whole topic.
-                self.open_question(&question)?;
+                // Checked before allocating so a refused swap uses up no event ID, and looked
+                // up again because allocating borrows the whole topic.
+                let q = self.open_question(&question)?;
+                let recommended = q.recommended();
+                if q.class == Class::Human && recommended.is_none() {
+                    return Err(OperationRefusal::SwapWithoutRecommendation { question });
+                }
                 let event = self.allocate_event_id()?;
                 let q = self.open_question(&question)?;
                 q.class = match q.class {
                     Class::Human => Class::Provisional,
                     Class::Provisional => Class::Human,
                 };
+                if q.class == Class::Provisional && q.answer.selected.is_none() {
+                    q.answer.selected = recommended;
+                }
                 let stamp = match q.answer.method {
                     AnswerMethod::Choice => Stamp::initial(q.class),
                     AnswerMethod::Custom => None,

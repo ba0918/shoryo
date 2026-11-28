@@ -17,6 +17,17 @@ impl Round {
         if !empty.is_empty() {
             return Err(OperationRefusal::EmptyFreeText { questions: empty });
         }
+        let unchosen: Vec<_> = self
+            .questions
+            .iter()
+            .filter(|q| q.answer.no_choice())
+            .map(|q| q.id.clone())
+            .collect();
+        if !unchosen.is_empty() {
+            return Err(OperationRefusal::NoChoice {
+                questions: unchosen,
+            });
+        }
         let unstamped: Vec<_> = self
             .questions
             .iter()
@@ -39,12 +50,22 @@ impl Answer {
     pub(super) fn empty_custom_body(&self) -> bool {
         self.method == AnswerMethod::Custom && !self.deferred && self.free_text.trim().is_empty()
     }
+
+    /// Answered with the options and not deferred, yet with no option chosen.
+    pub(super) fn no_choice(&self) -> bool {
+        self.method == AnswerMethod::Choice && !self.deferred && self.selected.is_none()
+    }
 }
 
 impl Question {
     pub(crate) fn sent_answer(&self) -> Result<SentAnswer, OperationRefusal> {
         if self.answer.empty_custom_body() {
             return Err(OperationRefusal::EmptyFreeText {
+                questions: vec![self.id.clone()],
+            });
+        }
+        if self.answer.no_choice() {
+            return Err(OperationRefusal::NoChoice {
                 questions: vec![self.id.clone()],
             });
         }
@@ -59,7 +80,9 @@ impl Question {
         Ok(SentAnswer {
             question: self.id.clone(),
             class: self.class,
-            choice: (!self.answer.deferred && !custom).then_some(self.answer.selected),
+            choice: (!self.answer.deferred && !custom)
+                .then_some(self.answer.selected)
+                .flatten(),
             free_text: (!self.answer.deferred && custom).then(|| self.answer.free_text.clone()),
             note: if custom {
                 String::new()
@@ -72,9 +95,14 @@ impl Question {
     }
 
     fn check_answer(&self) -> Result<(), OperationRefusal> {
-        if self.answer.selected >= self.options.len() {
-            return Err(OperationRefusal::UnknownOption {
-                option: self.answer.selected,
+        if let Some(option) = self.answer.selected
+            && option >= self.options.len()
+        {
+            return Err(OperationRefusal::UnknownOption { option });
+        }
+        if self.answer.stamp.is_some() && self.answer.no_choice() {
+            return Err(OperationRefusal::NoChoice {
+                questions: vec![self.id.clone()],
             });
         }
         if self.answer.method == AnswerMethod::Custom

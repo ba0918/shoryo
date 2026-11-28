@@ -343,6 +343,7 @@ pub fn first_round() -> String {
             "premises": [],
             "background": [{"type":"text", "body":"A store is where the state lives."}],
             "options": [option("A single JSON file", true), option("An embedded database", false)],
+            "recommendation_basis": {"kind": "observed", "note": "Read in the project's notes."},
         }],
     })
     .to_string()

@@ -21,7 +21,13 @@ pub fn question(id: &str, premises: &[&str]) -> Value {
         "premises": premises,
         "background": [{"type":"text","body":"Terms used here."}],
         "options": [option("A", true), option("B", false)],
+        "recommendation_basis": observed(),
     })
+}
+
+/// A basis naming something read in this session, so the recommendation starts selected.
+pub fn observed() -> Value {
+    json!({ "kind": "observed", "note": "Read in the project's README." })
 }
 
 pub fn decision(id: &str, question: &str, name: &str) -> Value {

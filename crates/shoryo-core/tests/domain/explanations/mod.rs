@@ -9,7 +9,8 @@ use shoryo_core::{AskId, AskState, Operation, QuestionId, Reply, RoundInput, Top
 fn input(parts: Value) -> Value {
     json!({"subject":"Reading", "questions":[{
         "id":"q1", "text":"Which approach?", "class":"human", "why_now":"Choose a direction.",
-        "background":parts, "options":[{"text":"A", "description":[], "recommended":true,"consequence":"Continue."}]
+        "background":parts, "options":[{"text":"A", "description":[], "recommended":true,"consequence":"Continue."}],
+        "recommendation_basis":{"kind":"observed","note":"Read in the guide."}
     }]})
 }
 
