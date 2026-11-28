@@ -92,7 +92,8 @@ use the normal wait/ack loop, rather than treating a read as acknowledgment.
 
 For an original answer or reason, use `shoryo result <topic> --answer QID`, taking QID from the
 decision's `origin.question`. The receipt contains `question`, `text`, `round`, `submitted`,
-`sent_at`, `answer`, `selected_option` and `asks`. `answer` has the same shape and interpretation
+`sent_at`, `answer`, `selected_option` and `asks`, and also `recommendation_basis` or
+`no_recommendation` when the question was sent with one. `answer` has the same shape and interpretation
 as one submitted-event answer. `selected_option` contains only `text` and `consequence` for a
 sent choice; it is `null` for custom answers and deferrals. Both are `null` before submission,
 even if the person stamped a draft. Do not treat an unsent answer as agreement.
@@ -102,7 +103,7 @@ only `{id, follows, status}` for this question, with status `waiting`, `replied`
 Read `--ask ID` for the specific ask and reply you need; it returns the stored ask object without
 automatically including its preceding or following conversations. Read `--question QID` only
 when the complete question context is needed. It returns the stored question including retained
-drafts, so consult the receipt's send state before interpreting those drafts as answers.
+drafts (an answer's `selected` is `null` while no option is chosen), so consult the receipt's send state before interpreting those drafts as answers.
 
 Use `--decision ID` for the decision's complete history, and `--round N` when the entire round
 or picture is needed. Do not retrieve a whole round merely to read one answer's reason.

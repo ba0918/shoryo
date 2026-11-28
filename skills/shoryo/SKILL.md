@@ -77,17 +77,45 @@ questions. A provisional question becomes an answer only when it is sent. Silenc
 ## Writing a round
 
 Write every question with: its text; one line on why it is decided now; the decisions it rests
-on; the background needed to read it; options, exactly one recommended, each with a description
-and its consequence (この答えだと). Give every decision a short name — it is what chains and the
-map show — and every round a subject, which heads its column on the map. Generate and send
-only new or changed decisions. Omit unchanged record lists, title, original request and finished
-picture; shoryo retains them. A changed list replaces the whole list; `[]` clears it.
+on; the background needed to read it; options, each with a description and its consequence
+(この答えだと); and either one recommended option with what it rests on
+(`recommendation_basis`), or — on a human question only — no recommended option with
+`no_recommendation`. A provisional question always has exactly one recommendation. Give every
+decision a short name — it is what chains and the map show — and every round a subject, which
+heads its column on the map. Generate and send only new or changed decisions. Omit unchanged
+record lists, title, original request and finished picture; shoryo retains them. A changed list replaces the whole list; `[]` clears it.
 
 shoryo adds Other (write my answer) to every question, including folded provisional rows.
 Do not add an Other option or invent a consequence for a person's own answer; your options
-remain concrete alternatives with exactly one recommendation.
+remain concrete alternatives with at most one recommendation.
 
-The format, its fields and three complete examples are in `references/round.md`; read it before
+### What each recommendation rests on
+
+Say what each recommendation rests on, as `recommendation_basis`:
+
+- `observed`: something observed in this session — a file you read, a command you ran, a
+  measurement, current official documentation, or the person's own stated intent or decision
+  used as they stated it. The note names what you observed.
+- `inference`: anything else — your own reasoning, what you remember, a report or handoff note
+  you did not check at its source, or your interpretation of what the person's words mean. The
+  note says what you inferred it from.
+
+Never write `observed` for something you did not actually read, run or measure in this session.
+
+On a human question that shapes behaviour or design, do not give an inference-only
+recommendation. Verify it first — read the code or documents, build a throwaway prototype, or
+measure — and give it as `observed`. When you cannot verify it, ask the question with
+`no_recommendation` instead: no option recommended, `reason` saying why you give none, and
+`verify` saying what would verify an answer (what to read, prototype or measure).
+
+A term-confirmation question, which shows your reading of the person's words so they can correct
+it, keeps your reading as the recommendation, with `inference` and a note quoting the words.
+
+On the screen an `observed` recommendation starts selected; an `inference` one is marked but
+not selected, so the person chooses before stamping, and a question with `no_recommendation`
+starts with nothing selected.
+
+The format, its fields and complete examples are in `references/round.md`; read it before
 writing the first round. `shoryo round` checks the round and refuses it with the reason if it
 breaks a rule; fix it and send it again.
 
