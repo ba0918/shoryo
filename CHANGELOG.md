@@ -5,6 +5,36 @@ All notable changes to shoryo are recorded here. The version follows
 
 ## [Unreleased]
 
+### Added
+
+- A human question can be sent without a recommended option. It then carries
+  `no_recommendation` with a `reason` (why there is none) and `verify` (what would verify an
+  answer: what to read, prototype or measure). The screen shows it as "No recommendation" with
+  both texts. Such a question cannot be made provisional.
+- A question's recommendation carries `recommendation_basis`: `kind` is `observed` or
+  `inference`, and `note` says what was observed or what it was inferred from. The screen shows
+  "Observed" or "Inference only" and the note next to the Recommended mark, on folded cards,
+  opened provisional rows and past rounds. `shoryo result --answer` includes either field when
+  the question has it.
+
+### Changed
+
+- **BREAKING** Round input now requires `recommendation_basis`, with a non-blank `note`, on
+  every human question that has a recommended option. A round written for the previous skill
+  text is refused with the reason. A provisional question still needs exactly one
+  recommendation; its basis is optional.
+- A human question whose recommendation rests on inference only, or that has no
+  recommendation, starts with no option selected. Stamping or sending it with nothing chosen is
+  refused until an option is chosen, the person writes their own answer, or it is deferred.
+  Making such an inference-only question provisional selects and pre-approves the
+  recommendation.
+- **BREAKING** The Rust API's `shoryo_core::Answer::selected` is now `Option<usize>`,
+  `Answer::initial` takes `Option<usize>`, and `Question` gains the public fields
+  `no_recommendation` and `recommendation_basis`, so code that builds either with a struct
+  literal no longer compiles. `RoundRefusal` and `OperationRefusal` gain variants for the new
+  refusals, so an exhaustive match on either no longer compiles. Stored states written by earlier versions, with a numeric
+  `selected` and neither field, load unchanged.
+
 ## [0.2.0] - 2026-11-07
 
 ### Added
