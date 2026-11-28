@@ -2356,3 +2356,52 @@ svg.map.far .edge-label-group:not(.lit, .hovered) {
     justify-self: end;
   }
 }
+
+/* 推奨の根拠 and 推奨なしの問い: the same badges as the other marks, and a muted note. */
+.badge.basis.observed {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.badge.basis.inference,
+.badge.no-recommendation {
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+
+.basis-note {
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.no-recommendation {
+  display: grid;
+  gap: 0.25rem;
+  justify-items: start;
+  font-size: 0.875rem;
+}
+
+.no-recommendation dl {
+  display: grid;
+  gap: 0.15rem;
+  margin: 0;
+}
+
+.no-recommendation dt {
+  display: inline;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.no-recommendation dt::after {
+  content: ": ";
+}
+
+.no-recommendation dd {
+  display: inline;
+  margin: 0;
+}
+
+.no-choice {
+  color: var(--muted);
+}

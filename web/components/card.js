@@ -10,6 +10,7 @@ import {
   consequence,
   deferSwitch,
   details,
+  noRecommendation,
   noteField,
   optionList,
   pastAnswer,
@@ -106,6 +107,7 @@ export class Card extends Component {
         h(
           "div",
           { class: "card-answer" },
+          noRecommendation(question),
           optionList(question, this.emit, this.open, this.codeParts, this.diagramParts),
           this.customDraft.draw(question),
           consequence(question),
@@ -121,7 +123,7 @@ export class Card extends Component {
         h(
           "div",
           { class: "card-links" },
-          this.past
+          this.past || !question.swappable
             ? null
             : h(
                 "button",

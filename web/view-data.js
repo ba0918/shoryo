@@ -60,8 +60,14 @@ export function questionData(view, round, question, locked, landed = null, asOf 
       return { id, name: content?.name ?? id, text: content?.text ?? "" };
     }),
     options: question.options.map((option, index) => ({ index, ...option })),
-    selected: question.answer.selected,
+    selected: question.answer.selected ?? null,
     method: question.answer.method ?? "choice",
+    noRecommendation: question.no_recommendation ?? null,
+    basis: question.recommendation_basis ?? null,
+    hasRecommendation: hasRecommendation(question),
+    // A human question without a recommendation has nothing a provisional row could pre-approve.
+    swappable: question.class === "provisional" || hasRecommendation(question),
+    noChoice: (question.answer.method ?? "choice") === "choice" && !question.answer.deferred && (question.answer.selected ?? null) === null,
     free_text: sent ? sent.free_text ?? "" : question.answer.free_text ?? "",
     sentBody: sent ? displayAnswer(question, sent) : null,
     emptyCustom: question.answer.method === "custom" && !question.answer.deferred && /^\p{White_Space}*$/u.test(question.answer.free_text ?? ""),
@@ -73,6 +79,10 @@ export function questionData(view, round, question, locked, landed = null, asOf 
     locked,
     landed: question.id === landed,
   };
+}
+
+function hasRecommendation(question) {
+  return question.options.some((option) => option.recommended);
 }
 
 function sentAnswer(view, round, question) {
@@ -87,7 +97,7 @@ function displayAnswer(question, answer) {
 function draftAnswerText(question) {
   return question.answer.method === "custom"
     ? question.answer.free_text
-    : question.options[question.answer.selected]?.text ?? null;
+    : question.options[question.answer.selected ?? -1]?.text ?? null;
 }
 
 export function currentRoundData(view, landed = null) {
@@ -333,7 +343,8 @@ export function pastRoundsData(view, selected, landed = null) {
           ...questionData(view, chosen, question, true, landed, chosen.number),
           past: {
             chosen: displayAnswer(question, sentAnswer(view, chosen, question)),
-            recommended: question.options.find((option) => option.recommended)?.text ?? "",
+            recommended: question.options.find((option) => option.recommended)?.text ?? null,
+            basis: question.recommendation_basis ?? null,
             decisions: decidedBy(topic, question.id).map((decision) =>
               decisionItemData(view, decision, { asDecided: true }),
             ),

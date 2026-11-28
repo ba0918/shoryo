@@ -1,0 +1,136 @@
+// What a recommendation rests on, and questions asked without one (docs/spec/screen.md,
+// "たたんだカード", "答え欄の初期値", "判子", "仮決めの一覧", "過去のラウンド").
+import { test, expect } from "./fixtures.js";
+import { option, question, roundOne } from "./rounds.js";
+import { action, card, mark, row, sendAll } from "./screen.js";
+
+const inference = { kind: "inference", note: "Reasoned from how similar tools store data." };
+const noRecommendation = {
+  reason: "Nothing was measured yet.",
+  verify: "Time both stores on the sample data.",
+};
+
+const round = {
+  ...roundOne,
+  questions: [
+    question("q1", "Which store keeps the data?"),
+    question("q2", "Which format is written?", { basis: inference }),
+    question("q3", "How fast must reading be?", {
+      options: [option("Under a second", false), option("Any speed", false)],
+      noRecommendation,
+    }),
+    question("q4", "What is the file called?", { cls: "provisional", basis: inference }),
+  ],
+};
+
+test.beforeEach(async ({ shoryo, page }) => {
+  await shoryo.round(round);
+  await page.goto(shoryo.url);
+});
+
+test("an observed recommendation is chosen and shows what it rests on while folded", async ({ page }) => {
+  const q1 = card(page, "q1");
+  await expect(q1.getByRole("radio", { name: /q1 yes/ })).toBeChecked();
+  await expect(mark(q1, "basis-observed")).toHaveText("Observed");
+  await expect(q1.locator("[data-basis-note]")).toHaveText("Read in the project's README.");
+});
+
+test("an inference-only recommendation is marked but nothing is chosen", async ({ page }) => {
+  const q2 = card(page, "q2");
+  await expect(mark(q2, "recommended")).toBeVisible();
+  await expect(mark(q2, "basis-inference")).toHaveText("Inference only");
+  await expect(q2.locator("[data-basis-note]")).toHaveText(inference.note);
+  await expect(q2.getByRole("radio", { checked: true })).toHaveCount(0);
+  await expect(q2.locator("[data-no-choice]")).toBeVisible();
+});
+
+test("a question without a recommendation says why and how to verify, with nothing chosen", async ({ page }) => {
+  const q3 = card(page, "q3");
+  await expect(mark(q3, "no-recommendation")).toHaveText("No recommendation");
+  await expect(q3.locator("[data-no-recommendation]")).toContainText(noRecommendation.reason);
+  await expect(q3.locator("[data-no-recommendation]")).toContainText(noRecommendation.verify);
+  await expect(mark(q3, "recommended")).toHaveCount(0);
+  await expect(q3.getByRole("radio", { checked: true })).toHaveCount(0);
+  await expect(q3.locator("[data-no-choice]")).toBeVisible();
+  await expect(q3.locator("[data-consequence]")).toHaveCount(0);
+});
+
+test("stamping with nothing chosen is refused with the reason, and choosing allows it", async ({ page }) => {
+  const q3 = card(page, "q3");
+  await action(q3, "stamp").click();
+  await expect(page.getByRole("alert")).toContainText("Choose an option before approving (q3).");
+  await expect(action(q3, "stamp")).toHaveAttribute("data-stamp", "none");
+
+  await q3.getByRole("radio", { name: /Any speed/ }).check();
+  await expect(q3.locator("[data-no-choice]")).toHaveCount(0);
+  await expect(q3.locator("[data-consequence]")).toHaveText("With Any speed, the topic goes this way.");
+  await action(q3, "stamp").click();
+  await expect(action(q3, "stamp")).toHaveAttribute("data-stamp", "person");
+});
+
+test("a question without a recommendation offers neither the swap nor the quick ask about the recommendation", async ({ page }) => {
+  const quickAsks = (id) => action(card(page, id), "quick-ask");
+  await expect(action(card(page, "q3"), "swap")).toHaveCount(0);
+  await expect(quickAsks("q3")).toHaveText(["Explain more", "Simplify with a diagram"]);
+  await expect(action(card(page, "q2"), "swap")).toBeVisible();
+  await expect(quickAsks("q2")).toContainText(["What does the recommendation mean?"]);
+});
+
+test("making an inference-only question provisional chooses and pre-approves the recommendation", async ({ page }) => {
+  await action(card(page, "q2"), "swap").click();
+  const q2 = row(page, "q2");
+  await expect(q2.getByRole("radio", { name: /q2 yes/ })).toBeChecked();
+  await expect(action(q2, "stamp")).toHaveAttribute("data-stamp", "pre_approved");
+});
+
+test("an opened provisional row shows what its recommendation rests on", async ({ page }) => {
+  const q4 = row(page, "q4");
+  await expect(q4.getByRole("radio", { name: /q4 yes/ })).toBeChecked();
+  await action(q4, "open").click();
+  await expect(mark(q4, "basis-inference")).toBeVisible();
+  await expect(q4.locator("[data-basis-note]")).toHaveText(inference.note);
+});
+
+test("a past round shows no recommendation, or the recommendation with its basis", async ({ shoryo, page }) => {
+  await card(page, "q2").getByRole("radio", { name: /q2 no/ }).check();
+  await card(page, "q3").getByRole("radio", { name: /Any speed/ }).check();
+  await sendAll(page);
+  await shoryo.round({ subject: "Next", questions: [question("q5", "Anything else?")] });
+
+  await page.locator('[data-tab="past"]').click();
+  const past = (id) => page.locator(`[data-past-question="${id}"] [data-recommended]`);
+  await expect(past("q3")).toContainText("No recommendation");
+  await expect(past("q2")).toContainText("q2 yes");
+  await expect(past("q2")).toContainText("Inference only");
+  await expect(past("q2")).toContainText(inference.note);
+});
+
+test("the marks are in Japanese when the screen is", async ({ page }) => {
+  await page.getByRole("banner").locator("[data-language=ja]").click();
+  await expect(mark(card(page, "q1"), "basis-observed")).toHaveText("確認済み");
+  await expect(mark(card(page, "q2"), "basis-inference")).toHaveText("推論のみ");
+  await expect(mark(card(page, "q3"), "no-recommendation")).toHaveText("推奨なし");
+  await action(card(page, "q3"), "stamp").click();
+  await expect(page.getByRole("alert")).toContainText("選択肢を選んでから判子を押してね（q3）。");
+});
+
+test("a question stored before bases existed is drawn recommended and chosen, with no basis mark", async ({ shoryo, page }) => {
+  const view = await (await fetch(`${shoryo.url}api/view`)).json();
+  const drawn = await page.evaluate(async (view) => {
+    const { currentRoundData } = await import("./view-data.js");
+    const { Card } = await import("./components/card.js");
+    const legacy = view.topic.rounds[0].questions[0];
+    delete legacy.recommendation_basis;
+    const data = currentRoundData({ ...view, lang: "en" }).human.find((q) => q.id === "q1");
+    const component = new Card(() => {});
+    component.update(data);
+    const el = component.el;
+    return {
+      recommended: el.querySelectorAll('[data-mark="recommended"]').length,
+      basis: el.querySelectorAll("[data-basis-note]").length,
+      checked: el.querySelector('input[type="radio"]:checked')?.value ?? null,
+      swap: el.querySelectorAll('[data-action="swap"]').length,
+    };
+  }, view);
+  expect(drawn).toEqual({ recommended: 1, basis: 0, checked: "0", swap: 1 });
+});

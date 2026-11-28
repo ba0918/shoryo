@@ -183,7 +183,7 @@ function askBox(question, local, onLocal, emit, t) {
       "div",
       { class: "quick-asks" },
       // A suggestion only fills the field: a mistaken press must not reach the LLM.
-      QUICK_ASKS.map((key) =>
+      QUICK_ASKS.filter((key) => key !== "thread.quick.recommendation" || question.hasRecommendation).map((key) =>
         h(
           "button",
           {

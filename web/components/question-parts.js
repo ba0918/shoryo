@@ -68,7 +68,9 @@ export function optionList(question, emit, open, codeParts, diagramParts) {
             { class: "option-head" },
             h("span", { class: "option-text" }, option.text),
             option.recommended ? h("span", { class: "badge recommended", "data-mark": "recommended" }, t("card.recommended")) : null,
+            option.recommended ? basisMark(question.basis, t) : null,
           ),
+          option.recommended ? basisNote(question.basis) : null,
         ),
         ),
         open ? h("div", { class: "option-description" }, explanation(option.description, question.lang, `${question.round}-${question.id}-option-${option.index}`, emit, codeParts, diagramParts)) : null,
@@ -105,16 +107,50 @@ export function optionSegments(question, emit) {
   );
 }
 
-/// この答えだと: the consequence of the option chosen now, as a tinted band.
+/// 推奨の根拠 beside the Recommended mark: whether it was observed or inferred.
+function basisMark(basis, t) {
+  if (!basis) return null;
+  return h("span", { class: `badge basis ${basis.kind}`, "data-mark": `basis-${basis.kind}` }, t(`card.basis.${basis.kind}`));
+}
+
+/// What the recommendation was observed in, or inferred from.
+function basisNote(basis) {
+  if (!basis) return null;
+  return h("span", { class: "basis-note", "data-basis-note": true }, basis.note);
+}
+
+/// 推奨なしの問い: the mark, why there is none, and what would verify an answer.
+export function noRecommendation(question) {
+  const none = question.noRecommendation;
+  if (!none) return null;
+  const t = translator(question.lang);
+  return h(
+    "div",
+    { class: "no-recommendation", "data-no-recommendation": true },
+    h("span", { class: "badge no-recommendation", "data-mark": "no-recommendation" }, t("card.no-recommendation")),
+    h(
+      "dl",
+      {},
+      h("div", {}, h("dt", {}, t("card.no-recommendation-reason")), h("dd", {}, none.reason)),
+      h("div", {}, h("dt", {}, t("card.no-recommendation-verify")), h("dd", {}, none.verify)),
+    ),
+  );
+}
+
+/// この答えだと: the consequence of the option chosen now, as a tinted band; with none chosen,
+/// that one has to be.
 export function consequence(question) {
   if (question.method === "custom") return null;
   const chosen = question.options.find((option) => option.index === question.selected);
   const t = translator(question.lang);
+  if (!chosen && question.locked) return null;
   return h(
     "div",
     { class: "consequence" },
     h("span", { class: "consequence-head" }, t("card.consequence")),
-    h("p", { "data-consequence": true }, chosen?.consequence ?? ""),
+    chosen
+      ? h("p", { "data-consequence": true }, chosen.consequence)
+      : h("p", { class: "no-choice", "data-no-choice": true }, t("card.no-choice")),
   );
 }
 
@@ -330,7 +366,14 @@ export function pastAnswer(question, emit) {
       "dl",
       { class: "answer-facts" },
       h("div", { "data-chosen": true }, h("dt", {}, t("card.answer")), h("dd", {}, past.chosen ?? t("card.deferred-answer"))),
-      h("div", { "data-recommended": true }, h("dt", {}, t("card.recommended")), h("dd", {}, past.recommended)),
+      h(
+        "div",
+        { "data-recommended": true },
+        h("dt", {}, t("card.recommended")),
+        past.recommended === null
+          ? h("dd", {}, t("card.no-recommendation"))
+          : h("dd", {}, past.recommended, " ", basisMark(past.basis, t), past.basis ? h("span", { class: "basis-note" }, past.basis.note) : null),
+      ),
     ),
     past.decisions.length > 0
       ? h(
