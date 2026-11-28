@@ -2374,30 +2374,30 @@ svg.map.far .edge-label-group:not(.lit, .hovered) {
   color: var(--muted);
 }
 
-.no-recommendation {
+.no-recommendation-box {
   display: grid;
   gap: 0.25rem;
   justify-items: start;
   font-size: 0.875rem;
 }
 
-.no-recommendation dl {
+.no-recommendation-box dl {
   display: grid;
   gap: 0.15rem;
   margin: 0;
 }
 
-.no-recommendation dt {
+.no-recommendation-box dt {
   display: inline;
   font-weight: 600;
   color: var(--muted);
 }
 
-.no-recommendation dt::after {
+.no-recommendation-box dt::after {
   content: ": ";
 }
 
-.no-recommendation dd {
+.no-recommendation-box dd {
   display: inline;
   margin: 0;
 }

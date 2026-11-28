@@ -126,7 +126,7 @@ export function noRecommendation(question) {
   const t = translator(question.lang);
   return h(
     "div",
-    { class: "no-recommendation", "data-no-recommendation": true },
+    { class: "no-recommendation-box", "data-no-recommendation": true },
     h("span", { class: "badge no-recommendation", "data-mark": "no-recommendation" }, t("card.no-recommendation")),
     h(
       "dl",
@@ -137,13 +137,13 @@ export function noRecommendation(question) {
   );
 }
 
-/// この答えだと: the consequence of the option chosen now, as a tinted band; with none chosen,
-/// that one has to be.
+/// この答えだと: the consequence of the option chosen now, as a tinted band; with none chosen
+/// on an open question that is not deferred, that one has to be.
 export function consequence(question) {
   if (question.method === "custom") return null;
   const chosen = question.options.find((option) => option.index === question.selected);
   const t = translator(question.lang);
-  if (!chosen && question.locked) return null;
+  if (!chosen && !(question.noChoice && !question.locked)) return null;
   return h(
     "div",
     { class: "consequence" },

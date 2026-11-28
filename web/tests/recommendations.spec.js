@@ -68,6 +68,15 @@ test("stamping with nothing chosen is refused with the reason, and choosing allo
   await expect(action(q3, "stamp")).toHaveAttribute("data-stamp", "person");
 });
 
+test("deferring a question with nothing chosen drops the hint and allows the stamp", async ({ page }) => {
+  const q3 = card(page, "q3");
+  await q3.getByRole("switch").focus();
+  await q3.getByRole("switch").press("Space");
+  await expect(q3.locator("[data-no-choice]")).toHaveCount(0);
+  await action(q3, "stamp").click();
+  await expect(action(q3, "stamp")).toHaveAttribute("data-stamp", "person");
+});
+
 test("a question without a recommendation offers neither the swap nor the quick ask about the recommendation", async ({ page }) => {
   const quickAsks = (id) => action(card(page, id), "quick-ask");
   await expect(action(card(page, "q3"), "swap")).toHaveCount(0);
