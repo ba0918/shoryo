@@ -28,7 +28,7 @@ refused, so a misspelt field name fails loudly instead of being ignored.
 | `why_now` | One line: why this is decided now. |
 | `premises` | Ids of the decisions this question rests on, most important first. Each must be in the records, or in this round's `records.decisions`. |
 | `background` | Ordered explanation parts with the terms/background needed to read the question; see `explanations.md`. |
-| `options` | The options, each `{ "text", "description", "recommended", "consequence" }`. At most one is `"recommended": true` (a provisional question has exactly one); every `consequence` (この答えだと) is filled in. |
+| `options` | The options, each `{ "text", "description", "recommended", "consequence" }`. At most one is `"recommended": true` (a provisional question has exactly one); every `consequence` (この答えだと) is filled in: what you read or tried supports it, or it says it is unverified and what would show it; a number comes with the conditions it was measured under. |
 | `recommendation_basis` | What the recommendation rests on: `{ "kind": "observed" \| "inference", "note" }`. Required on a human question with a recommended option, optional on a provisional one; `note` is never blank. See "What a recommendation rests on" below. |
 | `no_recommendation` | A human question with no recommended option: `{ "reason", "verify" }` — why you give none, and what would verify an answer (what to read, prototype or measure). Both are non-blank. Never on a provisional question, and never beside a recommended option. |
 | `reasks` | Optional: the id of the deferred question this one asks again. |

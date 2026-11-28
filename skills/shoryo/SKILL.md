@@ -115,6 +115,15 @@ On the screen an `observed` recommendation starts selected; an `inference` one i
 not selected, so the person chooses before stamping, and a question with `no_recommendation`
 starts with nothing selected.
 
+### What each consequence says
+
+A consequence (この答えだと) is read as fact, and every option needs one. Write only what follows
+from what you read or tried in this session. When you have not tried what an option leads to,
+write the consequence as unverified and say what would show it — for example "Unverified: no
+output buffering should be needed; running the suite with buffering off would show it." Give a
+number together with the conditions it was measured under, and do not stretch it to conditions
+you did not measure.
+
 The format, its fields and complete examples are in `references/round.md`; read it before
 writing the first round. `shoryo round` checks the round and refuses it with the reason if it
 breaks a rule; fix it and send it again.
@@ -145,6 +154,13 @@ Answer the ask about its question with `shoryo reply <topic> <ask id>` using ord
 `references/explanations.md`; choose the smallest representation that clarifies the answer. Never rewrite the
 question in a round already sent: if the question was badly put, offer the rephrasing inside the
 reply. Asks may arrive after the round was sent; reply to them too.
+
+Verify before you reply: read the code or documents, run the command, measure, or check current
+official documentation. A reply does not have to be fast.
+What you cannot verify, say you do not know, and say what would settle it — do not fill it with
+a guess or an estimate, even one marked as unverified. Do not change a question's recommendation
+inside a reply: when what you found changes it, say what you found and ask the question again in
+the next round.
 
 ## Handling sent answers
 

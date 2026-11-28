@@ -28,6 +28,11 @@ All notable changes to shoryo are recorded here. The version follows
   refused until an option is chosen, the person writes their own answer, or it is deferred.
   Making such an inference-only question provisional selects and pre-approves the
   recommendation.
+- The skill tells the agent to write a consequence (この答えだと) only from what it read or
+  tried, marking an untried one as unverified with what would show it, and to give numbers with
+  the conditions they were measured under.
+- The skill tells the agent to verify before replying to an ask, not to fill what it cannot
+  verify with a guess, and not to change a recommendation inside a reply.
 - **BREAKING** The Rust API's `shoryo_core::Answer::selected` is now `Option<usize>`,
   `Answer::initial` takes `Option<usize>`, and `Question` gains the public fields
   `no_recommendation` and `recommendation_basis`, so code that builds either with a struct
