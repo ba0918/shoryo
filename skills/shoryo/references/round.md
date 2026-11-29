@@ -184,7 +184,7 @@ it is decided and recorded in `delegated` with its grounds.
       ],
       "recommendation_basis": {
         "kind": "observed",
-        "note": "The original request asks for the records to be \"kept somewhere I can read later\"."
+        "note": "The person said in the conversation that a finished topic must stay readable afterwards."
       }
     }
   ],

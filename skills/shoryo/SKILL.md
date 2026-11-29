@@ -63,18 +63,25 @@ measuring whatever those can settle. A point where every option keeps the decide
 that is cheap to change later — a name, a small default — you decide yourself and record in
 `records.delegated` (任せたこと); its `reason` states the grounds: what you read or measured, or
 the existing convention you followed, never a bare preference presented as fact. The person
-overturns it from the record.
+sees delegated points on the screen's Decisions tab and tells you — in an ask on any question,
+or in the conversation — when one should be theirs to decide; the screen has no control for
+it. When the person objects to or questions a delegated point, ask it as a human question in
+the next round and drop it from `delegated` until it is answered.
 
 Which points the person must decide is the calling workflow's rule (purpose, direction,
 preference, trade-offs, behaviour a user can see). Ask those, and only those, with `"class":
 "human"` (人が決める); when you cannot tell whether a point is the person's to decide, ask it.
-`shoryo round` refuses a question you send as `"provisional"` (仮決め): a pre-approved row is
-passed without being looked at, whatever it rests on.
+`shoryo round` refuses a question you send as `"provisional"` (仮決め). In the person's own
+records of five topics, all 80 provisional questions were sent with the pre-approval left on,
+and the person judges that a pre-approved row is easily passed unread, whatever it rests on.
 
 The person may still make a question provisional on the screen (a `class_swapped` event); that
-is their choice. Treat it in that class from then on, including when you ask it again. A
-provisional question carries your recommendation pre-approved (代決) and becomes an answer only
-when it is sent; topics stored by earlier versions may hold provisional questions too.
+is their choice, and it means only that they took that row pre-approved in that round. It is
+never a licence for you to decide the point yourself or to send it as provisional: whenever you
+ask a question again (a deferred one, or a decision under review), send it with `"class":
+"human"`. A provisional question carries the recommendation pre-approved (代決) and becomes an
+answer only when it is sent; topics stored by earlier versions may hold provisional questions
+that you sent pre-approved then.
 
 ## Writing a round
 
@@ -195,13 +202,12 @@ provisional ones (made provisional by the person, or stored by an earlier versio
 pre-approval left on (`"stamp": "pre_approved"`, 代決) — except a
 deferred one (`deferred: true`). A null `choice` alone does not mean deferral: a custom answer
 has `choice: null`, `free_text` as its exact plain-text body, and `deferred: false`.
-Every question carries a stamp (判子) before the round
-can be sent; `stamp` says whether the person pressed it or left yours. Record the answers as
-decisions, not building, undecided, delegated or rejected options before sending the next
-round. The screen marks decisions made from pre-approved answers as 代決 until they are revised.
+Every question carries a stamp (判子) before the round can be sent; `stamp` says whether the
+person pressed it or left the pre-approval on. Record the answers as decisions, not building,
+undecided, delegated or rejected options before sending the next round. The screen marks decisions made from pre-approved answers as 代決 until they are revised.
 
 Treat clear custom text as the answer itself, including its reasons and conditions. Do not
-read it as a note, force it onto an option or the recommendation, or assume your pre-approval
+read it as a note, force it onto an option or the recommendation, or assume a pre-approval
 applies to it. If it conflicts with an existing decision or leaves a necessary condition
 unspecified, ask in the next round rather than fill in what the person did not say.
 Read `references/events-and-replies.md` for the three sent variants and for distinguishing
