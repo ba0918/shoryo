@@ -15,7 +15,7 @@ between receiving and handling loses nothing.
 | `submitted` | `round`, `answers` | The person sent the whole round. Each answer: `question`, `class` (as sent), `choice` (option index from 0, or `null` for custom/deferral), optional `free_text` (custom body), `note`, `deferred`, `stamp` (判子: `"person"` when the person stamped it, `"pre_approved"` for a choice left pre-approved, 代決). Interpret these together as below. `answers` is empty for a result round. |
 | `review_requested` | `decision` | The person wants this decision asked again (見直す). Arrives only while the current round is open, never between sending it and the next round (or ending after proceeding with the result). |
 | `review_stopped` | `decision` | The person withdrew that request. May arrive after the next round, until you send that decision's review conclusion. |
-| `class_swapped` | `question`, `class` | The person moved a question between `human` and `provisional`. |
+| `class_swapped` | `question`, `class` | The person moved a question between `human` and `provisional`. You send human questions only, so a provisional question is the person's choice (or comes from a topic stored by an earlier version); treat it in that class from then on. |
 
 An example of what `wait` prints after an ask, a swap, a review request withdrawn, another
 review request, and a send:
@@ -23,13 +23,13 @@ review request, and a send:
 ```json output
 {"events":[
   {"id":1,"kind":"ask","ask":1,"round":1,"question":"q1","text":"Explain more","follows":null},
-  {"id":2,"kind":"class_swapped","question":"q2","class":"human"},
+  {"id":2,"kind":"class_swapped","question":"q2","class":"provisional"},
   {"id":3,"kind":"review_requested","decision":"d1"},
   {"id":4,"kind":"review_stopped","decision":"d1"},
   {"id":5,"kind":"review_requested","decision":"d2"},
   {"id":6,"kind":"submitted","round":1,"answers":[
     {"question":"q1","class":"human","choice":0,"note":"","deferred":false,"stamp":"person"},
-    {"question":"q2","class":"human","choice":0,"note":"","deferred":false,"stamp":"person"}
+    {"question":"q2","class":"provisional","choice":0,"note":"","deferred":false,"stamp":"pre_approved"}
   ]}
 ]}
 ```

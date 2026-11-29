@@ -8,9 +8,9 @@ description: Run a grill-me style brainstorm on the shoryo screen instead of in 
 ## Scope
 
 This skill tells you how to run brainstorm rounds through shoryo: starting a topic, finding a
-topic to resume, writing rounds as data, classifying questions, the waiting loop, replying to
-asks, handling sent answers, deferred questions, review requests and review rounds, the finished
-picture, and ending.
+topic to resume, writing rounds as data, what to ask and what to decide yourself, the waiting
+loop, replying to asks, handling sent answers, deferred questions, review requests and review
+rounds, the finished picture, and ending.
 
 It does not decide how the question tree is explored, when the brainstorm is finished, or how a
 specification is written, placed or approved from the result: that is the calling workflow's job
@@ -56,23 +56,25 @@ After each round, write one line in the conversation: "Round N is on the screen"
 (what `shoryo round` prints). Never write questions, options, recommendations or record contents
 into the conversation, and never write HTML: you send structured data and the screen draws it.
 
-## Classifying questions
+## What to ask, and what to decide yourself
 
-Put each question in one of two classes. The test: would changing the answer later be costly?
+Do not ask what the person need not decide. Before each round, settle by reading, running and
+measuring whatever those can settle. A point where every option keeps the decided behaviour and
+that is cheap to change later — a name, a small default — you decide yourself and record in
+`records.delegated` (任せたこと); its `reason` states the grounds: what you read or measured, or
+the existing convention you followed, never a bare preference presented as fact. The person
+overturns it from the record.
 
-- `human` (人が決める): purpose, policy, behaviour a user can see, trade-offs — anything whose
-  later change would undo other decisions.
-- `provisional` (仮決め): names, small defaults and the like — any option keeps the decided
-  behaviour the same, and it is cheap to change later.
+Which points the person must decide is the calling workflow's rule (purpose, direction,
+preference, trade-offs, behaviour a user can see). Ask those, and only those, with `"class":
+"human"` (人が決める); when you cannot tell whether a point is the person's to decide, ask it.
+`shoryo round` refuses a question you send as `"provisional"` (仮決め): a pre-approved row is
+passed without being looked at, whatever it rests on.
 
-Do not put a question that shapes behaviour or design in `provisional`. A provisional question
-arrives on the screen already stamped for the person (代決, pre-approved); the person reviews the
-list and sends back only what looks wrong, so a misplaced question can be sent without being
-looked at. When unsure, make it `human`.
-
-When the person swaps a question's class (a `class_swapped` event), treat it in that class from
-then on, including when you ask it again; use the swap as a hint for classifying similar
-questions. A provisional question becomes an answer only when it is sent. Silence is not consent.
+The person may still make a question provisional on the screen (a `class_swapped` event); that
+is their choice. Treat it in that class from then on, including when you ask it again. A
+provisional question carries your recommendation pre-approved (代決) and becomes an answer only
+when it is sent; topics stored by earlier versions may hold provisional questions too.
 
 ## Writing a round
 
@@ -80,12 +82,12 @@ Write every question with: its text; one line on why it is decided now; the deci
 on; the background needed to read it; options, each with a description and its consequence
 (この答えだと); and either one recommended option with what it rests on
 (`recommendation_basis`), or — on a human question only — no recommended option with
-`no_recommendation`. A provisional question always has exactly one recommendation. Give every
+`no_recommendation`. Every question you send has `"class": "human"`. Give every
 decision a short name — it is what chains and the map show — and every round a subject, which
 heads its column on the map. Generate and send only new or changed decisions. Omit unchanged
 record lists, title, original request and finished picture; shoryo retains them. A changed list replaces the whole list; `[]` clears it.
 
-shoryo adds Other (write my answer) to every question, including folded provisional rows.
+shoryo adds Other (write my answer) to every question, including provisional rows.
 Do not add an Other option or invent a consequence for a person's own answer; your options
 remain concrete alternatives with at most one recommendation.
 
@@ -116,7 +118,7 @@ unverified recommendation presented as usable can cost a full rebuild. When some
 verified in this session, ask the question with `no_recommendation`: no option recommended,
 `reason` saying why it cannot be verified now, and `verify` saying what would verify an answer
 (what to read, prototype or measure). `no_recommendation` is not a way to skip verifying what
-you can verify. A provisional question may rest on `inference`.
+you can verify.
 
 Before sending a question with `no_recommendation`, read your own `verify`. If you can do what
 it says in this session — build the throwaway prototype, run the measurement, read the code —
@@ -132,12 +134,12 @@ it, is asked with `no_recommendation`: your reading is one of the options, not r
 person's own answer settles it.
 
 On the screen a human question's `observed` recommendation starts selected, and a question with
-`no_recommendation` starts with nothing selected, so the person chooses before stamping. A
-provisional question starts with its recommendation selected and pre-approved whatever its
-basis. If the person makes it human while its recommendation is selected and not `observed`
-(an `inference` basis or none), the selection is cleared — even if the person chose that
-recommended option themselves. A non-recommended option the person chose, and an `observed`
-recommendation, stay selected.
+`no_recommendation` starts with nothing selected, so the person chooses before stamping. When
+the person makes a question provisional, its recommendation is selected and pre-approved. When
+the person makes a provisional question human while its recommendation is selected and not
+`observed` (an `inference` basis or none, possible in topics stored by earlier versions), the
+selection is cleared — even if the person chose that recommended option themselves. A
+non-recommended option the person chose, and an `observed` recommendation, stay selected.
 
 ### What each consequence says
 
@@ -189,7 +191,8 @@ the next round.
 ## Handling sent answers
 
 Every answer in a `submitted` event is an answer — including ones left at the recommendation and
-provisional ones sent with your pre-approval (`"stamp": "pre_approved"`, 代決) — except a
+provisional ones (made provisional by the person, or stored by an earlier version) sent with the
+pre-approval left on (`"stamp": "pre_approved"`, 代決) — except a
 deferred one (`deferred: true`). A null `choice` alone does not mean deferral: a custom answer
 has `choice: null`, `free_text` as its exact plain-text body, and `deferred: false`.
 Every question carries a stamp (判子) before the round
@@ -248,8 +251,10 @@ the next round of the same topic (`"review": true`), sorted three ways:
 
 - Fixes you can derive from the records: fix them without asking and list them in `fixes`; when
   a fix changes a decision, name it and send the decision's new content.
-- Questions the person decides: `human` questions, by the classification above.
-- Provisional ones: `provisional` questions.
+- Questions the person decides: `human` questions, as under "What to ask, and what to decide
+  yourself" above.
+- Points the person need not decide: settle and decide them yourself, and record them in
+  `records.delegated` with their grounds.
 
 If the topic was ended, sending the round reopens it.
 

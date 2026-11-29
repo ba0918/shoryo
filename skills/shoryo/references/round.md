@@ -24,13 +24,13 @@ refused, so a misspelt field name fails loudly instead of being ignored.
 |---|---|
 | `id` | Your identifier, unique in the topic. A question asked again gets a new id. |
 | `text` | The question. |
-| `class` | `"human"` (人が決める) or `"provisional"` (仮決め). |
+| `class` | Always `"human"` (人が決める). `"provisional"` (仮決め) is refused: decide a point the person need not decide yourself and record it in `records.delegated` (see SKILL.md, "What to ask, and what to decide yourself"). The person can still make a question provisional on the screen. |
 | `why_now` | One line: why this is decided now. |
 | `premises` | Ids of the decisions this question rests on, most important first. Each must be in the records, or in this round's `records.decisions`. |
 | `background` | Ordered explanation parts with the terms/background needed to read the question; see `explanations.md`. |
-| `options` | The options, each `{ "text", "description", "recommended", "consequence" }`. At most one is `"recommended": true` (a provisional question has exactly one); every `consequence` (この答えだと) is filled in: what you read or tried supports it, or it says it is unverified and what would show it; a number comes with the conditions it was measured under. |
-| `recommendation_basis` | What the recommendation rests on: `{ "kind": "observed" \| "inference", "note" }`. Required on a human question with a recommended option, and there `kind` is always `"observed"`; optional on a provisional one, where `"inference"` is accepted. `note` is never blank. See "What a recommendation rests on" below. |
-| `no_recommendation` | A human question with no recommended option: `{ "reason", "verify" }` — why you give none, and what would verify an answer (what to read, prototype or measure). Both are non-blank. Never on a provisional question, and never beside a recommended option. |
+| `options` | The options, each `{ "text", "description", "recommended", "consequence" }`. At most one is `"recommended": true`; every `consequence` (この答えだと) is filled in: what you read or tried supports it, or it says it is unverified and what would show it; a number comes with the conditions it was measured under. |
+| `recommendation_basis` | What the recommendation rests on: `{ "kind": "observed" \| "inference", "note" }`. Required on a question with a recommended option, and `kind` is always `"observed"`; `"inference"` is refused. It exists in the format so that topics stored by earlier versions, whose provisional questions could rest on inference, still read. `note` is never blank. See "What a recommendation rests on" below. |
+| `no_recommendation` | A question with no recommended option: `{ "reason", "verify" }` — why you give none, and what would verify an answer (what to read, prototype or measure). Both are non-blank. Never beside a recommended option. |
 | `reasks` | Optional: the id of the deferred question this one asks again. |
 
 Every option's `description` is also an explanation-part array, not a string. Its schema,
@@ -57,17 +57,16 @@ there. Earn the recommendation by verifying it: read the code or documents, buil
 prototype, measure, or look up current information. Paying that cost is expected, even when it
 takes time. `no_recommendation` is for what cannot be verified in this session, not a way to
 skip verifying what can be; its `reason` says why it cannot be verified now and its `verify`
-says what would verify an answer. A provisional question may rest on `inference`.
+says what would verify an answer.
 
 On a human question the screen pre-selects the `observed` recommendation, and a question with
 `no_recommendation` starts with nothing selected: the person has to choose (or write their own
-answer, or defer) before stamping it. A provisional question always starts with its
-recommendation selected and pre-approved. If the person makes a provisional question human
-while its recommendation is selected and not `observed` (an `inference` basis or none), the
-selection is cleared, even if the person chose that recommended option themselves; a
-non-recommended option the person chose, and an `observed` recommendation, stay selected. An
-`inference` basis is shown
-as "Inference only".
+answer, or defer) before stamping it. When the person makes a question provisional, its
+recommendation is selected and pre-approved. When the person makes a provisional question human
+while its recommendation is selected and not `observed` (an `inference` basis or none, possible
+in topics stored by earlier versions), the selection is cleared, even if the person chose that
+recommended option themselves; a non-recommended option the person chose, and an `observed`
+recommendation, stay selected. An `inference` basis is shown as "Inference only".
 
 A term-confirmation question — one that shows your reading of the person's words so they can
 correct it — is asked with `no_recommendation`. Your reading is one of the options, not
@@ -88,7 +87,7 @@ says the person's own answer settles it:
 | `decisions` | 決まったこと: `{ "id", "name", "text", "decided_by" }`. `name` is the short name used in chains and on the map. `decided_by` is `{ "question": id }`, or `"fix"` for a decision made by a fix in this review round. Decisions are added or updated by `id` and never removed: send only new or changed ones. Changing a decision's `name` or `text` records the old content as 改めたこと by itself. |
 | `not_building` | 作らないもの: a list of strings. |
 | `undecided` | 未決: `{ "text", "decider" }`. |
-| `delegated` | 任せたこと: `{ "text", "reason" }`. |
+| `delegated` | 任せたこと: `{ "text", "reason" }` — a point the person need not decide, which you settled and decided yourself. `reason` states the grounds (what you read or measured, or the existing convention you followed) and is never blank. |
 | `rejected` | 見送った案: `{ "text", "reason", "question" }`, `question` being the id of the question it was rejected in. |
 | `in_review` | Ignored: the in-review marks belong to the person. |
 
@@ -111,13 +110,15 @@ it as an ordinary `submitted` event with no answers.
 `shoryo round` refuses the round, prints the reason and exits non-zero, leaving the screen as it
 was, when:
 
-- a question has more than one recommended option, or a provisional question has none;
-- a human question has no recommended option and no `no_recommendation` with a non-blank
-  `reason` and `verify`;
+- a question has `"class": "provisional"`;
+- a question has more than one recommended option;
+- a question has no recommended option and no `no_recommendation` with a non-blank `reason`
+  and `verify`;
 - a question has a recommended option and `no_recommendation`, or `recommendation_basis` and no
-  recommended option, or a provisional question has `no_recommendation`;
-- a human question has a recommended option but no `recommendation_basis`, or its basis is
-  `inference`, or any basis has a blank `note`;
+  recommended option;
+- a question has a recommended option but no `recommendation_basis`, or its basis is
+  `inference`, or has a blank `note`;
+- a `records.delegated` item has a blank `reason`;
 - an option has no consequence, a premise names an unknown decision, a question id was used
   before, or the previous round has not been sent.
 
@@ -125,7 +126,8 @@ Fix the round and send it again.
 
 ## Examples
 
-A first round:
+A first round. The data file's name is a point the person need not decide, so it is not asked:
+it is decided and recorded in `delegated` with its grounds.
 
 ```json round
 {
