@@ -11,7 +11,8 @@ writes the specification once you agree on the result.
 Questions about policy and behavior appear as cards. You can ask the LLM about a question
 before answering, stamp an answer after checking it, and send the whole round at once.
 Points you need not decide are not asked: the agent settles them, decides them and records
-them as delegated, with its grounds, where you can overturn them. You can move a question to a
+them as delegated, with its grounds, on the Decisions tab. If one should be yours to decide,
+tell the agent in an ask or in the chat, and it asks you in the next round. You can move a question to a
 separate provisional list yourself; its recommendation is then stamped on your behalf, you can
 still change it before sending the round, and it becomes a decision only when you send it.
 
