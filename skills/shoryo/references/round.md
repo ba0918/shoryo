@@ -45,6 +45,9 @@ Do not add it to create a free-text field, recommend it, or write a consequence 
   measurement, current official documentation, or the person's own stated intent or decision
   used as they stated it. The `note` names what was observed. Never write `observed` for
   something you did not actually read, run or measure in this session.
+  What you observed must itself show the recommended option is right; a conclusion you drew
+  from related facts you read is `inference`, and so is your reading of the person's words,
+  however much you read around it.
 - `inference`: anything else — your own reasoning, what you remember, a report or handoff note
   not checked at its source, or your interpretation of what the person's words mean. The
   `note` says what it was inferred from.

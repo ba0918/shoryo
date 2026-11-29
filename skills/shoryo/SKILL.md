@@ -101,6 +101,12 @@ Say what each recommendation rests on, as `recommendation_basis`:
   note says what you inferred it from.
 
 Never write `observed` for something you did not actually read, run or measure in this session.
+`observed` means what you observed itself shows the recommended option is right: the code
+already does it this way, the measurement came out this way, the documentation says so, or the
+person said they want this. Having read related facts does not make a conclusion you drew from
+them `observed`; that conclusion is inference — on a human question, verify the conclusion
+itself or ask with `no_recommendation`. Your reading of what the person's words mean is never
+`observed`, however many files you read around it.
 
 Never recommend on inference only on a human question: its recommendation is always
 `observed`, and `shoryo round` refuses `inference` there. Earn each recommendation by verifying
