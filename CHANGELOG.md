@@ -12,22 +12,28 @@ All notable changes to shoryo are recorded here. The version follows
   answer: what to read, prototype or measure). The screen shows it as "No recommendation" with
   both texts. Such a question cannot be made provisional.
 - A question's recommendation carries `recommendation_basis`: `kind` is `observed` or
-  `inference`, and `note` says what was observed or what it was inferred from. The screen shows
-  "Observed" or "Inference only" and the note next to the Recommended mark, on folded cards,
-  opened provisional rows and past rounds. `shoryo result --answer` includes either field when
+  `inference`, and `note` says what was observed or what it was inferred from. `inference` is
+  accepted only on provisional questions. The screen shows "Observed" or "Inference only" and the
+  note next to the Recommended mark, on folded cards, opened provisional rows and past rounds. `shoryo result --answer` includes either field when
   the question has it.
 
 ### Changed
 
 - **BREAKING** Round input now requires `recommendation_basis`, with a non-blank `note`, on
-  every human question that has a recommended option. A round written for the previous skill
-  text is refused with the reason. A provisional question still needs exactly one
-  recommendation; its basis is optional.
-- A human question whose recommendation rests on inference only, or that has no
-  recommendation, starts with no option selected. Stamping or sending it with nothing chosen is
-  refused until an option is chosen, the person writes their own answer, or it is deferred.
-  Making such an inference-only question provisional selects and pre-approves the
-  recommendation.
+  every human question that has a recommended option, and that basis must be `observed`: a
+  human question recommended on inference only is refused, with a reason telling the agent to
+  verify first or to send the question with `no_recommendation`. A round written for the
+  previous skill text is refused with the reason. A provisional question still needs exactly one
+  recommendation; its basis is optional and may be `inference`.
+- The skill tells the agent never to recommend on inference only on a human question: verify
+  first (read, prototype, measure, look up current information), and use `no_recommendation`
+  only for what cannot be verified in the session. A term-confirmation question is asked with
+  `no_recommendation`, the agent's reading being one of the options.
+- A human question without a recommendation starts with no option selected. Stamping or sending
+  a question with nothing chosen is refused until an option is chosen, the person writes their
+  own answer, or it is deferred. When the person makes a provisional question resting on
+  inference only human, its selection and stamp are cleared; making an unselected question
+  provisional selects and pre-approves the recommendation.
 - The skill tells the agent to write a consequence (この答えだと) only from what it read or
   tried, marking an untried one as unverified with what would show it, and to give numbers with
   the conditions they were measured under.
@@ -37,8 +43,8 @@ All notable changes to shoryo are recorded here. The version follows
   `Answer::initial` takes `Option<usize>`, and `Question` gains the public fields
   `no_recommendation` and `recommendation_basis`, so code that builds either with a struct
   literal no longer compiles. `RoundRefusal` and `OperationRefusal` gain variants for the new
-  refusals, so an exhaustive match on either no longer compiles. Stored states written by earlier versions, with a numeric
-  `selected` and neither field, load unchanged.
+  refusals, so an exhaustive match on either no longer compiles. Stored states written by
+  earlier versions, with a numeric `selected` and neither field, load unchanged.
 
 ## [0.2.0] - 2026-11-07
 
