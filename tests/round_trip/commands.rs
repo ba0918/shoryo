@@ -59,6 +59,7 @@ fn round_without_a_recommendation_basis_is_refused_with_how_to_fix_it() {
     // The reason names what is accepted: an observed basis, or asking without a recommendation.
     assert!(said.contains(r#""observed""#), "{said}");
     assert!(!said.contains(r#""inference""#), "{said}");
+    assert!(said.contains("recommendation_basis"), "{said}");
     assert!(said.contains("no_recommendation"), "{said}");
     assert!(said.contains("no recommended option"), "{said}");
 }
@@ -76,8 +77,52 @@ fn human_question_recommended_on_inference_only_is_refused_with_how_to_fix_it() 
     let said = text(&output);
     assert!(said.contains("question q1"), "{said}");
     assert!(said.contains(r#""observed""#), "{said}");
+    assert!(said.contains("recommendation_basis"), "{said}");
     assert!(said.contains("no_recommendation"), "{said}");
     assert!(said.contains("no recommended option"), "{said}");
+}
+
+#[test]
+fn following_the_refusal_to_ask_without_a_recommendation_is_accepted() {
+    let env = Env::new();
+    let _server = env.start("store", &[]);
+    let mut round: Value = serde_json::from_str(&first_round()).expect("the round is JSON");
+    round["questions"][0]["recommendation_basis"]["kind"] = json!("inference");
+    assert!(
+        !env.run(&["round", "store"], &round.to_string())
+            .status
+            .success()
+    );
+
+    // What the reason says: no recommended option, no recommendation_basis, no_recommendation.
+    let question = &mut round["questions"][0];
+    for option in question["options"].as_array_mut().expect("options") {
+        option["recommended"] = json!(false);
+    }
+    let object = question.as_object_mut().expect("a question is an object");
+    object.remove("recommendation_basis");
+    object.insert(
+        "no_recommendation".into(),
+        json!({ "reason": "Nothing was measured.", "verify": "Time both stores." }),
+    );
+
+    let output = env.run(&["round", "store"], &round.to_string());
+    assert!(output.status.success(), "{}", text(&output));
+}
+
+#[test]
+fn delegated_point_without_grounds_is_refused() {
+    let env = Env::new();
+    let _server = env.start("store", &[]);
+    let mut round: Value = serde_json::from_str(&first_round()).expect("the round is JSON");
+    round["records"] = json!({ "delegated": [{ "text": "The file name", "reason": "  " }] });
+
+    let output = env.run(&["round", "store"], &round.to_string());
+
+    assert!(!output.status.success());
+    let said = text(&output);
+    assert!(said.contains("delegated"), "{said}");
+    assert!(said.contains("reason"), "{said}");
 }
 
 #[test]
