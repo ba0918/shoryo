@@ -21,6 +21,7 @@ const round = {
       noRecommendation,
     }),
     question("q4", "What is the file called?", { cls: "provisional", basis: inference }),
+    question("q6", "Which folder holds it?", { cls: "provisional", basis: null }),
   ],
 };
 
@@ -93,6 +94,24 @@ test("making the inference-only question provisional again chooses and pre-appro
   const q2 = row(page, "q2");
   await expect(q2.getByRole("radio", { name: /q2 yes/ })).toBeChecked();
   await expect(action(q2, "stamp")).toHaveAttribute("data-stamp", "pre_approved");
+});
+
+test("an option the person chose on a provisional row stays chosen and unstamped when made human", async ({ page }) => {
+  await row(page, "q4").getByRole("radio", { name: /q4 no/ }).check();
+  await action(row(page, "q4"), "swap").click();
+  const q4 = card(page, "q4");
+  await expect(q4.getByRole("radio", { name: /q4 no/ })).toBeChecked();
+  await expect(action(q4, "stamp")).toHaveAttribute("data-stamp", "none");
+});
+
+test("a provisional row without a basis, made human, has nothing chosen", async ({ page }) => {
+  await expect(row(page, "q6").getByRole("radio", { name: /q6 yes/ })).toBeChecked();
+  await action(row(page, "q6"), "swap").click();
+  const q6 = card(page, "q6");
+  await expect(mark(q6, "recommended")).toBeVisible();
+  await expect(q6.locator("[data-basis-note]")).toHaveCount(0);
+  await expect(q6.getByRole("radio", { checked: true })).toHaveCount(0);
+  await expect(action(q6, "stamp")).toHaveAttribute("data-stamp", "none");
 });
 
 test("an opened provisional row shows what its recommendation rests on", async ({ page }) => {
