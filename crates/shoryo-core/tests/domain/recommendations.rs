@@ -248,21 +248,55 @@ fn making_an_inference_only_provisional_question_human_clears_its_selection_and_
     assert_eq!(made_human.answer.stamp, None);
 }
 
-#[test]
-fn making_an_observed_provisional_question_human_keeps_its_selection() {
-    let mut topic = topic_with(vec![provisional("q1")]);
+fn choose(topic: &mut Topic, id: &str, option: usize) {
     topic
         .apply(
             Operation::Choose {
-                question: q("q1"),
-                option: 1,
+                question: q(id),
+                option,
             },
             any_time(),
         )
-        .unwrap();
+        .expect("the option exists");
+}
+
+#[test]
+fn making_a_provisional_question_without_a_basis_human_clears_its_recommendation() {
+    let mut value = provisional("q1");
+    value
+        .as_object_mut()
+        .expect("a question is an object")
+        .remove("recommendation_basis");
+    let mut topic = topic_with(vec![value]);
+    swap(&mut topic, "q1");
+    assert_eq!(answer(&topic, "q1").selected, None);
+    assert_eq!(answer(&topic, "q1").stamp, None);
+}
+
+#[test]
+fn making_an_inference_question_human_keeps_an_option_the_person_chose() {
+    let mut topic = topic_with(vec![inference("q1")]);
+    choose(&mut topic, "q1", 1);
     swap(&mut topic, "q1");
     assert_eq!(answer(&topic, "q1").selected, Some(1));
     assert_eq!(answer(&topic, "q1").stamp, None);
+}
+
+#[test]
+fn making_an_observed_provisional_question_human_keeps_its_recommendation() {
+    let mut topic = topic_with(vec![provisional("q1")]);
+    swap(&mut topic, "q1");
+    assert_eq!(answer(&topic, "q1").selected, Some(0));
+    assert_eq!(answer(&topic, "q1").stamp, None);
+}
+
+#[test]
+fn an_option_the_person_chose_survives_swapping_to_provisional_and_back() {
+    let mut topic = with_inference_made_human(vec![inference("q1")], "q1");
+    choose(&mut topic, "q1", 1);
+    swap(&mut topic, "q1");
+    swap(&mut topic, "q1");
+    assert_eq!(answer(&topic, "q1").selected, Some(1));
 }
 
 #[test]

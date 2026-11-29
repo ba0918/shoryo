@@ -480,7 +480,10 @@ fn blank(text: &str) -> bool {
 }
 
 /// The option a question starts with chosen: the recommendation, unless the person decides
-/// the question and the recommendation rests on inference only.
+/// the question and the recommendation is not observed. A human question sent with an
+/// inference basis is refused before this, so that arm serves a human question without a
+/// recommendation; a human question with an inference basis exists only after the person
+/// swaps a provisional one, which `SwapClass` handles, or in stored state.
 fn preselected(
     class: Class,
     recommended: Option<usize>,

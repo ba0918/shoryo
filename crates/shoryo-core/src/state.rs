@@ -148,11 +148,14 @@ impl Question {
         self.options.iter().position(|option| option.recommended)
     }
 
-    /// Whether the recommendation rests on inference only.
-    pub fn rests_on_inference(&self) -> bool {
-        self.recommendation_basis
+    /// Whether the selected option is the recommendation and that recommendation was not
+    /// verified: its basis is inference only, or there is no basis.
+    pub fn selects_unverified_recommendation(&self) -> bool {
+        let observed = self
+            .recommendation_basis
             .as_ref()
-            .is_some_and(|basis| basis.kind == BasisKind::Inference)
+            .is_some_and(|basis| basis.kind == BasisKind::Observed);
+        !observed && self.recommended().is_some() && self.answer.selected == self.recommended()
     }
 }
 

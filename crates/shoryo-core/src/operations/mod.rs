@@ -246,9 +246,11 @@ impl Topic {
                     Class::Provisional if q.answer.selected.is_none() => {
                         q.answer.selected = recommended;
                     }
-                    // A human question never starts on a recommendation resting on inference
-                    // only, so the person chooses before stamping it.
-                    Class::Human if q.rests_on_inference() => q.answer.selected = None,
+                    // An unverified recommendation must not sit selected on a human question;
+                    // an option the person chose stays theirs.
+                    Class::Human if q.selects_unverified_recommendation() => {
+                        q.answer.selected = None;
+                    }
                     Class::Provisional | Class::Human => {}
                 }
                 let stamp = match q.answer.method {
