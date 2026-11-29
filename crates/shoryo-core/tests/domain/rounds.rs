@@ -354,3 +354,21 @@ fn refusing_duplicate_questions_does_not_partially_apply_metadata_or_records() {
     );
     assert_eq!(topic, before);
 }
+
+#[test]
+fn delegated_point_without_grounds_is_refused() {
+    let mut topic = topic_with_submitted_round();
+    let before = topic.clone();
+    let refused = topic.apply_round(round(json!({
+        "subject": "Next",
+        "records": { "delegated": [
+            { "text": "The file name", "reason": "Every name keeps the same behaviour." },
+            { "text": "The JSON field order", "reason": " \n" },
+        ] },
+    })));
+    assert_eq!(
+        refused,
+        Err(RoundRefusal::DelegatedWithoutReason { index: 1 })
+    );
+    assert_eq!(topic, before);
+}

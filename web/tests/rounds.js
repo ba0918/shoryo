@@ -60,9 +60,19 @@ export const roundTwo = {
   records: { decisions: [decision("d1", "Person reads cards", "q1")] },
 };
 
-/// Round 1 sent, round 2 on the screen: q2 and q4 are human questions, q3 is provisional.
+/// Sends `body` the way a provisional question now arises: the agent sends every question as
+/// a human one, and the person makes those written with `cls: "provisional"` provisional.
+export async function roundWithSwaps(shoryo, body) {
+  const provisional = (body.questions ?? []).filter((q) => q.class === "provisional").map((q) => q.id);
+  const questions = (body.questions ?? []).map((q) => (q.class === "provisional" ? { ...q, class: "human" } : q));
+  await shoryo.round({ ...body, ...(body.questions ? { questions } : {}) });
+  for (const question of provisional) await shoryo.op({ op: "swap_class", question });
+}
+
+/// Round 1 sent, round 2 on the screen: q2 and q4 are human questions, and the person has made
+/// q3 provisional.
 export async function twoRounds(shoryo) {
   await shoryo.round(roundOne);
   await shoryo.submit();
-  await shoryo.round(roundTwo);
+  await roundWithSwaps(shoryo, roundTwo);
 }

@@ -161,31 +161,36 @@ A first round:
     },
     {
       "id": "q2",
-      "text": "What is the data file called?",
-      "class": "provisional",
-      "why_now": "The file is created when the first round is sent.",
+      "text": "Should a topic's data stay after the topic ends?",
+      "class": "human",
+      "why_now": "Whether anything is written for later reading depends on it.",
       "premises": [],
       "background": [],
       "options": [
         {
-          "text": "state.json",
-          "description": [{"type":"text","body":"Says what it holds."}],
+          "text": "Keep it",
+          "description": [{"type":"text","body":"The data stays until someone deletes it."}],
           "recommended": true,
-          "consequence": "The file is state.json in the topic's directory."
+          "consequence": "Past topics can be read after they end."
         },
         {
-          "text": "topic.json",
-          "description": [{"type":"text","body":"Names the unit."}],
+          "text": "Delete it when the topic ends",
+          "description": [{"type":"text","body":"Nothing is left once the topic ends."}],
           "recommended": false,
-          "consequence": "The file is topic.json in the topic's directory."
+          "consequence": "A topic cannot be read again after it ends."
         }
       ],
       "recommendation_basis": {
-        "kind": "inference",
-        "note": "Reasoned from what the file holds; any name keeps the same behaviour."
+        "kind": "observed",
+        "note": "The original request asks for the records to be \"kept somewhere I can read later\"."
       }
     }
   ],
+  "records": {
+    "delegated": [
+      { "text": "The data file is called state.json", "reason": "The tool's other files are named after what they hold (read in this session); any name keeps the same behaviour and is one rename to change." }
+    ]
+  },
   "finished_picture": "agent = Agent\nshoryo = shoryo\nstore = ? Where the data lives\n| agent | shoryo | store |\nagent -> shoryo : rounds\nshoryo -> agent : answers\nshoryo -> store : saves"
 }
 ```
@@ -254,7 +259,7 @@ is asked without a recommendation.
   "records": {
     "decisions": [
       { "id": "d1", "name": "One JSON file", "text": "Each topic's data is one JSON file in the per-user data directory.", "decided_by": { "question": "q1" } },
-      { "id": "d2", "name": "state.json", "text": "The file is called state.json.", "decided_by": { "question": "q2" } }
+      { "id": "d2", "name": "Kept after the end", "text": "A topic's data stays after the topic ends.", "decided_by": { "question": "q2" } }
     ],
     "rejected": [
       { "text": "An embedded database", "reason": "Reading the data would need extra tools.", "question": "q1" }
@@ -293,12 +298,13 @@ changed a decision, the review changed `d2`, and a point resting on `d1` is conf
   "records": {
     "decisions": [
       { "id": "d1", "name": "One JSON file", "text": "Each topic's data is one JSON file under ~/.local/share/shoryo/ on Linux.", "decided_by": { "question": "q1" } },
-      { "id": "d2", "name": "topic.json", "text": "The file is called topic.json.", "decided_by": { "question": "q2" } },
+      { "id": "d2", "name": "Kept and readable", "text": "A topic's data stays after the topic ends and stays readable on the screen.", "decided_by": { "question": "q2" } },
       { "id": "d3", "name": "Person deletes", "text": "Only the person deletes a topic's data.", "decided_by": { "question": "q3" } },
       { "id": "d5", "name": "No size warning", "text": "shoryo shows no warning about a topic file's size.", "decided_by": { "question": "q5" } }
     ],
     "delegated": [
-      { "text": "The JSON field names", "reason": "Any names keep the same behaviour." }
+      { "text": "The data file is called state.json", "reason": "The tool's other files are named after what they hold (read in this session); any name keeps the same behaviour and is one rename to change." },
+      { "text": "The JSON field names", "reason": "Only shoryo reads the fields (checked in this session: no other reader of the file); any names keep the same behaviour." }
     ],
     "undecided": [
       { "text": "Whether to compress old topics", "decider": "the person" }
@@ -306,7 +312,7 @@ changed a decision, the review changed `d2`, and a point resting on `d1` is conf
   },
   "review_conclusions": [ { "decision": "d2", "outcome": "changed" } ],
   "confirmed": [ { "decision": "d3" } ],
-  "finished_picture": "agent = Agent\nshoryo = shoryo\nstore = topic.json\nwho = Person deletes\n| agent | shoryo | store |\n| .     | .      | who   |\nagent -> shoryo : rounds\nshoryo -> agent : answers\nshoryo -> store : saves\nwho -> store : deletes"
+  "finished_picture": "agent = Agent\nshoryo = shoryo\nstore = One JSON file\nwho = Person deletes\n| agent | shoryo | store |\n| .     | .      | who   |\nagent -> shoryo : rounds\nshoryo -> agent : answers\nshoryo -> store : saves\nwho -> store : deletes"
 }
 ```
 

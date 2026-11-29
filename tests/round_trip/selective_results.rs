@@ -7,7 +7,6 @@ fn recorded_topic(env: &Env) -> Server {
     let mut first: Value = serde_json::from_str(&first_round()).expect("the round fixture is JSON");
     let mut provisional = first["questions"][0].clone();
     provisional["id"] = json!("q2");
-    provisional["class"] = json!("provisional");
     first["questions"]
         .as_array_mut()
         .expect("the fixture contains questions")
@@ -21,6 +20,8 @@ fn recorded_topic(env: &Env) -> Server {
             .status
             .success()
     );
+    // The agent sends human questions only; the person makes q2 provisional.
+    server.operate(json!({ "op": "swap_class", "question": "q2" }));
     assert_eq!(server.submit(), 200);
     let next = json!({"subject":"Result", "records":{
         "decisions":[{"id":"d1","name":"Storage","text":"Keep exact reasons, conditions, and 日本語.","decided_by":{"question":"q1"}},

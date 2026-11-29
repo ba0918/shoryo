@@ -197,17 +197,18 @@ fn confirmed_point_clears_review_mark() {
 
 #[test]
 fn decision_from_pre_approved_answer_is_marked_and_loses_mark_when_revised() {
-    let mut provisional = question("q2", &[]);
-    provisional["class"] = json!("provisional");
     let decided = json!({
         "subject": "R2",
         "questions": [question("q3", &[])],
         "records": { "decisions": [decision("d1", "q1", "One"), decision("d2", "q2", "Two")] },
     });
-    let mut topic = topic_from(vec![
-        json!({ "subject": "R1", "questions": [question("q1", &[]), provisional] }),
-        decided,
-    ]);
+    let mut topic = crate::common::topic_from_swapping(
+        vec![
+            json!({ "subject": "R1", "questions": [question("q1", &[]), question("q2", &[])] }),
+            decided,
+        ],
+        &["q2"],
+    );
     assert!(!topic.decided_pre_approved(&DecisionId::new("d1")));
     assert!(topic.decided_pre_approved(&DecisionId::new("d2")));
     crate::common::submit_current(&mut topic).unwrap();
@@ -327,9 +328,12 @@ fn map_columns_align_independent_prerequisite_chains_instead_of_crossing_them() 
 
 #[test]
 fn screen_view_covers_every_question_and_node_and_keys_sent_answers_by_round() {
-    let mut rounds = chained_rounds();
-    rounds[0]["questions"][1]["class"] = json!("provisional");
-    let mut topic = topic_from(rounds);
+    let rounds = chained_rounds();
+    let made_provisional = rounds[0]["questions"][1]["id"]
+        .as_str()
+        .expect("a question has an id")
+        .to_string();
+    let mut topic = crate::common::topic_from_swapping(rounds, &[made_provisional.as_str()]);
 
     let view = topic.screen_view();
 

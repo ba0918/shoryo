@@ -2,7 +2,7 @@
 // boxes, a reply's diagram fits the reply, and the finished picture fits its view
 // (docs/spec/screen.md, "図", "完成図").
 import { test, expect } from "./fixtures.js";
-import { roundOne, roundTwo } from "./rounds.js";
+import { roundOne, roundTwo, roundWithSwaps } from "./rounds.js";
 import { action, card } from "./screen.js";
 
 const longLabel = "利用者が画面で問いを読み、聞き返し、答えをまとめて送るまでの流れを、記録に残しながら進める仕組みの全体";
@@ -22,7 +22,7 @@ const widePicture = [
 test.beforeEach(async ({ shoryo, page }) => {
   await shoryo.round({ ...roundOne, finished_picture: widePicture });
   await shoryo.submit();
-  await shoryo.round(roundTwo);
+  await roundWithSwaps(shoryo, roundTwo);
   await page.goto(shoryo.url);
 });
 

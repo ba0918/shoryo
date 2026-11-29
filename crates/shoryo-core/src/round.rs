@@ -123,10 +123,7 @@ pub enum RoundRefusal {
         question: QuestionId,
         count: usize,
     },
-    ProvisionalWithoutRecommendation {
-        question: QuestionId,
-    },
-    NoRecommendationOnProvisional {
+    ProvisionalQuestion {
         question: QuestionId,
     },
     MissingNoRecommendation {
@@ -139,9 +136,6 @@ pub enum RoundRefusal {
         question: QuestionId,
     },
     MissingRecommendationBasis {
-        question: QuestionId,
-    },
-    BlankProvisionalBasisNote {
         question: QuestionId,
     },
     InferenceOnHumanQuestion {
@@ -158,6 +152,10 @@ pub enum RoundRefusal {
     QuestionIdReused {
         question: QuestionId,
     },
+    /// The delegated point at this position in `records.delegated` gives no grounds.
+    DelegatedWithoutReason {
+        index: usize,
+    },
 }
 
 impl fmt::Display for RoundRefusal {
@@ -172,16 +170,12 @@ impl fmt::Display for RoundRefusal {
                 f,
                 "question {question} has {count} recommended options; mark only one as recommended"
             ),
-            Self::ProvisionalWithoutRecommendation { question } => write!(
+            Self::ProvisionalQuestion { question } => write!(
                 f,
-                "provisional question {question} has no recommended option; mark exactly one, \
-                 or make it a human question with no_recommendation"
-            ),
-            Self::NoRecommendationOnProvisional { question } => write!(
-                f,
-                "provisional question {question} has no_recommendation; a provisional question \
-                 always has a recommendation, so remove no_recommendation or make it a human \
-                 question without a recommended option"
+                "question {question} is provisional; a question the person need not decide is \
+                 not asked: settle it yourself (read, run, measure), decide it, and record it in \
+                 records.delegated with the grounds as its reason; send only questions the person \
+                 must decide, with class \"human\""
             ),
             Self::MissingNoRecommendation { question } => write!(
                 f,
@@ -216,12 +210,6 @@ impl fmt::Display for RoundRefusal {
                  observed, or send the question with no recommended option, without \
                  recommendation_basis, and with no_recommendation"
             ),
-            Self::BlankProvisionalBasisNote { question } => write!(
-                f,
-                "provisional question {question} has recommendation_basis with a blank note; \
-                 say in the note what the recommendation rests on, or leave \
-                 recommendation_basis out"
-            ),
             Self::MissingConsequence { question, option } => write!(
                 f,
                 "option {option} of question {question} has no consequence text"
@@ -233,6 +221,11 @@ impl fmt::Display for RoundRefusal {
             Self::QuestionIdReused { question } => {
                 write!(f, "question id {question} is already used in this topic")
             }
+            Self::DelegatedWithoutReason { index } => write!(
+                f,
+                "delegated item {index} has a blank reason; state the grounds you decided it on: \
+                 what you read or measured, or the existing convention you followed"
+            ),
         }
     }
 }
@@ -306,6 +299,16 @@ impl Topic {
             && !last.submitted
         {
             return Err(RoundRefusal::PreviousRoundNotSubmitted { round: last.number });
+        }
+
+        if let Some(index) = input
+            .records
+            .delegated
+            .iter()
+            .flatten()
+            .position(|item| blank(&item.reason))
+        {
+            return Err(RoundRefusal::DelegatedWithoutReason { index });
         }
 
         let mut used: HashSet<&QuestionId> = self
@@ -434,6 +437,10 @@ impl Topic {
 /// (`docs/spec/server.md`, "ラウンドを出す").
 fn check_recommendation(question: &QuestionInput) -> Result<(), RoundRefusal> {
     let id = || question.id.clone();
+    match question.class {
+        Class::Human => {}
+        Class::Provisional => return Err(RoundRefusal::ProvisionalQuestion { question: id() }),
+    }
     let count = question.options.iter().filter(|o| o.recommended).count();
     if count > 1 {
         return Err(RoundRefusal::RecommendedCount {
@@ -446,44 +453,30 @@ fn check_recommendation(question: &QuestionInput) -> Result<(), RoundRefusal> {
         .recommendation_basis
         .as_ref()
         .is_some_and(|basis| blank(&basis.note));
-    match question.class {
-        Class::Provisional => {
-            if !recommended {
-                return Err(RoundRefusal::ProvisionalWithoutRecommendation { question: id() });
-            }
-            if question.no_recommendation.is_some() {
-                return Err(RoundRefusal::NoRecommendationOnProvisional { question: id() });
-            }
-            if basis_note_blank {
-                return Err(RoundRefusal::BlankProvisionalBasisNote { question: id() });
-            }
+    if recommended {
+        if question.no_recommendation.is_some() {
+            return Err(RoundRefusal::NoRecommendationWithRecommendation { question: id() });
         }
-        Class::Human if recommended => {
-            if question.no_recommendation.is_some() {
-                return Err(RoundRefusal::NoRecommendationWithRecommendation { question: id() });
-            }
-            if question.recommendation_basis.is_none() || basis_note_blank {
-                return Err(RoundRefusal::MissingRecommendationBasis { question: id() });
-            }
-            if question
-                .recommendation_basis
-                .as_ref()
-                .is_some_and(|basis| basis.kind == BasisKind::Inference)
-            {
-                return Err(RoundRefusal::InferenceOnHumanQuestion { question: id() });
-            }
+        if question.recommendation_basis.is_none() || basis_note_blank {
+            return Err(RoundRefusal::MissingRecommendationBasis { question: id() });
         }
-        Class::Human => {
-            if question.recommendation_basis.is_some() {
-                return Err(RoundRefusal::BasisWithoutRecommendation { question: id() });
-            }
-            let explained = question
-                .no_recommendation
-                .as_ref()
-                .is_some_and(|none| !blank(&none.reason) && !blank(&none.verify));
-            if !explained {
-                return Err(RoundRefusal::MissingNoRecommendation { question: id() });
-            }
+        if question
+            .recommendation_basis
+            .as_ref()
+            .is_some_and(|basis| basis.kind == BasisKind::Inference)
+        {
+            return Err(RoundRefusal::InferenceOnHumanQuestion { question: id() });
+        }
+    } else {
+        if question.recommendation_basis.is_some() {
+            return Err(RoundRefusal::BasisWithoutRecommendation { question: id() });
+        }
+        let explained = question
+            .no_recommendation
+            .as_ref()
+            .is_some_and(|none| !blank(&none.reason) && !blank(&none.verify));
+        if !explained {
+            return Err(RoundRefusal::MissingNoRecommendation { question: id() });
         }
     }
     Ok(())
@@ -493,27 +486,12 @@ fn blank(text: &str) -> bool {
     text.trim().is_empty()
 }
 
-/// The option a question starts with chosen: the recommendation, unless the person decides
-/// the question and the recommendation is not observed. A human question sent with an
-/// inference basis is refused before this, so that arm serves a human question without a
-/// recommendation; a human question with an inference basis exists only after the person
-/// swaps a provisional one, which `SwapClass` handles, or in stored state.
-fn preselected(
-    class: Class,
-    recommended: Option<usize>,
-    basis: Option<BasisKind>,
-) -> Option<usize> {
-    match (class, basis) {
-        (Class::Provisional, _) | (Class::Human, Some(BasisKind::Observed)) => recommended,
-        (Class::Human, Some(BasisKind::Inference) | None) => None,
-    }
-}
-
 fn new_question(input: QuestionInput) -> Question {
+    // Only human questions pass the check, and their recommendation, when there is one, rests
+    // on something observed, so it is the option the question starts with.
     let recommended = input.options.iter().position(|option| option.recommended);
-    let basis = input.recommendation_basis.as_ref().map(|basis| basis.kind);
     Question {
-        answer: Answer::initial(preselected(input.class, recommended, basis), input.class),
+        answer: Answer::initial(recommended, input.class),
         id: input.id,
         text: input.text,
         class: input.class,

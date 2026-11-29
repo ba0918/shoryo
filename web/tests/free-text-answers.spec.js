@@ -1,8 +1,8 @@
 import { test, expect } from "./fixtures.js";
-import { question, decision } from "./rounds.js";
+import { question, decision, roundWithSwaps } from "./rounds.js";
 
 async function setup(shoryo, page) {
-  await shoryo.round({ subject: "Own answers", questions: [question("q1", "Your answer?"), question("q2", "Small choice?", { cls: "provisional" })] });
+  await roundWithSwaps(shoryo, { subject: "Own answers", questions: [question("q1", "Your answer?"), question("q2", "Small choice?", { cls: "provisional" })] });
   await page.goto(shoryo.url);
 }
 const q = (page, id = "q1") => page.locator(`[data-card="${id}"], [data-provisional-row="${id}"]`);

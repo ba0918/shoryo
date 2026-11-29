@@ -81,6 +81,22 @@ fn human_question_recommended_on_inference_only_is_refused_with_how_to_fix_it() 
 }
 
 #[test]
+fn provisional_question_from_the_agent_is_refused_with_where_its_decision_goes() {
+    let env = Env::new();
+    let _server = env.start("store", &[]);
+    let mut round: Value = serde_json::from_str(&first_round()).expect("the round is JSON");
+    round["questions"][0]["class"] = json!("provisional");
+
+    let output = env.run(&["round", "store"], &round.to_string());
+
+    assert!(!output.status.success());
+    let said = text(&output);
+    assert!(said.contains("question q1"), "{said}");
+    assert!(said.contains("records.delegated"), "{said}");
+    assert!(said.contains(r#""human""#), "{said}");
+}
+
+#[test]
 fn end_refuses_while_a_round_is_unsent() {
     let env = Env::new();
     let _server = env.start("store", &[]);

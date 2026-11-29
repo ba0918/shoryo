@@ -76,12 +76,18 @@ export const test = base.extend({
       get url() { return url; },
       restart: async () => { await stop(); await start(); },
       /// Older saved rounds may omit sent_at; load that allowed format without adding a test API.
-      restartWithoutSentTimestamp: async () => {
+      restartWithoutSentTimestamp: () => shoryo.restartWithStoredState((topic) => {
+        delete topic.rounds.at(-1).sent_at;
+      }),
+      /// Topics stored by earlier versions hold what the current commands no longer write
+      /// (provisional questions from the agent, for one): `edit` changes the stored state the way
+      /// such a topic holds it, and the server starts again on it.
+      restartWithStoredState: async (edit) => {
         await stop();
         const files = await readdir(dirs.env.XDG_DATA_HOME, { recursive: true });
         const file = path.join(dirs.env.XDG_DATA_HOME, files.find(file => path.basename(file) === "state.json"));
         const topic = JSON.parse(await readFile(file, "utf8"));
-        delete topic.rounds.at(-1).sent_at;
+        edit(topic);
         await writeFile(file, JSON.stringify(topic));
         await start();
       },

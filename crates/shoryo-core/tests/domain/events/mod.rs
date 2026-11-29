@@ -34,15 +34,14 @@ fn topic_on_a_round() -> Topic {
         })))
         .expect("the first round is valid");
     submit_current(&mut topic).expect("the first round can be sent");
-    let mut provisional = question("q3", &["d1"]);
-    provisional["class"] = json!("provisional");
     topic
         .apply_round(round(json!({
             "subject": "Second",
-            "questions": [question("q2", &["d1"]), provisional],
+            "questions": [question("q2", &["d1"]), question("q3", &["d1"])],
             "records": { "decisions": [decision("d1", "q1", "One file")] },
         })))
         .expect("the second round is valid");
+    crate::common::made_provisional(&mut topic, "q3");
     let ids: Vec<_> = topic.pending_events().iter().map(|e| e.id).collect();
     topic.acknowledge(&ids);
     topic

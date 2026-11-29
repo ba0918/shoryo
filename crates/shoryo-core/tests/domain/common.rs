@@ -49,6 +49,45 @@ pub fn round(body: Value) -> RoundInput {
     RoundInput::from_json(&body.to_string()).expect("the test writes a valid round")
 }
 
+/// Makes `id` provisional with the person's swap: the only way a provisional question arises
+/// in a new round, since the agent sends human questions only.
+pub fn made_provisional(topic: &mut shoryo_core::Topic, id: &str) {
+    topic
+        .apply(
+            shoryo_core::Operation::SwapClass {
+                question: shoryo_core::QuestionId::new(id),
+            },
+            any_time(),
+        )
+        .expect("a question with a recommendation can be made provisional");
+}
+
+/// Like `topic_from`, with the questions in `provisional` made provisional by the person's swap
+/// right after their round arrives.
+pub fn topic_from_swapping(rounds: Vec<Value>, provisional: &[&str]) -> shoryo_core::Topic {
+    let mut topic = shoryo_core::Topic::new("", "");
+    let count = rounds.len();
+    for (index, body) in rounds.into_iter().enumerate() {
+        let ids: Vec<String> = body["questions"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|question| question["id"].as_str().map(str::to_string))
+            .filter(|id| provisional.contains(&id.as_str()))
+            .collect();
+        topic
+            .apply_round(round(body))
+            .expect("the test writes valid rounds");
+        for id in &ids {
+            made_provisional(&mut topic, id);
+        }
+        if index + 1 < count {
+            submit_current(&mut topic).expect("an applied round can be sent");
+        }
+    }
+    topic
+}
+
 /// A topic built from rounds as the agent sends them; every round but the last is sent.
 pub fn topic_from(rounds: Vec<Value>) -> shoryo_core::Topic {
     let mut topic = shoryo_core::Topic::new("", "");

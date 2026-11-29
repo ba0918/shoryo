@@ -14,19 +14,31 @@ const round = {
   ...roundOne,
   questions: [
     question("q1", "Which store keeps the data?"),
-    // Only a provisional question can be sent resting on inference; the person makes it human.
-    question("q2", "Which format is written?", { cls: "provisional", basis: inference }),
+    question("q2", "Which format is written?"),
     question("q3", "How fast must reading be?", {
       options: [option("Under a second", false), option("Any speed", false)],
       noRecommendation,
     }),
-    question("q4", "What is the file called?", { cls: "provisional", basis: inference }),
-    question("q6", "Which folder holds it?", { cls: "provisional", basis: null }),
+    question("q4", "What is the file called?"),
+    question("q6", "Which folder holds it?"),
   ],
 };
 
 test.beforeEach(async ({ shoryo, page }) => {
   await shoryo.round(round);
+  // Provisional questions resting on inference, or on nothing, exist only in topics stored by
+  // earlier versions: the agent sent them pre-approved.
+  await shoryo.restartWithStoredState((topic) => {
+    for (const question of topic.rounds[0].questions) {
+      const basis = { q2: inference, q4: inference, q6: null }[question.id];
+      if (basis === undefined) continue;
+      question.class = "provisional";
+      question.answer.selected = 0;
+      question.answer.stamp = "pre_approved";
+      if (basis) question.recommendation_basis = basis;
+      else delete question.recommendation_basis;
+    }
+  });
   await page.goto(shoryo.url);
   await action(row(page, "q2"), "swap").click();
   await expect(card(page, "q2")).toBeVisible();

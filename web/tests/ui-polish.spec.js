@@ -1,5 +1,5 @@
 import { test, expect } from './fixtures.js';
-import { question, decision } from './rounds.js';
+import { question, decision, roundWithSwaps } from './rounds.js';
 import { action, card } from './screen.js';
 
 const codeBody = '  first();  \n\tsecond();\n';
@@ -165,7 +165,7 @@ for (const location of ['background', 'option', 'reply', 'provisional']) {
   test(`ui_polish_inline_local_view_survives_unrelated_arrivals_in_${location}`, async ({ shoryo, page }) => {
     const q = question('q1', 'Choose a path?', { cls: location === 'provisional' ? 'provisional' : 'human' });
     q.background = [shortFlow]; q.options[0].description = [shortFlow];
-    await shoryo.round({ subject: 'Reading', questions: [q] }); await page.goto(shoryo.url);
+    await roundWithSwaps(shoryo, { subject: 'Reading', questions: [q] }); await page.goto(shoryo.url);
     const row = location === 'provisional' ? page.locator('[data-provisional-row=q1]') : card(page, 'q1');
     await action(row, 'open').click();
     await shoryo.op({ op: 'ask', question: 'q1', text: 'First' }); await shoryo.reply(1, { parts: [shortFlow] });

@@ -26,8 +26,8 @@ fn without_recommendation(id: &str) -> Value {
     value
 }
 
-/// A provisional question whose recommendation rests on inference only; only a provisional
-/// question can be sent with one.
+/// A provisional question whose recommendation rests on inference only. The agent can send
+/// neither; `topic_with` gives it to the topic as state an earlier version stored.
 fn inference(id: &str) -> Value {
     let mut value = question(id, &[]);
     value["class"] = json!("provisional");
@@ -66,12 +66,58 @@ fn refusal_of(question: Value) -> RoundRefusal {
     refusal
 }
 
+/// A topic on one round holding `questions`. A provisional one arises the ways it can: one
+/// resting on an observed recommendation through the person's swap, and any other as stored by
+/// an earlier version (recommendation selected and pre-approved).
 fn topic_with(questions: Vec<Value>) -> Topic {
+    let mut sent = Vec::new();
+    let mut swapped = Vec::new();
+    let mut stored = Vec::new();
+    for mut value in questions {
+        if value["class"] == "provisional" {
+            let id = value["id"]
+                .as_str()
+                .expect("a question has an id")
+                .to_string();
+            let basis = value.get("recommendation_basis").cloned();
+            value["class"] = json!("human");
+            if basis.as_ref().is_some_and(|b| b["kind"] == "observed") {
+                swapped.push(id);
+            } else {
+                value["recommendation_basis"] = crate::common::observed();
+                stored.push((id, basis));
+            }
+        }
+        sent.push(value);
+    }
     let mut topic = Topic::new("", "");
     topic
-        .apply_round(round(json!({ "subject": "S", "questions": questions })))
+        .apply_round(round(json!({ "subject": "S", "questions": sent })))
         .expect("the round is valid");
-    topic
+    for id in &swapped {
+        swap(&mut topic, id);
+    }
+    if stored.is_empty() {
+        return topic;
+    }
+    let mut state: Value = serde_json::from_str(&topic.to_json()).expect("the state is JSON");
+    for question in state["rounds"][0]["questions"]
+        .as_array_mut()
+        .expect("a round lists questions")
+    {
+        let Some((_, basis)) = stored.iter().find(|(id, _)| question["id"] == id.as_str()) else {
+            continue;
+        };
+        question["class"] = json!("provisional");
+        question["answer"]["selected"] = json!(0);
+        question["answer"]["stamp"] = json!("pre_approved");
+        let object = question.as_object_mut().expect("a question is an object");
+        match basis {
+            Some(basis) => object.insert("recommendation_basis".into(), basis.clone()),
+            None => object.remove("recommendation_basis"),
+        };
+    }
+    Topic::from_json(&state.to_string()).expect("the stored state loads")
 }
 
 fn answer<'a>(topic: &'a Topic, id: &str) -> &'a Answer {
@@ -172,38 +218,15 @@ fn a_basis_kind_other_than_observed_or_inference_is_not_a_valid_round() {
 }
 
 #[test]
-fn provisional_question_needs_exactly_one_recommendation_and_never_no_recommendation() {
+fn a_provisional_question_from_the_agent_is_refused_whatever_it_rests_on() {
     let mut none = provisional("q1");
     none["options"] = json!([option("A", false), option("B", false)]);
-    let mut with_no_recommendation = provisional("q1");
-    with_no_recommendation["no_recommendation"] =
-        json!({ "reason": "Unsure.", "verify": "Measure it." });
-
-    assert_eq!(
-        refusal_of(none),
-        RoundRefusal::ProvisionalWithoutRecommendation { question: q("q1") }
-    );
-    assert_eq!(
-        refusal_of(with_no_recommendation),
-        RoundRefusal::NoRecommendationOnProvisional { question: q("q1") }
-    );
-}
-
-#[test]
-fn provisional_question_may_leave_out_the_basis_but_not_give_a_blank_note() {
-    let mut without = provisional("q1");
-    without
-        .as_object_mut()
-        .expect("a question is an object")
-        .remove("recommendation_basis");
-    let mut blank = provisional("q2");
-    blank["recommendation_basis"]["note"] = json!("");
-
-    topic_with(vec![without]);
-    assert_eq!(
-        refusal_of(blank),
-        RoundRefusal::BlankProvisionalBasisNote { question: q("q2") }
-    );
+    for value in [provisional("q1"), inference("q1"), none] {
+        assert_eq!(
+            refusal_of(value),
+            RoundRefusal::ProvisionalQuestion { question: q("q1") }
+        );
+    }
 }
 
 #[test]

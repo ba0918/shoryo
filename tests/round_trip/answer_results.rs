@@ -185,13 +185,13 @@ fn choice_deferral_keeps_its_reason_but_never_exposes_the_inactive_custom_draft(
 fn sent_provisional_answers_preserve_the_preapproved_stamp() {
     let env = Env::new();
     let server = env.start("answers", &[]);
-    let mut round: Value = serde_json::from_str(&first_round()).unwrap();
-    round["questions"][0]["class"] = json!("provisional");
     assert!(
-        env.run(&["round", "answers"], &round.to_string())
+        env.run(&["round", "answers"], &first_round())
             .status
             .success()
     );
+    // The agent sends human questions only; the person makes q1 provisional.
+    server.operate(json!({ "op": "swap_class", "question": "q1" }));
     assert_eq!(server.send(), 200);
     assert_eq!(
         env.result("answers", &["--answer", "q1"])["answer"]["stamp"],

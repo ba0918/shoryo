@@ -1,5 +1,5 @@
 import { test, expect } from "./fixtures.js";
-import { question } from "./rounds.js";
+import { question, roundWithSwaps } from "./rounds.js";
 import { action, card } from "./screen.js";
 
 const body = "  first();  \n\tsecond();\n";
@@ -143,7 +143,7 @@ test("provisional_code_fallback_and_focus_survive_live_reply_and_language_change
   const q = question("q1", "Which approach?");
   q.class = "provisional";
   q.background = [parts[1]];
-  await shoryo.round({ subject: "Provisional", questions: [q] });
+  await roundWithSwaps(shoryo, { subject: "Provisional", questions: [q] });
   await page.goto(shoryo.url);
   const scope = page.locator('[data-provisional-row="q1"]');
   await action(scope, "open").click();
