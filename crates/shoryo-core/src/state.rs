@@ -214,7 +214,8 @@ impl Timestamp {
 pub enum Stamp {
     /// The person pressed it.
     Person,
-    /// 代決: the LLM pressed it for a provisional question, and the person left it.
+    /// 代決: pressed in advance on a provisional question — when the person moved the question
+    /// there, or, in topics stored by earlier versions, by the LLM — and left by the person.
     PreApproved,
 }
 
