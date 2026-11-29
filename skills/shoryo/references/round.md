@@ -191,8 +191,8 @@ A first round:
 ```
 
 The next round, after the person sent the first one: the answers become records, a new
-question rests on a decision made from them, and a question you could not verify is asked
-without a recommendation.
+question rests on a decision made from them, and a question only the person's answer can settle
+is asked without a recommendation.
 
 ```json round
 {
@@ -246,8 +246,8 @@ without a recommendation.
         }
       ],
       "no_recommendation": {
-        "reason": "No topic file has been measured; whether size ever slows reading is unknown.",
-        "verify": "Write topics of 10, 50 and 200 rounds and time opening each on the screen."
+        "reason": "Whether a warning is worth showing depends on how long you keep topics going, which only you know.",
+        "verify": "Your answer on how long your topics usually run settles it."
       }
     }
   ],

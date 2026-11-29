@@ -118,6 +118,14 @@ verified in this session, ask the question with `no_recommendation`: no option r
 (what to read, prototype or measure). `no_recommendation` is not a way to skip verifying what
 you can verify. A provisional question may rest on `inference`.
 
+Before sending a question with `no_recommendation`, read your own `verify`. If you can do what
+it says in this session — build the throwaway prototype, run the measurement, read the code —
+do it first. Then give the recommendation as `observed`, or, when what you found settles the
+matter, record it and do not ask. Keep `no_recommendation` for what only the person's answer
+can settle (their preference, how they use it, what their words mean) and for what this
+session's means cannot verify; in the latter case say in `reason` which means is missing. "I
+have not tried it in this session" is not a reason when you could try it.
+
 A term-confirmation question, which shows your reading of the person's words so they can correct
 it, is asked with `no_recommendation`: your reading is one of the options, not recommended;
 `reason` says it is your reading of the person's words and quotes them; `verify` says the
