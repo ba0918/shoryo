@@ -59,8 +59,10 @@ says what would verify an answer. A provisional question may rest on `inference`
 On a human question the screen pre-selects the `observed` recommendation, and a question with
 `no_recommendation` starts with nothing selected: the person has to choose (or write their own
 answer, or defer) before stamping it. A provisional question always starts with its
-recommendation selected and pre-approved. If the person makes a provisional question resting on
-`inference` human, its selection is cleared and it is shown as "Inference only".
+recommendation selected and pre-approved. If the person makes a provisional question human
+while its recommendation is selected and not `observed` (an `inference` basis or none), the
+selection is cleared; an option the person chose stays selected. An `inference` basis is shown
+as "Inference only".
 
 A term-confirmation question — one that shows your reading of the person's words so they can
 correct it — is asked with `no_recommendation`. Your reading is one of the options, not
