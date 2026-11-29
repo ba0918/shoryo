@@ -141,6 +141,9 @@ pub enum RoundRefusal {
     MissingRecommendationBasis {
         question: QuestionId,
     },
+    BlankProvisionalBasisNote {
+        question: QuestionId,
+    },
     InferenceOnHumanQuestion {
         question: QuestionId,
     },
@@ -205,8 +208,17 @@ impl fmt::Display for RoundRefusal {
             ),
             Self::MissingRecommendationBasis { question } => write!(
                 f,
-                "question {question} needs recommendation_basis with kind \"observed\" or \
-                 \"inference\" and a non-blank note saying what the recommendation rests on"
+                "human question {question} has a recommended option but no recommendation_basis \
+                 with a non-blank note; verify the recommendation first (read the code or \
+                 documents, run it, measure, or check current documentation) and give \
+                 recommendation_basis with kind \"observed\" and a note naming what you \
+                 observed, or send the question with no_recommendation"
+            ),
+            Self::BlankProvisionalBasisNote { question } => write!(
+                f,
+                "provisional question {question} has recommendation_basis with a blank note; \
+                 say in the note what the recommendation rests on, or leave \
+                 recommendation_basis out"
             ),
             Self::MissingConsequence { question, option } => write!(
                 f,
@@ -441,7 +453,7 @@ fn check_recommendation(question: &QuestionInput) -> Result<(), RoundRefusal> {
                 return Err(RoundRefusal::NoRecommendationOnProvisional { question: id() });
             }
             if basis_note_blank {
-                return Err(RoundRefusal::MissingRecommendationBasis { question: id() });
+                return Err(RoundRefusal::BlankProvisionalBasisNote { question: id() });
             }
         }
         Class::Human if recommended => {

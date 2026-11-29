@@ -54,11 +54,12 @@ fn round_without_a_recommendation_basis_is_refused_with_how_to_fix_it() {
     let output = env.run(&["round", "store"], &round.to_string());
 
     assert!(!output.status.success());
-    assert!(
-        text(&output).contains("question q1 needs recommendation_basis"),
-        "{}",
-        text(&output)
-    );
+    let said = text(&output);
+    assert!(said.contains("question q1"), "{said}");
+    // The reason names what is accepted: an observed basis, or asking without a recommendation.
+    assert!(said.contains(r#"kind "observed""#), "{said}");
+    assert!(!said.contains(r#""inference""#), "{said}");
+    assert!(said.contains("no_recommendation"), "{said}");
 }
 
 #[test]

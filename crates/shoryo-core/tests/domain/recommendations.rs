@@ -202,7 +202,7 @@ fn provisional_question_may_leave_out_the_basis_but_not_give_a_blank_note() {
     topic_with(vec![without]);
     assert_eq!(
         refusal_of(blank),
-        RoundRefusal::MissingRecommendationBasis { question: q("q2") }
+        RoundRefusal::BlankProvisionalBasisNote { question: q("q2") }
     );
 }
 
