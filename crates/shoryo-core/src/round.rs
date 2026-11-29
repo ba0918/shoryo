@@ -172,10 +172,10 @@ impl fmt::Display for RoundRefusal {
             ),
             Self::ProvisionalQuestion { question } => write!(
                 f,
-                "question {question} is provisional; a question the person need not decide is \
-                 not asked: settle it yourself (read, run, measure), decide it, and record it in \
-                 records.delegated with the grounds as its reason; send only questions the person \
-                 must decide, with class \"human\""
+                "question {question} is provisional; send only questions the person must decide, \
+                 with class \"human\" (a question you ask again is one of them). A point the \
+                 person need not decide is not asked: settle it yourself (read, run, measure), \
+                 decide it, and record it in records.delegated with the grounds as its reason"
             ),
             Self::MissingNoRecommendation { question } => write!(
                 f,

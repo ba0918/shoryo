@@ -59,7 +59,7 @@ fn round_without_a_recommendation_basis_is_refused_with_how_to_fix_it() {
     // The reason names what is accepted: an observed basis, or asking without a recommendation.
     assert!(said.contains(r#""observed""#), "{said}");
     assert!(!said.contains(r#""inference""#), "{said}");
-    assert!(said.contains("recommendation_basis"), "{said}");
+    assert!(said.contains("without recommendation_basis"), "{said}");
     assert!(said.contains("no_recommendation"), "{said}");
     assert!(said.contains("no recommended option"), "{said}");
 }
@@ -77,7 +77,7 @@ fn human_question_recommended_on_inference_only_is_refused_with_how_to_fix_it() 
     let said = text(&output);
     assert!(said.contains("question q1"), "{said}");
     assert!(said.contains(r#""observed""#), "{said}");
-    assert!(said.contains("recommendation_basis"), "{said}");
+    assert!(said.contains("without recommendation_basis"), "{said}");
     assert!(said.contains("no_recommendation"), "{said}");
     assert!(said.contains("no recommended option"), "{said}");
 }
