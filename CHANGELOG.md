@@ -21,8 +21,8 @@ All notable changes to shoryo are recorded here. The version follows
 ### Changed
 
 - **BREAKING** `shoryo round` refuses a round with a question whose `class` is
-  `"provisional"`. In the person's records of five topics, all 80 provisional questions were sent
-  with the pre-approval left on, and the person judges that such rows are easily passed unread;
+  `"provisional"`. In the records of five real topics, all 80 provisional questions were sent with
+  the pre-approval left on, and a row that arrives pre-approved is easily sent as it is;
   a point the person need not decide is now decided by the agent and recorded in
   `records.delegated` with its grounds, and only questions the person must decide are sent. A
   round that gives a `records.delegated` item a blank `reason` is refused too. Topics stored by

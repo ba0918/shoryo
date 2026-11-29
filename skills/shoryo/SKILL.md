@@ -71,12 +71,12 @@ the next round and drop it from `delegated` until it is answered.
 Which points the person must decide is the calling workflow's rule (purpose, direction,
 preference, trade-offs, behaviour a user can see). Ask those, and only those, with `"class":
 "human"` (人が決める); when you cannot tell whether a point is the person's to decide, ask it.
-`shoryo round` refuses a question you send as `"provisional"` (仮決め). In the person's own
-records of five topics, all 80 provisional questions were sent with the pre-approval left on,
-and the person judges that a pre-approved row is easily passed unread, whatever it rests on.
+`shoryo round` refuses a question you send as `"provisional"` (仮決め): a row that arrives
+pre-approved is easily sent as it is, whatever it rests on.
 
 The person may still make a question provisional on the screen (a `class_swapped` event); that
-is their choice, and it means only that they took that row pre-approved in that round. It is
+is their choice about how they handle that row in that round (they can still change, defer or
+send it back before sending). It is
 never a licence for you to decide the point yourself or to send it as provisional: whenever you
 ask a question again (a deferred one, or a decision under review), send it with `"class":
 "human"`. A provisional question carries the recommendation pre-approved (代決) and becomes an
