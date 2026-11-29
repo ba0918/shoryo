@@ -23,7 +23,16 @@ function run(dirs, args, input = "") {
       if (code === 0) resolve(out);
       else reject(new Error(`shoryo ${args.join(" ")} failed: ${err}`));
     });
-    child.stdin.end(input);
+    // A command that takes no input may exit before this end is flushed. Writing even an empty
+    // chunk to its closed stdin then raises EPIPE on the stream, outside this promise, and fails
+    // the test although the command succeeded; closing without a chunk does not. A command that
+    // does take input reads it before anything else, so there an EPIPE means it died first, and
+    // its exit status and stderr report that.
+    child.stdin.on("error", (error) => {
+      if (error.code !== "EPIPE") reject(error);
+    });
+    if (input === "") child.stdin.end();
+    else child.stdin.end(input);
   });
 }
 
