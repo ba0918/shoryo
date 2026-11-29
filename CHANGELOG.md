@@ -33,7 +33,8 @@ All notable changes to shoryo are recorded here. The version follows
   a question with nothing chosen is refused until an option is chosen, the person writes their
   own answer, or it is deferred. When the person makes a provisional question human while its
   recommendation is selected and not observed (an inference basis or none), the selection and
-  stamp are cleared; an option the person chose stays selected. Making an unselected question
+  stamp are cleared, even if the person chose that recommended option themselves; a
+  non-recommended option the person chose stays selected. Making an unselected question
   provisional selects and pre-approves the recommendation.
 - The skill tells the agent to write a consequence (この答えだと) only from what it read or
   tried, marking an untried one as unverified with what would show it, and to give numbers with

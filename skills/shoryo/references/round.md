@@ -64,7 +64,9 @@ On a human question the screen pre-selects the `observed` recommendation, and a 
 answer, or defer) before stamping it. A provisional question always starts with its
 recommendation selected and pre-approved. If the person makes a provisional question human
 while its recommendation is selected and not `observed` (an `inference` basis or none), the
-selection is cleared; an option the person chose stays selected. An `inference` basis is shown
+selection is cleared, even if the person chose that recommended option themselves; a
+non-recommended option the person chose, and an `observed` recommendation, stay selected. An
+`inference` basis is shown
 as "Inference only".
 
 A term-confirmation question — one that shows your reading of the person's words so they can

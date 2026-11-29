@@ -127,7 +127,9 @@ On the screen a human question's `observed` recommendation starts selected, and 
 `no_recommendation` starts with nothing selected, so the person chooses before stamping. A
 provisional question starts with its recommendation selected and pre-approved whatever its
 basis. If the person makes it human while its recommendation is selected and not `observed`
-(an `inference` basis or none), the selection is cleared; an option the person chose stays.
+(an `inference` basis or none), the selection is cleared — even if the person chose that
+recommended option themselves. A non-recommended option the person chose, and an `observed`
+recommendation, stay selected.
 
 ### What each consequence says
 
