@@ -10,9 +10,10 @@ writes the specification once you agree on the result.
 
 Questions about policy and behavior appear as cards. You can ask the LLM about a question
 before answering, stamp an answer after checking it, and send the whole round at once.
-Questions whose answers are cheap to change later appear in a separate provisional list.
-The agent fills in a recommendation and stamps it on your behalf. You can change these answers
-before sending the round. They become decisions only when you send them.
+Points you need not decide are not asked: the agent settles them, decides them and records
+them as delegated, with its grounds, where you can overturn them. You can move a question to a
+separate provisional list yourself; its recommendation is then stamped on your behalf, you can
+still change it before sending the round, and it becomes a decision only when you send it.
 
 The map shows how questions and decisions connect. The finished picture shows the intended
 result. You can read past rounds, replies and decisions, and request a review of a decision
