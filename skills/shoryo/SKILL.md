@@ -102,19 +102,25 @@ Say what each recommendation rests on, as `recommendation_basis`:
 
 Never write `observed` for something you did not actually read, run or measure in this session.
 
-On a human question that shapes behaviour or design, do not give an inference-only
-recommendation. Verify it first — read the code or documents, build a throwaway prototype, or
-measure — and give it as `observed`. When you cannot verify it, ask the question with
-`no_recommendation` instead: no option recommended, `reason` saying why you give none, and
-`verify` saying what would verify an answer (what to read, prototype or measure).
+Never recommend on inference only on a human question: its recommendation is always
+`observed`, and `shoryo round` refuses `inference` there. Earn each recommendation by verifying
+it — read the code or documents, build a throwaway prototype, measure, or look up current
+information. Paying that cost is the expected way to recommend, even when it takes time; an
+unverified recommendation presented as usable can cost a full rebuild. When something cannot be
+verified in this session, ask the question with `no_recommendation`: no option recommended,
+`reason` saying why it cannot be verified now, and `verify` saying what would verify an answer
+(what to read, prototype or measure). `no_recommendation` is not a way to skip verifying what
+you can verify. A provisional question may rest on `inference`.
 
 A term-confirmation question, which shows your reading of the person's words so they can correct
-it, keeps your reading as the recommendation, with `inference` and a note quoting the words.
+it, is asked with `no_recommendation`: your reading is one of the options, not recommended;
+`reason` says it is your reading of the person's words and quotes them; `verify` says the
+person's own answer settles it.
 
-On the screen an `observed` recommendation starts selected. On a human question an `inference`
-one is marked but not selected, so the person chooses before stamping, and a question with
-`no_recommendation` starts with nothing selected. A provisional question starts with its
-recommendation selected and pre-approved whatever its basis.
+On the screen a human question's `observed` recommendation starts selected, and a question with
+`no_recommendation` starts with nothing selected, so the person chooses before stamping. A
+provisional question starts with its recommendation selected and pre-approved whatever its
+basis; if the person makes one resting on `inference` human, its selection is cleared.
 
 ### What each consequence says
 

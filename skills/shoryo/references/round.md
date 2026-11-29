@@ -29,7 +29,7 @@ refused, so a misspelt field name fails loudly instead of being ignored.
 | `premises` | Ids of the decisions this question rests on, most important first. Each must be in the records, or in this round's `records.decisions`. |
 | `background` | Ordered explanation parts with the terms/background needed to read the question; see `explanations.md`. |
 | `options` | The options, each `{ "text", "description", "recommended", "consequence" }`. At most one is `"recommended": true` (a provisional question has exactly one); every `consequence` (この答えだと) is filled in: what you read or tried supports it, or it says it is unverified and what would show it; a number comes with the conditions it was measured under. |
-| `recommendation_basis` | What the recommendation rests on: `{ "kind": "observed" \| "inference", "note" }`. Required on a human question with a recommended option, optional on a provisional one; `note` is never blank. See "What a recommendation rests on" below. |
+| `recommendation_basis` | What the recommendation rests on: `{ "kind": "observed" \| "inference", "note" }`. Required on a human question with a recommended option, and there `kind` is always `"observed"`; optional on a provisional one, where `"inference"` is accepted. `note` is never blank. See "What a recommendation rests on" below. |
 | `no_recommendation` | A human question with no recommended option: `{ "reason", "verify" }` — why you give none, and what would verify an answer (what to read, prototype or measure). Both are non-blank. Never on a provisional question, and never beside a recommended option. |
 | `reasks` | Optional: the id of the deferred question this one asks again. |
 
@@ -49,24 +49,28 @@ Do not add it to create a free-text field, recommend it, or write a consequence 
   not checked at its source, or your interpretation of what the person's words mean. The
   `note` says what it was inferred from.
 
-On a human question, the screen pre-selects an `observed` recommendation; an `inference`
-recommendation is marked but left unselected, and a question with `no_recommendation` starts
-with nothing selected. The person has to choose (or write their own answer, or defer) before
-stamping it. A provisional question always starts with its recommendation pre-approved.
+A recommendation on a human question is always `observed`; `shoryo round` refuses `inference`
+there. Earn the recommendation by verifying it: read the code or documents, build a throwaway
+prototype, measure, or look up current information. Paying that cost is expected, even when it
+takes time. `no_recommendation` is for what cannot be verified in this session, not a way to
+skip verifying what can be; its `reason` says why it cannot be verified now and its `verify`
+says what would verify an answer. A provisional question may rest on `inference`.
 
-On a human question that shapes behaviour or design, do not give an `inference` recommendation.
-Verify first — read the code or documents, build a throwaway prototype, or measure — and give
-the recommendation as `observed`; or, when you cannot verify it, ask without a recommendation
-and say in `no_recommendation` why and what would verify an answer.
+On a human question the screen pre-selects the `observed` recommendation, and a question with
+`no_recommendation` starts with nothing selected: the person has to choose (or write their own
+answer, or defer) before stamping it. A provisional question always starts with its
+recommendation selected and pre-approved. If the person makes a provisional question resting on
+`inference` human, its selection is cleared and it is shown as "Inference only".
 
 A term-confirmation question — one that shows your reading of the person's words so they can
-correct it — keeps your reading as the recommendation, with `inference` and a note quoting the
-words it reads:
+correct it — is asked with `no_recommendation`. Your reading is one of the options, not
+recommended; `reason` says it is your reading of the person's words and quotes them; `verify`
+says the person's own answer settles it:
 
 ```json
-"recommendation_basis": {
-  "kind": "inference",
-  "note": "My reading of \"kept somewhere I can read later\" in the original request."
+"no_recommendation": {
+  "reason": "The options are my readings of \"kept somewhere I can read later\" in the original request.",
+  "verify": "Your answer settles which reading you meant."
 }
 ```
 
@@ -105,8 +109,8 @@ was, when:
   `reason` and `verify`;
 - a question has a recommended option and `no_recommendation`, or `recommendation_basis` and no
   recommended option, or a provisional question has `no_recommendation`;
-- a human question has a recommended option but no `recommendation_basis`, or any basis has a
-  blank `note`;
+- a human question has a recommended option but no `recommendation_basis`, or its basis is
+  `inference`, or any basis has a blank `note`;
 - an option has no consequence, a premise names an unknown decision, a question id was used
   before, or the previous round has not been sent.
 
