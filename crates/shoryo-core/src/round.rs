@@ -204,7 +204,7 @@ impl fmt::Display for RoundRefusal {
                 "human question {question} has a recommendation resting on inference only; \
                  verify it first (read the code or documents, run it, measure, or check current \
                  documentation) and give recommendation_basis kind \"observed\" naming what you \
-                 observed, or send the question with no_recommendation"
+                 observed, or send the question with no recommended option and no_recommendation"
             ),
             Self::MissingRecommendationBasis { question } => write!(
                 f,
@@ -212,7 +212,7 @@ impl fmt::Display for RoundRefusal {
                  with a non-blank note; verify the recommendation first (read the code or \
                  documents, run it, measure, or check current documentation) and give \
                  recommendation_basis with kind \"observed\" and a note naming what you \
-                 observed, or send the question with no_recommendation"
+                 observed, or send the question with no recommended option and no_recommendation"
             ),
             Self::BlankProvisionalBasisNote { question } => write!(
                 f,
