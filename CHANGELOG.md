@@ -12,19 +12,27 @@ All notable changes to shoryo are recorded here. The version follows
   answer: what to read, prototype or measure). The screen shows it as "No recommendation" with
   both texts. Such a question cannot be made provisional.
 - A question's recommendation carries `recommendation_basis`: `kind` is `observed` or
-  `inference`, and `note` says what was observed or what it was inferred from. `inference` is
-  accepted only on provisional questions. The screen shows "Observed" or "Inference only" and the
-  note next to the Recommended mark, on folded cards, opened provisional rows and past rounds. `shoryo result --answer` includes either field when
-  the question has it.
+  `inference`, and `note` says what was observed or what it was inferred from. Round input
+  accepts only `observed`; `inference` is read from stored state. The screen shows "Observed" or
+  "Inference only" and the note next to the Recommended mark, on folded cards, opened
+  provisional rows and past rounds. `shoryo result --answer` includes either field when the
+  question has it.
 
 ### Changed
 
+- **BREAKING** `shoryo round` refuses a round with a question whose `class` is
+  `"provisional"`. A pre-approved row was passed without being looked at, whatever it rested on;
+  a point the person need not decide is now decided by the agent and recorded in
+  `records.delegated` with its grounds, and only questions the person must decide are sent. A
+  round that gives a `records.delegated` item a blank `reason` is refused too. Topics stored by
+  earlier versions keep their provisional questions, which load, show and can be answered and
+  sent as before, and the person can still make a question provisional on the screen. The skill
+  says what to ask and what to decide and record instead.
 - **BREAKING** Round input now requires `recommendation_basis`, with a non-blank `note`, on
   every human question that has a recommended option, and that basis must be `observed`: a
   human question recommended on inference only is refused, with a reason telling the agent to
   verify first or to send the question with `no_recommendation`. A round written for the
-  previous skill text is refused with the reason. A provisional question still needs exactly one
-  recommendation; its basis is optional and may be `inference`.
+  previous skill text is refused with the reason.
 - The skill tells the agent never to recommend on inference only on a human question: verify
   first (read, prototype, measure, look up current information), and use `no_recommendation`
   only for what cannot be verified in the session. A term-confirmation question is asked with
