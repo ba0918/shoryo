@@ -141,6 +141,9 @@ pub enum RoundRefusal {
     MissingRecommendationBasis {
         question: QuestionId,
     },
+    InferenceOnHumanQuestion {
+        question: QuestionId,
+    },
     MissingConsequence {
         question: QuestionId,
         option: usize,
@@ -192,6 +195,13 @@ impl fmt::Display for RoundRefusal {
                 f,
                 "question {question} has a recommended option and no_recommendation; remove \
                  one of them"
+            ),
+            Self::InferenceOnHumanQuestion { question } => write!(
+                f,
+                "human question {question} has a recommendation resting on inference only; \
+                 verify it first (read the code or documents, run it, measure, or check current \
+                 documentation) and give recommendation_basis kind \"observed\" naming what you \
+                 observed, or send the question with no_recommendation"
             ),
             Self::MissingRecommendationBasis { question } => write!(
                 f,
@@ -440,6 +450,13 @@ fn check_recommendation(question: &QuestionInput) -> Result<(), RoundRefusal> {
             }
             if question.recommendation_basis.is_none() || basis_note_blank {
                 return Err(RoundRefusal::MissingRecommendationBasis { question: id() });
+            }
+            if question
+                .recommendation_basis
+                .as_ref()
+                .is_some_and(|basis| basis.kind == BasisKind::Inference)
+            {
+                return Err(RoundRefusal::InferenceOnHumanQuestion { question: id() });
             }
         }
         Class::Human => {

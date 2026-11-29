@@ -14,7 +14,8 @@ const round = {
   ...roundOne,
   questions: [
     question("q1", "Which store keeps the data?"),
-    question("q2", "Which format is written?", { basis: inference }),
+    // Only a provisional question can be sent resting on inference; the person makes it human.
+    question("q2", "Which format is written?", { cls: "provisional", basis: inference }),
     question("q3", "How fast must reading be?", {
       options: [option("Under a second", false), option("Any speed", false)],
       noRecommendation,
@@ -26,6 +27,8 @@ const round = {
 test.beforeEach(async ({ shoryo, page }) => {
   await shoryo.round(round);
   await page.goto(shoryo.url);
+  await action(row(page, "q2"), "swap").click();
+  await expect(card(page, "q2")).toBeVisible();
 });
 
 test("an observed recommendation is chosen and shows what it rests on while folded", async ({ page }) => {
@@ -35,7 +38,7 @@ test("an observed recommendation is chosen and shows what it rests on while fold
   await expect(q1.locator("[data-basis-note]")).toHaveText("Read in the project's README.");
 });
 
-test("an inference-only recommendation is marked but nothing is chosen", async ({ page }) => {
+test("a provisional question resting on inference, made human, is marked with nothing chosen", async ({ page }) => {
   const q2 = card(page, "q2");
   await expect(mark(q2, "recommended")).toBeVisible();
   await expect(mark(q2, "basis-inference")).toHaveText("Inference only");
@@ -85,7 +88,7 @@ test("a question without a recommendation offers neither the swap nor the quick 
   await expect(quickAsks("q2")).toContainText(["What does the recommendation mean?"]);
 });
 
-test("making an inference-only question provisional chooses and pre-approves the recommendation", async ({ page }) => {
+test("making the inference-only question provisional again chooses and pre-approves the recommendation", async ({ page }) => {
   await action(card(page, "q2"), "swap").click();
   const q2 = row(page, "q2");
   await expect(q2.getByRole("radio", { name: /q2 yes/ })).toBeChecked();

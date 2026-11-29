@@ -26,11 +26,28 @@ fn without_recommendation(id: &str) -> Value {
     value
 }
 
+/// A provisional question whose recommendation rests on inference only; only a provisional
+/// question can be sent with one.
 fn inference(id: &str) -> Value {
     let mut value = question(id, &[]);
+    value["class"] = json!("provisional");
     value["recommendation_basis"] =
         json!({ "kind": "inference", "note": "Reasoned from how similar tools work." });
     value
+}
+
+fn swap(topic: &mut Topic, id: &str) {
+    topic
+        .apply(Operation::SwapClass { question: q(id) }, any_time())
+        .expect("the question can change class");
+}
+
+/// A topic whose `id` is a human question resting on inference only: sent provisional, then
+/// made human by the person.
+fn with_inference_made_human(questions: Vec<Value>, id: &str) -> Topic {
+    let mut topic = topic_with(questions);
+    swap(&mut topic, id);
+    topic
 }
 
 fn provisional(id: &str) -> Value {
@@ -190,17 +207,25 @@ fn provisional_question_may_leave_out_the_basis_but_not_give_a_blank_note() {
 }
 
 #[test]
-fn initial_answer_selects_only_an_observed_or_provisional_recommendation() {
-    let mut provisional_inference = inference("q4");
-    provisional_inference["class"] = json!("provisional");
+fn human_question_with_an_inference_only_recommendation_is_refused() {
+    let mut value = question("q1", &[]);
+    value["recommendation_basis"] =
+        json!({ "kind": "inference", "note": "Reasoned from how similar tools work." });
+    assert_eq!(
+        refusal_of(value),
+        RoundRefusal::InferenceOnHumanQuestion { question: q("q1") }
+    );
+}
+
+#[test]
+fn initial_answer_selects_an_observed_or_provisional_recommendation_only() {
     let topic = topic_with(vec![
         question("q1", &[]),
-        inference("q2"),
         without_recommendation("q3"),
-        provisional_inference,
+        inference("q4"),
     ]);
 
-    let started: Vec<_> = ["q1", "q2", "q3", "q4"]
+    let started: Vec<_> = ["q1", "q3", "q4"]
         .iter()
         .map(|id| (answer(&topic, id).selected, answer(&topic, id).stamp))
         .collect();
@@ -209,10 +234,35 @@ fn initial_answer_selects_only_an_observed_or_provisional_recommendation() {
         [
             (Some(0), None),
             (None, None),
-            (None, None),
             (Some(0), Some(Stamp::PreApproved)),
         ]
     );
+}
+
+#[test]
+fn making_an_inference_only_provisional_question_human_clears_its_selection_and_stamp() {
+    let topic = with_inference_made_human(vec![inference("q1")], "q1");
+    let made_human = &topic.current_round().unwrap().questions[0];
+    assert_eq!(made_human.class, Class::Human);
+    assert_eq!(made_human.answer.selected, None);
+    assert_eq!(made_human.answer.stamp, None);
+}
+
+#[test]
+fn making_an_observed_provisional_question_human_keeps_its_selection() {
+    let mut topic = topic_with(vec![provisional("q1")]);
+    topic
+        .apply(
+            Operation::Choose {
+                question: q("q1"),
+                option: 1,
+            },
+            any_time(),
+        )
+        .unwrap();
+    swap(&mut topic, "q1");
+    assert_eq!(answer(&topic, "q1").selected, Some(1));
+    assert_eq!(answer(&topic, "q1").stamp, None);
 }
 
 #[test]
@@ -228,7 +278,8 @@ fn the_basis_is_kept_with_the_question() {
 
 #[test]
 fn stamping_with_no_option_chosen_is_refused_and_changes_nothing() {
-    let mut topic = topic_with(vec![inference("q1"), without_recommendation("q2")]);
+    let mut topic =
+        with_inference_made_human(vec![inference("q1"), without_recommendation("q2")], "q1");
     let before = topic.clone();
 
     for id in ["q1", "q2"] {
@@ -244,11 +295,14 @@ fn stamping_with_no_option_chosen_is_refused_and_changes_nothing() {
 
 #[test]
 fn a_question_with_no_option_chosen_can_be_deferred_answered_in_own_words_or_chosen() {
-    let mut topic = topic_with(vec![
-        without_recommendation("q1"),
-        without_recommendation("q2"),
-        inference("q3"),
-    ]);
+    let mut topic = with_inference_made_human(
+        vec![
+            without_recommendation("q1"),
+            without_recommendation("q2"),
+            inference("q3"),
+        ],
+        "q3",
+    );
     topic
         .apply(
             Operation::Defer {
@@ -283,7 +337,7 @@ fn a_question_with_no_option_chosen_can_be_deferred_answered_in_own_words_or_cho
 
 #[test]
 fn sending_with_no_option_chosen_is_refused_before_missing_stamps() {
-    let mut topic = topic_with(vec![question("q1", &[]), inference("q2")]);
+    let mut topic = with_inference_made_human(vec![question("q1", &[]), inference("q2")], "q2");
     let refusal = topic.apply(
         Operation::Submit {
             round: 1,
@@ -311,11 +365,9 @@ fn a_question_without_a_recommendation_cannot_be_made_provisional() {
 }
 
 #[test]
-fn making_an_inference_question_provisional_selects_and_pre_approves_the_recommendation() {
-    let mut topic = topic_with(vec![inference("q1")]);
-    topic
-        .apply(Operation::SwapClass { question: q("q1") }, any_time())
-        .unwrap();
+fn making_an_unselected_inference_question_provisional_again_selects_and_pre_approves_it() {
+    let mut topic = with_inference_made_human(vec![inference("q1")], "q1");
+    swap(&mut topic, "q1");
     let swapped = &topic.current_round().unwrap().questions[0];
     assert_eq!(swapped.class, Class::Provisional);
     assert_eq!(swapped.answer.selected, Some(0));
@@ -324,7 +376,7 @@ fn making_an_inference_question_provisional_selects_and_pre_approves_the_recomme
 
 #[test]
 fn making_an_inference_question_provisional_keeps_an_option_the_person_chose() {
-    let mut topic = topic_with(vec![inference("q1")]);
+    let mut topic = with_inference_made_human(vec![inference("q1")], "q1");
     topic
         .apply(
             Operation::Choose {
@@ -342,13 +394,38 @@ fn making_an_inference_question_provisional_keeps_an_option_the_person_chose() {
 
 #[test]
 fn a_stored_answer_stamped_with_no_option_chosen_is_refused_on_load() {
-    let mut topic = topic_with(vec![inference("q1")]);
+    let mut topic = with_inference_made_human(vec![inference("q1")], "q1");
     topic.rounds[0].questions[0].answer.stamp = Some(Stamp::Person);
     let error = Topic::from_json(&topic.to_json()).unwrap_err();
     assert!(matches!(
         error,
         shoryo_core::LoadError::Answer(OperationRefusal::NoChoice { .. })
     ));
+}
+
+#[test]
+fn stored_human_question_resting_on_inference_only_loads() {
+    let mut topic = with_inference_made_human(vec![inference("q1")], "q1");
+    topic
+        .apply(
+            Operation::Choose {
+                question: q("q1"),
+                option: 0,
+            },
+            any_time(),
+        )
+        .unwrap();
+    submit_current(&mut topic).unwrap();
+
+    let loaded = Topic::from_json(&topic.to_json()).expect("the state loads");
+
+    let question = &loaded.rounds[0].questions[0];
+    assert_eq!(question.class, Class::Human);
+    let kind = question
+        .recommendation_basis
+        .as_ref()
+        .map(|basis| basis.kind);
+    assert_eq!(kind, Some(BasisKind::Inference));
 }
 
 #[test]
@@ -374,17 +451,15 @@ fn state_written_before_bases_existed_loads_with_its_numeric_selection() {
 #[test]
 fn result_of_an_answer_says_what_the_recommendation_rested_on_or_why_there_was_none() {
     let mut topic = topic_with(vec![inference("q1"), without_recommendation("q2")]);
-    for (id, option) in [("q1", 0), ("q2", 1)] {
-        topic
-            .apply(
-                Operation::Choose {
-                    question: q(id),
-                    option,
-                },
-                any_time(),
-            )
-            .unwrap();
-    }
+    topic
+        .apply(
+            Operation::Choose {
+                question: q("q2"),
+                option: 1,
+            },
+            any_time(),
+        )
+        .unwrap();
     submit_current(&mut topic).unwrap();
     let read = |id: &str| -> Value {
         let selection = shoryo_core::ResultSelection::Answer { id: q(id) };

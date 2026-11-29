@@ -147,6 +147,13 @@ impl Question {
     pub fn recommended(&self) -> Option<usize> {
         self.options.iter().position(|option| option.recommended)
     }
+
+    /// Whether the recommendation rests on inference only.
+    pub fn rests_on_inference(&self) -> bool {
+        self.recommendation_basis
+            .as_ref()
+            .is_some_and(|basis| basis.kind == BasisKind::Inference)
+    }
 }
 
 // The agent writes it inside a round, where a misspelt field must be refused.
