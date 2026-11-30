@@ -880,9 +880,17 @@ textarea:disabled {
 .explanation-text p { margin: 0; }
 .explanation-text ul, .explanation-text ol { margin: 0.25rem 0; padding-inline-start: 1.5em; }
 .explanation-text .list-blank { list-style: none; min-height: 1lh; }
-/* Wide tables wrap their cells instead of scrolling: the whole table stays readable at once. */
-.explanation-text table { border-collapse: collapse; max-width: 100%; margin: 0.5rem 0; }
+/* Wide tables wrap their cells instead of scrolling: the whole table stays readable at once.
+   The box is a size container so the cells can know their share of the width. A container
+   offers no width of its own, so a reply bubble, which otherwise fits its content, takes its
+   full width when it holds a table. */
+.explanation-text .table-box { container-type: inline-size; margin: 0.5rem 0; }
+.reply:has(.table-box) { justify-self: stretch; justify-items: stretch; }
+.explanation-text table { border-collapse: collapse; max-width: 100%; }
 .explanation-text th, .explanation-text td { border: 1px solid var(--line-strong); padding: 0.25rem 0.5rem; text-align: start; vertical-align: top; overflow-wrap: anywhere; }
+/* Breaking anywhere lets a long cell squeeze its neighbours to one letter wide; each column keeps
+   room for a short word while the columns still fit side by side. */
+.explanation-text th, .explanation-text td { min-width: max(0px, min(5em, calc(100cqi / var(--columns, 1) - 1rem - 2px))); }
 .explanation-text th { font-weight: 600; background: var(--sheet-sunk); color: var(--ink); }
 .explanation-text [data-align="left"] { text-align: left; }
 .explanation-text [data-align="right"] { text-align: right; }

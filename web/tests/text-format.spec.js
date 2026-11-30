@@ -25,7 +25,7 @@ const short = (page, text) => page.evaluate(async (text) => {
 const plain = (page, text) => page.evaluate(async (text) => (await import("./text-format.js")).plainText(text), text);
 
 const table = (head, rows) =>
-  `<table><thead><tr>${head}</tr></thead>${rows === undefined ? "" : `<tbody>${rows}</tbody>`}</table>`;
+  `<div class="table-box"><table style="--columns: ${head.match(/<th/g).length}"><thead><tr>${head}</tr></thead>${rows === undefined ? "" : `<tbody>${rows}</tbody>`}</table></div>`;
 
 test.describe("tables", () => {
   test("a header row followed by a delimiter row is a table", async ({ page }) => {

@@ -35,10 +35,14 @@ function table({ head, align, rows }) {
   const cells = (tag, row) =>
     Array.from({ length: width }, (_, column) => h(tag, { "data-align": align[column] ?? null }, (row[column] ?? []).map(inline)));
   return h(
-    "table",
-    {},
-    h("thead", {}, h("tr", {}, cells("th", head))),
-    rows.length > 0 ? h("tbody", {}, rows.map(row => h("tr", {}, cells("td", row)))) : null,
+    "div",
+    { class: "table-box" },
+    h(
+      "table",
+      { style: `--columns: ${width}` },
+      h("thead", {}, h("tr", {}, cells("th", head))),
+      rows.length > 0 ? h("tbody", {}, rows.map(row => h("tr", {}, cells("td", row)))) : null,
+    ),
   );
 }
 
