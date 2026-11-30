@@ -22,6 +22,14 @@ All notable changes to shoryo are recorded here. The version follows
   topics saved by earlier versions show formatted too. A follow-up's quote of a reply leaves the
   format characters out. The shoryo skill lists these formats for the agent.
 
+### Fixed
+
+- `shoryo result` with a selector (`--current`, `--round`, `--decision`, `--question`,
+  `--answer`) prints the same text whether the topic's server runs or not. While it ran, the
+  keys came out in alphabetical order instead of the order the stored data keeps.
+- A diagram's arrowheads no longer disappear while another diagram sits in a hidden tab. Each
+  diagram now draws its arrows with its own arrowhead.
+
 ## [0.3.0] - 2026-11-29
 
 ### Added
