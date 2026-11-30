@@ -2,7 +2,7 @@
 // "たたんだカード", "答え欄の初期値", "判子", "仮決めの一覧", "過去のラウンド").
 import { test, expect } from "./fixtures.js";
 import { option, question, roundOne } from "./rounds.js";
-import { action, card, mark, row, sendAll } from "./screen.js";
+import { action, card, mark, row, sendAll, storedView } from "./screen.js";
 
 const inference = { kind: "inference", note: "Reasoned from how similar tools store data." };
 const noRecommendation = {
@@ -158,7 +158,7 @@ test("the marks are in Japanese when the screen is", async ({ page }) => {
 });
 
 test("a question stored before bases existed is drawn recommended and chosen, with no basis mark", async ({ shoryo, page }) => {
-  const view = await (await fetch(`${shoryo.url}api/view`)).json();
+  const view = await storedView(shoryo);
   const drawn = await page.evaluate(async (view) => {
     const { currentRoundData } = await import("./view-data.js");
     const { Card } = await import("./components/card.js");

@@ -17,6 +17,7 @@ import {
   stampDate,
   stampTime,
   storedTopic,
+  storedView,
   tab,
 } from "./screen.js";
 
@@ -36,7 +37,7 @@ for (const lang of ['en', 'ja']) {
     await expect(result.locator('.result-head')).not.toContainText(lang === 'ja' ? '押してください' : /ask for a review/i);
     await expect(action(decisionItem(result, 'd1'), 'review')).toBeEnabled();
 
-    const view = await (await fetch(`${shoryo.url}api/view`)).json();
+    const view = await storedView(shoryo);
     const legacyHeading = await page.evaluate(async ({ view, lang }) => {
       const { pastRoundsData } = await import('./view-data.js');
       const { ResultView } = await import('./components/result.js');

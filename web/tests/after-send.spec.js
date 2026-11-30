@@ -2,7 +2,7 @@
 // (docs/spec/screen.md, "まとめて送る", "結果"; docs/spec/server.md, "待つ").
 import { test, expect } from "./fixtures.js";
 import { question, twoRounds } from "./rounds.js";
-import { action, card, sendAll, reviewAndConfirm, storedTopic } from "./screen.js";
+import { action, card, reviewAndConfirm, sendAll, storedTopic, storedView } from "./screen.js";
 
 const banner = (page) => page.getByRole("banner");
 const notice = (page) => page.locator("[data-wait-footer]");
@@ -322,7 +322,7 @@ test("footer_can_draw_accepted_submission_view_data_without_access_to_applicatio
   await twoRounds(shoryo);
   await shoryo.submit();
   await page.goto(shoryo.url);
-  const view = await (await fetch(`${shoryo.url}api/view`)).json();
+  const view = await storedView(shoryo);
   const sentAt = Date.parse(view.topic.rounds.at(-1).sent_at);
   const drawn = await page.evaluate(async ({ view, sentAt }) => {
     const { waitFooterData } = await import('./view-data.js');

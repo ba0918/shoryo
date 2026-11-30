@@ -42,9 +42,14 @@ export function shownIn(iso, timeZone) {
   };
 }
 
+/// What the server hands the page now: the stored topic and the view built from it.
+export async function storedView(shoryo) {
+  return (await fetch(`${shoryo.url}api/view`)).json();
+}
+
 /// The topic as the server stores it now.
 export async function storedTopic(shoryo) {
-  return (await (await fetch(`${shoryo.url}api/view`)).json()).topic;
+  return (await storedView(shoryo)).topic;
 }
 
 export const stampDate = (stamp) => stamp.locator("[data-stamp-date]");

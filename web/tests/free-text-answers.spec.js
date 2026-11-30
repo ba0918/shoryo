@@ -1,4 +1,5 @@
 import { test, expect } from "./fixtures.js";
+import { storedView } from "./screen.js";
 import { question, decision, roundWithSwaps } from "./rounds.js";
 
 async function setup(shoryo, page) {
@@ -96,7 +97,7 @@ for (const locked of [false, true]) {
         await page.unroute("**/api/op");
         await scope.locator('[data-action="open"]').click();
         await expect(explanation).not.toBeVisible();
-        await expect.poll(async () => (await (await fetch(`${shoryo.url}api/view`)).json()).topic.rounds[0].questions.find(question => question.id === id).answer.free_text).toBe("recoverable local draft");
+        await expect.poll(async () => (await storedView(shoryo)).topic.rounds[0].questions.find(question => question.id === id).answer.free_text).toBe("recoverable local draft");
       }
     });
   }
@@ -111,19 +112,19 @@ test("a note being composed when another client submits shows only the actual se
   const cdp = await context.newCDPSession(page);
   await cdp.send("Input.imeSetComposition", { text: "にほん", selectionStart: 3, selectionEnd: 3 });
   await expect(field).toHaveValue("baseにほん");
-  await expect.poll(async () => (await (await fetch(`${shoryo.url}api/view`)).json()).topic.rounds[0].questions[0].answer.note).toBe("baseにほん");
+  await expect.poll(async () => (await storedView(shoryo)).topic.rounds[0].questions[0].answer.note).toBe("baseにほん");
   await shoryo.op({ op: "note", question: "q1", text: "remote answer" });
   await shoryo.submit();
   const sentField = q(page.locator('[data-panel="current"]')).locator('[data-field="note"] textarea');
   await expect(sentField).toBeDisabled();
   await expect(sentField).toHaveValue("remote answer");
-  const before = await (await fetch(`${shoryo.url}api/view`)).json();
+  const before = await storedView(shoryo);
   expect(before.sent_answers["1"][0].note).toBe("remote answer");
   await cdp.send("Input.insertText", { text: "日本" });
   await sentField.blur();
   await page.waitForTimeout(450);
   await expect(sentField).toHaveValue("remote answer");
-  const after = await (await fetch(`${shoryo.url}api/view`)).json();
+  const after = await storedView(shoryo);
   expect(after.topic).toEqual(before.topic);
   await page.getByRole("tab", { name: "Past rounds", exact: true }).click();
   await expect(page.locator('[data-panel="past"] [data-past-question="q1"] [data-field="note"] textarea')).toHaveValue("remote answer");
@@ -139,7 +140,7 @@ test("a replacement editor after real IME class migration displays the latest bo
   await field.evaluate(el => el.setSelectionRange(4, 4));
   const cdp = await context.newCDPSession(page);
   await cdp.send("Input.imeSetComposition", { text: "にほん", selectionStart: 3, selectionEnd: 3 });
-  await expect.poll(async () => (await (await fetch(`${shoryo.url}api/view`)).json()).topic.rounds[0].questions[0].answer.free_text).toBe("baseにほん");
+  await expect.poll(async () => (await storedView(shoryo)).topic.rounds[0].questions[0].answer.free_text).toBe("baseにほん");
   await shoryo.op({ op: "swap_class", question: "q1" });
   await expect(page.locator('[data-provisional-row="q1"]')).toBeVisible();
   await q(page).locator('[data-action="open"]').click();
@@ -151,7 +152,7 @@ test("a replacement editor after real IME class migration displays the latest bo
   await expect(field).toBeFocused();
   await q(page).locator('[data-action="stamp"]').click();
   await expect(q(page).locator('[data-action="stamp"]')).toHaveAttribute("data-stamp", "person");
-  expect((await (await fetch(`${shoryo.url}api/view`)).json()).expected_answers[0].free_text).toBe("remote answer");
+  expect((await storedView(shoryo)).expected_answers[0].free_text).toBe("remote answer");
   await cdp.detach();
 });
 
@@ -171,18 +172,18 @@ test("real IME commit preserves its text and replacement range after autosave an
   const cdp = await context.newCDPSession(page);
   await cdp.send("Input.imeSetComposition", { text: "にほん", selectionStart: 3, selectionEnd: 3 });
   await expect(field).toHaveValue("baseにほん");
-  await expect.poll(async () => (await (await fetch(`${shoryo.url}api/view`)).json()).topic.rounds[0].questions[0].answer.free_text).toBe("baseにほん");
+  await expect.poll(async () => (await storedView(shoryo)).topic.rounds[0].questions[0].answer.free_text).toBe("baseにほん");
   await shoryo.op({ op: "free_text", question: "q1", text: "remote answer" });
   await shoryo.op({ op: "ask", question: "q1", text: "Remote update reached this page" });
   await expect(q(page)).toContainText("Remote update reached this page");
   expect(await page.evaluate(() => window.realImeActive)).toBe(true);
   await cdp.send("Input.insertText", { text: "日本" });
-  await expect.poll(async () => (await (await fetch(`${shoryo.url}api/view`)).json()).topic.rounds[0].questions[0].answer.free_text).toBe("base日本");
+  await expect.poll(async () => (await storedView(shoryo)).topic.rounds[0].questions[0].answer.free_text).toBe("base日本");
   await expect(field).toHaveValue("base日本");
   expect(await page.evaluate(() => window.realImeActive)).toBe(false);
   await q(page).locator('[data-action="stamp"]').click();
   await expect(q(page).locator('[data-action="stamp"]')).toHaveAttribute("data-stamp", "person");
-  expect((await (await fetch(`${shoryo.url}api/view`)).json()).expected_answers[0].free_text).toBe("base日本");
+  expect((await storedView(shoryo)).expected_answers[0].free_text).toBe("base日本");
   await cdp.detach();
 });
 
@@ -199,14 +200,14 @@ test("a clean focused custom field shows a second tab's latest body before it ca
   expect(await custom(q(page)).evaluate(el => [el === window.cleanFocusedEditor, el === document.activeElement, el.selectionStart])).toEqual([true, true, 2]);
   await q(page).locator('[data-action="stamp"]').click();
   await expect(q(page).locator('[data-action="stamp"]')).toHaveAttribute("data-stamp", "person");
-  const view = await (await fetch(`${shoryo.url}api/view`)).json();
+  const view = await storedView(shoryo);
   expect(view.expected_answers[0].free_text).toBe("latest body");
 });
 
 test("restamping includes a reedit made while another question's save is held", async ({ shoryo, page }) => {
   await setup(shoryo, page); await other(q(page)).check();
   await custom(q(page)).fill("first"); await custom(q(page)).blur();
-  await expect.poll(async () => (await (await fetch(`${shoryo.url}api/view`)).json()).topic.rounds[0].questions[0].answer.free_text).toBe("first");
+  await expect.poll(async () => (await storedView(shoryo)).topic.rounds[0].questions[0].answer.free_text).toBe("first");
   await q(page, "q2").locator('[data-action="open"]').click();
   let release, began;
   const held = new Promise(resolve => { release = resolve; });
@@ -220,9 +221,9 @@ test("restamping includes a reedit made while another question's save is held", 
   await q(page).locator('[data-action="stamp"]').click(); await started;
   await custom(q(page)).fill("latest while waiting");
   release();
-  await expect.poll(async () => (await (await fetch(`${shoryo.url}api/view`)).json()).expected_answers?.[0]?.free_text).toBe("latest while waiting");
+  await expect.poll(async () => (await storedView(shoryo)).expected_answers?.[0]?.free_text).toBe("latest while waiting");
   await page.waitForTimeout(450);
-  const view = await (await fetch(`${shoryo.url}api/view`)).json();
+  const view = await storedView(shoryo);
   expect(view.topic.rounds[0].questions[0].answer.stamp).toBe("person");
 });
 
@@ -282,7 +283,7 @@ for (const initiallyRequested of [false, true]) {
     else await expect(confirm(page)).toContainText("Visible policy");
     await confirm(page).locator('[data-action="confirm-send"]').click();
     await expect(page.locator("[data-wait-footer]")).toBeVisible();
-    const view = await (await fetch(`${shoryo.url}api/view`)).json();
+    const view = await storedView(shoryo);
     expect(view.topic.rounds.at(-1).sent_as).toBe(initiallyRequested ? "proceeded" : "review_requested");
   });
 }
@@ -303,7 +304,7 @@ test("a failed custom save survives another tab moving its question between regi
   await page.unroute("**/api/op");
   await q(page).locator('[data-action="stamp"]').click();
   await expect(q(page).locator('[data-action="stamp"]')).toHaveAttribute("data-stamp", "person");
-  expect((await (await fetch(`${shoryo.url}api/view`)).json()).expected_answers[0].free_text).toBe("recover across regions");
+  expect((await storedView(shoryo)).expected_answers[0].free_text).toBe("recover across regions");
 });
 
 test("another client's submission retains a separate recoverable draft without leaking it into the next round", async ({ shoryo, page }) => {
@@ -342,7 +343,7 @@ test("save completion is awaited before stamping and timers cannot lift the new 
   release();
   await expect(q(page).locator('[data-action="stamp"]')).toHaveAttribute("data-stamp", "person");
   await page.waitForTimeout(450); // Cross the pending debounce deadline to detect a late unstamping save.
-  const view = await (await fetch(`${shoryo.url}api/view`)).json();
+  const view = await storedView(shoryo);
   expect(view.topic.rounds[0].questions[0].answer.stamp).toBe("person");
 });
 
@@ -378,7 +379,7 @@ test("a clean tab never writes its older field over a newer tab when confirming"
   const second = await context.newPage(); await second.goto(shoryo.url);
   await q(second).locator('[data-field="note"] textarea').fill("newer note");
   await q(second).locator('[data-field="note"] textarea').blur();
-  await expect.poll(async () => (await (await fetch(`${shoryo.url}api/view`)).json()).expected_answers[0].note).toBe("newer note");
+  await expect.poll(async () => (await storedView(shoryo)).expected_answers[0].note).toBe("newer note");
   await page.locator('[data-action="send"]').click();
   await expect(confirm(page)).toContainText("newer note");
   await confirm(page).locator('[data-action="confirm-send"]').click();
@@ -437,7 +438,7 @@ test("confirmation stays frozen across a second page edit and stale send require
   await confirm(page).locator('[data-action="confirm-send"]').click();
   await expect(page.getByRole("alert")).toContainText("Answers changed");
   await expect(confirm(page)).toContainText("latest body");
-  const view = await (await fetch(`${shoryo.url}api/view`)).json();
+  const view = await storedView(shoryo);
   expect(view.topic.rounds[0].submitted).toBe(false);
   await confirm(page).locator('[data-action="confirm-send"]').click();
   await expect(page.locator("[data-wait-footer]")).toBeVisible();
@@ -461,10 +462,10 @@ test("a held Submit still refuses a second page edit committed before server acc
   const second = await context.newPage(); await second.goto(shoryo.url);
   await custom(q(second)).fill("after");
   await q(second).locator('[data-action="stamp"]').click();
-  await expect.poll(async () => (await (await fetch(`${shoryo.url}api/view`)).json()).expected_answers?.[0]?.free_text).toBe("after");
+  await expect.poll(async () => (await storedView(shoryo)).expected_answers?.[0]?.free_text).toBe("after");
   release();
   await expect(confirm(page)).toContainText("after");
-  expect((await (await fetch(`${shoryo.url}api/view`)).json()).topic.events.some(e => e.kind === "submitted")).toBe(false);
+  expect((await storedView(shoryo)).topic.events.some(e => e.kind === "submitted")).toBe(false);
 });
 
 test("custom card and provisional editors draw supplied view data and emit edits", async ({ shoryo, page }) => {
