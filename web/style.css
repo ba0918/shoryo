@@ -2221,10 +2221,6 @@ svg.diagram .edge text {
   margin-top: 0.25rem;
 }
 
-.label {
-  color: var(--muted);
-}
-
 svg.map .column-head {
   font-size: 13px;
   font-weight: 600;
