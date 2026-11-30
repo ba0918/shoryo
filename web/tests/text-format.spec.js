@@ -134,10 +134,10 @@ test.describe("inline code", () => {
     await expect(part.locator("code")).toHaveText(["cargo test"]);
   });
 
-  test("double backticks hold a backtick inside", async ({ page }) => {
+  test("double backticks hold a backtick inside, with the spaces written inside kept", async ({ page }) => {
     const part = await body(page, "`` a`b ``");
     await expect(part.locator("code")).toHaveCount(1);
-    expect(await characters(part.locator("code"))).toBe("a`b");
+    expect(await characters(part.locator("code"))).toBe(" a`b ");
   });
 
   test("bold and backslashes inside code are kept as written", async ({ page }) => {

@@ -176,7 +176,7 @@ function tokens(text, full) {
         buffer += text.slice(index, index + length);
       } else {
         push();
-        parts.push({ code: codeContent(text.slice(index + length, close)) });
+        parts.push({ code: text.slice(index + length, close) });
       }
       index = close === -1 ? index + length : close + length;
     } else if (full && character === "*" && text[index + 1] === "*") {
@@ -209,11 +209,4 @@ function closingRun(text, from, length) {
     index += run;
   }
   return -1;
-}
-
-// As in CommonMark, one space on each side lets code begin or end with a backtick.
-function codeContent(content) {
-  return content.length >= 2 && content.startsWith(" ") && content.endsWith(" ") && content.trim() !== ""
-    ? content.slice(1, -1)
-    : content;
 }
