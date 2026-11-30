@@ -11,6 +11,7 @@ The specification is in `docs/spec/`:
 - `server.md`: start-up, the commands the agent uses, and the stored data
 - `ps.md`: `shoryo ps`, the list of topics and their servers that a person (or the agent) uses to find a page URL or a server to stop
 - `skill.md`: what the shoryo skill tells the agent to do
+- `text-format.md`: which Markdown formatting the screen interprets in text parts and short texts, and where
 
 ## Stack and layout
 
