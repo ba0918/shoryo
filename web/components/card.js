@@ -2,12 +2,11 @@
 // option details (docs/spec/screen.md, "たたんだカード"). The question, its options with the
 // consequence, the note sent with them and the stamp are the body; the defer switch sits by
 // the question's mark, and asks to the LLM below.
-import { Component, h } from "../dom.js";
+import { h } from "../dom.js";
 import { inlineCode } from "./formatted-text.js";
 import { translator } from "../strings.js";
 import {
   chainLine,
-  AnswerDrafts,
   consequence,
   deferSwitch,
   details,
@@ -18,57 +17,9 @@ import {
   pastMarks,
   stampButton,
 } from "./question-parts.js";
-import { thread } from "./thread.js";
-import { CodeParts } from "./code-part.js";
-import { DiagramParts } from "./explanation-viewport.js";
+import { QuestionComponent } from "./question-component.js";
 
-export class Card extends Component {
-  /// `past` draws a question of a past round: read only.
-  constructor(emit, { past = false, drafts = new AnswerDrafts(emit) } = {}) {
-    super(emit);
-    this.past = past;
-    this.customDraft = drafts;
-    this.open = false;
-    this.thread = { open: null, expanded: false, follows: null };
-    this.timeShown = false;
-    this.codeParts = new CodeParts();
-    this.diagramParts = new DiagramParts(emit);
-  }
-
-  /// Whether a stamp that can no longer be pressed shows its time, and the tap that toggles it.
-  stampTime() {
-    return {
-      timeShown: this.timeShown,
-      toggleTime: () => {
-        this.timeShown = !this.timeShown;
-        this.redraw();
-      },
-    };
-  }
-
-  threadFor(question) {
-    const onLocal = (change) => {
-      this.thread = { ...this.thread, ...change };
-      this.redraw();
-    };
-    return thread(question, { ...this.thread, canAsk: !question.locked }, onLocal, this.emit, this.codeParts, this.diagramParts);
-  }
-
-  async toggle() {
-    if (this.open && !this.data.locked) {
-      const saved = await this.customDraft.save();
-      if (!saved && !this.data.locked) return;
-    }
-    this.open = !this.open;
-    this.redraw();
-  }
-
-  revealReply() {
-    this.open = true;
-    this.thread = { ...this.thread, open: true, expanded: true };
-    this.redraw();
-  }
-
+export class Card extends QuestionComponent {
   draw(question) {
     const t = translator(question.lang);
     this.codeParts.begin();
@@ -143,10 +94,5 @@ export class Card extends Component {
     this.codeParts.end();
     this.diagramParts.end();
     return element;
-  }
-
-  update(question) {
-    this.customDraft.update(question);
-    return super.update(question);
   }
 }
