@@ -130,18 +130,13 @@ test("a note being composed when another client submits shows only the actual se
   await cdp.detach();
 });
 
-test("a replacement editor after real IME class migration displays the latest body before stamping", async ({ shoryo, page, context }, testInfo) => {
+test("a replacement editor after real IME class migration displays the latest body before stamping", async ({ shoryo, page, context }) => {
   await setup(shoryo, page);
   await shoryo.op({ op: "answer_method", question: "q1", method: "custom" });
   await shoryo.op({ op: "free_text", question: "q1", text: "base" });
   const field = custom(q(page));
   await expect(field).toHaveValue("base"); await field.focus();
-  await field.evaluate(el => {
-    el.setSelectionRange(4, 4);
-    window.removedImeEditor = el;
-    window.removedImeEnds = 0;
-    el.addEventListener("compositionend", () => { window.removedImeEnds++; });
-  });
+  await field.evaluate(el => el.setSelectionRange(4, 4));
   const cdp = await context.newCDPSession(page);
   await cdp.send("Input.imeSetComposition", { text: "にほん", selectionStart: 3, selectionEnd: 3 });
   await expect.poll(async () => (await (await fetch(`${shoryo.url}api/view`)).json()).topic.rounds[0].questions[0].answer.free_text).toBe("baseにほん");
@@ -149,12 +144,6 @@ test("a replacement editor after real IME class migration displays the latest bo
   await expect(page.locator('[data-provisional-row="q1"]')).toBeVisible();
   await q(page).locator('[data-action="open"]').click();
   await expect(field).toHaveValue("baseにほん"); await field.focus();
-  const lifecycle = await page.evaluate(() => ({ oldEditorConnected: window.removedImeEditor.isConnected, oldEditorCompositionEnds: window.removedImeEnds }));
-  console.info("Native editor lifecycle:", lifecycle);
-  await testInfo.attach("native-editor-lifecycle", {
-    contentType: "application/json",
-    body: JSON.stringify(lifecycle),
-  });
   await shoryo.op({ op: "free_text", question: "q1", text: "remote answer" });
   await shoryo.op({ op: "ask", question: "q1", text: "Update after migration reached this page" });
   await expect(q(page)).toContainText("Update after migration reached this page");
