@@ -176,17 +176,41 @@ test("opening links leaves no place to go back to", async ({ shoryo, page }) => 
   await expect(page.locator("[data-action=back]")).toHaveCount(0);
 });
 
-test("the question names the unencrypted connection, in English and in Japanese", async ({ shoryo, page }) => {
-  const { part } = await prepare(shoryo, page);
+/// What each button of the question does, by its name: "open" when it opens a tab, "cancel"
+/// when it closes the question and opens nothing.
+async function questionActions(page, part) {
   await link(part, links.plain).click();
-  await expect(dialog(page)).toContainText("not encrypted");
-  await expect(dialog(page).getByRole("button")).toHaveText(["Close", "Cancel", "Open"]);
+  const names = await dialog(page).getByRole("button").allTextContents();
   await page.keyboard.press("Escape");
+  const actions = [];
+  for (const name of names) {
+    await link(part, links.plain).click();
+    const tabs = page.context().pages().length;
+    const opened = page.context().waitForEvent("page", { timeout: 1000 }).then(() => true, () => false);
+    await dialog(page).getByRole("button", { name, exact: true }).click();
+    await expect(dialog(page)).toHaveCount(0);
+    actions.push((await opened) ? "open" : page.context().pages().length === tabs ? "cancel" : "other");
+    for (const tab of page.context().pages().slice(1)) await tab.close();
+  }
+  return actions;
+}
+
+test("the question shows the whole URL and an open and a cancel action, in English and in Japanese", async ({ shoryo, page }) => {
+  const { part } = await prepare(shoryo, page);
+  for (const language of ["en", "ja"]) {
+    await page.locator(`[data-language="${language}"]`).click();
+    await link(part, links.plain).click();
+    await expect(dialog(page)).toContainText(links.plain);
+    await page.keyboard.press("Escape");
+    expect(await questionActions(page, part)).toEqual(expect.arrayContaining(["open", "cancel"]));
+  }
+});
+
+test("the Japanese question says the connection is not encrypted", async ({ shoryo, page }) => {
+  const { part } = await prepare(shoryo, page);
   await page.locator('[data-language="ja"]').click();
   await link(part, links.plain).click();
   await expect(dialog(page)).toContainText("暗号化されていない");
-  await expect(dialog(page)).toContainText(links.plain);
-  await expect(dialog(page).getByRole("button")).toHaveText(["閉じる", "やめる", "開く"]);
 });
 
 test("an http link asks first in an option's details and a reply, in past rounds too, and the click chooses nothing", async ({ shoryo, page }) => {

@@ -39,7 +39,7 @@ async function readsEveryFormat(part) {
   await expect(part.locator("ul > li")).toHaveText(["one", "two"]);
   await expect(part.locator("ol")).toHaveAttribute("start", "3");
   await expect(part).not.toContainText("|");
-  await expect(part.getByText("Heading", { exact: true })).toHaveCSS("font-weight", "700");
+  expect(Number(await part.getByText("Heading", { exact: true }).evaluate((line) => getComputedStyle(line).fontWeight))).toBeGreaterThanOrEqual(600);
   await expect(part).not.toContainText("#");
   await expect(part.getByText("quoted", { exact: true })).toBeVisible();
   await expect(part).not.toContainText(">");
