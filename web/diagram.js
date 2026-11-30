@@ -111,11 +111,16 @@ function take(bounds, x, y, width, height) {
   bounds.bottom = Math.max(bounds.bottom, y + height);
 }
 
+let drawings = 0;
+
 /// Draws a diagram's text. Returns the arrowhead's definition, the drawing moved so that what
 /// is drawn starts at the margin, and the size with the margin around it. While a tapped
 /// label shows whole, what is drawn reaches further; `onExtent` then receives the area, in
 /// the drawing's coordinates, that takes it in with the margin around it.
 export function drawDiagram(text, onExtent = () => {}) {
+  // An arrow takes the first element on the page with its marker's id, so each drawing needs
+  // its own: another drawing's marker may sit in a hidden panel, where it draws nothing.
+  const marker = `arrow-${++drawings}`;
   const diagram = parseDiagram(text);
   const at = positions(diagram);
   const nodes = [...at].map(([id, point]) => {
@@ -155,7 +160,7 @@ export function drawDiagram(text, onExtent = () => {}) {
       y1: start.y + ny * shift,
       x2: end.x + nx * shift,
       y2: end.y + ny * shift,
-      "marker-end": "url(#arrow)",
+      "marker-end": `url(#${marker})`,
     });
     const group = el("g", { class: "edge", "data-edge": `${edge.from}->${edge.to}` }, line);
     if (edge.label) {
@@ -236,7 +241,7 @@ export function drawDiagram(text, onExtent = () => {}) {
     {},
     el(
       "marker",
-      { id: "arrow", viewBox: "0 0 10 10", refX: 9, refY: 5, markerWidth: 7, markerHeight: 7, orient: "auto-start-reverse" },
+      { id: marker, viewBox: "0 0 10 10", refX: 9, refY: 5, markerWidth: 7, markerHeight: 7, orient: "auto-start-reverse" },
       el("path", { d: "M 0 0 L 10 5 L 0 10 z", class: "arrow-head" }),
     ),
   );

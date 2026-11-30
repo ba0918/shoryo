@@ -303,3 +303,17 @@ test("ctrl_or_meta_wheel_zooms_the_result_picture_and_prevents_the_default", asy
     expect((await picture.locator('[data-node="a"] rect').boundingBox()).width).toBeGreaterThan(before);
   }
 });
+
+test("each_diagram_draws_its_arrowheads_with_its_own_marker_while_others_are_on_the_page", async ({ shoryo, page }) => {
+  await replyWith(shoryo, page, "a = One\nb = Two\na -> b : goes");
+  await action(page, "finished-picture").click();
+  await expect(page.locator("[data-finished-picture] [data-diagram]")).toBeVisible();
+
+  const arrows = await page.evaluate(() => [...document.querySelectorAll("[data-diagram] [marker-end]")].map((line) => {
+    const id = line.getAttribute("marker-end").match(/^url\(#(.+)\)$/)[1];
+    return { ownMarker: line.ownerSVGElement.contains(document.getElementById(id)), sharedId: document.querySelectorAll(`[id="${CSS.escape(id)}"]`).length > 1 };
+  }));
+
+  expect(arrows.length).toBeGreaterThan(1);
+  expect(arrows.every((arrow) => arrow.ownMarker && !arrow.sharedId)).toBe(true);
+});
