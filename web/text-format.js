@@ -208,9 +208,10 @@ function tokens(text, { full = false, links = false } = {}) {
     if (buffer !== "") parts.push({ text: buffer });
     buffer = "";
   };
+  const scan = links ? bracketScan(text) : null;
   for (let index = 0; index < text.length;) {
     const character = text[index];
-    const bracket = links && (character === "[" || (character === "!" && text[index + 1] === "[")) ? bracketLink(text, character === "!" ? index + 1 : index) : null;
+    const bracket = links && (character === "[" || (character === "!" && text[index + 1] === "[")) ? bracketLink(text, character === "!" ? index + 1 : index, scan) : null;
     const bare = links && !bracket ? bareUrl(text, index) : null;
     if (full && character === "\\" && index + 1 < text.length && ESCAPABLE.includes(text[index + 1])) {
       buffer += text[index + 1];
@@ -257,25 +258,59 @@ const SCHEME = /^https?:\/\//i;
 
 /// The `[text](URL)` starting at `start`: its text, its URL, where it ends, and whether it is a
 /// link. Null when the shape is not complete (no `]`, no `(` right after it, or no closing `)`).
-function bracketLink(text, start) {
-  let close = start + 1;
-  let nested = false;
-  for (; close < text.length && text[close] !== "]"; close += 1) {
-    if (text[close] === "\\" && ESCAPABLE.includes(text[close + 1] ?? "")) close += 1;
-    else if (text[close] === "[") nested = true;
-  }
+function bracketLink(text, start, scan) {
+  const { close, nested } = scan.labelEnd(start + 1);
   if (close >= text.length || text[close + 1] !== "(") return null;
-  let depth = 0;
-  let end = close + 1;
-  for (; end < text.length; end += 1) {
-    if (text[end] === "(") depth += 1;
-    else if (text[end] === ")" && --depth === 0) break;
-  }
-  if (end >= text.length) return null;
+  const end = scan.parenEnd(close + 1);
+  if (end === undefined) return null;
   const label = text.slice(start + 1, close);
   const url = text.slice(close + 2, end);
   const link = label !== "" && !nested && !/\s/.test(url) && WEB_URL.test(url);
   return { text: label, url, end: end + 1, link };
+}
+
+/// Where a link text read from each position ends and the `)` that closes each `(`, worked out
+/// once per line: asking afresh for every `[` would read the rest of the line again each time.
+function bracketScan(text) {
+  let labels = null;
+  let parens = null;
+  return {
+    /// The first `]` not cancelled by `\` from `from` on (the line's length when none), and
+    /// whether an uncancelled `[` comes before it.
+    labelEnd(from) {
+      labels ??= labelEnds(text);
+      return from >= text.length ? { close: text.length, nested: false } : { close: labels.close[from], nested: labels.nested[from] };
+    },
+    /// The `)` that pairs with the `(` at `open`, counting the pairs inside, or undefined.
+    parenEnd(open) {
+      parens ??= pairedParens(text);
+      return parens.get(open);
+    },
+  };
+}
+
+/// Read from the end of the line, so each position reuses the answer of the one after it.
+function labelEnds(text) {
+  const length = text.length;
+  const close = new Array(length + 2).fill(length);
+  const nested = new Array(length + 2).fill(false);
+  for (let at = length - 1; at >= 0; at -= 1) {
+    const character = text[at];
+    const next = character === "\\" && ESCAPABLE.includes(text[at + 1] ?? "") ? at + 2 : at + 1;
+    close[at] = character === "]" ? at : close[next];
+    nested[at] = character === "]" ? false : character === "[" || nested[next];
+  }
+  return { close, nested };
+}
+
+function pairedParens(text) {
+  const pairs = new Map();
+  const open = [];
+  for (let at = 0; at < text.length; at += 1) {
+    if (text[at] === "(") open.push(at);
+    else if (text[at] === ")" && open.length > 0) pairs.set(open.pop(), at);
+  }
+  return pairs;
 }
 
 /// The bare URL starting at `index`, or null. It runs to whitespace, a character outside ASCII,
@@ -285,14 +320,17 @@ function bareUrl(text, index) {
   if (!scheme || /[A-Za-z0-9]/.test(text.charAt(index - 1))) return null;
   let end = index + scheme[0].length;
   while (end < text.length && /[\x21-\x7e]/.test(text[end]) && !'<>"`'.includes(text[end])) end += 1;
-  let url = text.slice(index, end);
+  let opens = count(text.slice(index, end), "(");
+  let closes = count(text.slice(index, end), ")");
   for (;;) {
-    const last = url.at(-1);
-    if (".,:;!?'*]".includes(last)) url = url.slice(0, -1);
-    else if (last === ")" && count(url, ")") > count(url, "(")) url = url.slice(0, -1);
-    else break;
+    const last = text[end - 1];
+    if (".,:;!?'*]".includes(last)) end -= 1;
+    else if (last === ")" && closes > opens) {
+      end -= 1;
+      closes -= 1;
+    } else break;
   }
-  return url.length > scheme[0].length ? url : null;
+  return end - index > scheme[0].length ? text.slice(index, end) : null;
 }
 
 const count = (text, character) => text.split(character).length - 1;
