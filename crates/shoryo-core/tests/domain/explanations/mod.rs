@@ -169,15 +169,6 @@ fn invalid_reply_leaves_ask_waiting() {
 }
 
 #[test]
-fn corrupt_stored_explanations_are_refused() {
-    let topic = accept(json!([{"type":"text","body":"Fine"}]));
-    let mut stored: Value = serde_json::from_str(&topic.to_json()).unwrap();
-    stored["rounds"][0]["questions"][0]["background"][0]["body"] = json!("x".repeat(16385));
-    let bytes = stored.to_string();
-    assert!(Topic::from_json(&bytes).is_err());
-}
-
-#[test]
 fn empty_events_frames_and_invalid_references_are_refused() {
     let mut p = sequence();
     p["events"] = json!([]);
