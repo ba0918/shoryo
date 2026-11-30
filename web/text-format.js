@@ -211,6 +211,7 @@ function tokens(text, { full = false, links = false } = {}) {
     buffer = "";
   };
   const scan = links ? bracketScan(text) : null;
+  let runs = null;
   for (let index = 0; index < text.length;) {
     const character = text[index];
     const bracket = links && (character === "[" || (character === "!" && text[index + 1] === "[")) ? bracketLink(text, character === "!" ? index + 1 : index, scan) : null;
@@ -220,7 +221,7 @@ function tokens(text, { full = false, links = false } = {}) {
       index += 2;
     } else if (character === "`") {
       const length = backticks(text, index);
-      const close = closingRun(text, index + length, length);
+      const close = closingRun(runs ??= backtickRuns(text), index + length, length);
       if (close === -1) {
         buffer += text.slice(index, index + length);
       } else {
@@ -361,15 +362,27 @@ function backticks(text, index) {
   return end - index;
 }
 
-function closingRun(text, from, length) {
-  for (let index = from; index < text.length;) {
-    if (text[index] !== "`") {
-      index += 1;
-      continue;
-    }
-    const run = backticks(text, index);
-    if (run === length) return index;
-    index += run;
+/// Where each run of backticks starts, by the run's length, in the order of the line.
+function backtickRuns(text) {
+  const runs = new Map();
+  for (let index = text.indexOf("`"); index !== -1; index = text.indexOf("`", index)) {
+    const length = backticks(text, index);
+    if (!runs.has(length)) runs.set(length, []);
+    runs.get(length).push(index);
+    index += length;
   }
-  return -1;
+  return runs;
+}
+
+/// Where the first run of `length` backticks starting at or after `from` begins, or -1.
+function closingRun(runs, from, length) {
+  const starts = runs.get(length) ?? [];
+  let low = 0;
+  let high = starts.length;
+  while (low < high) {
+    const middle = (low + high) >> 1;
+    if (starts[middle] < from) low = middle + 1;
+    else high = middle;
+  }
+  return low < starts.length ? starts[low] : -1;
 }
