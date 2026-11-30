@@ -181,3 +181,22 @@ fn data_is_written_outside_the_repository() {
         "{stored:?}"
     );
 }
+
+#[test]
+fn a_state_file_that_is_not_json_refuses_the_start_and_is_kept() {
+    let env = Env::new();
+    let server = env.start("store", &[]);
+    env.run(&["round", "store"], &first_round());
+    env.run(&["stop", "store"], "");
+    server.finish();
+    let path = env.state_file("store");
+    std::fs::write(&path, "{ not json").unwrap();
+
+    let Err(output) = env.try_start("store", &[]) else {
+        panic!("a state file that is not JSON started serving");
+    };
+
+    assert_eq!(output.status.code(), Some(1));
+    assert!(!output.stderr.is_empty(), "the refusal must explain why");
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), "{ not json");
+}
