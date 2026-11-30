@@ -165,6 +165,9 @@ Before writing backgrounds, option descriptions or replies, read `references/exp
 This changes the former string backgrounds/descriptions and text/diagram replies into ordered
 parts. That reference owns representation selection, role/meaning checks, bounded schema and
 repair. Successful acceptance or drawing alone does not establish meaning or agreement.
+Its "Formats in text" section lists the Markdown the screen shows formatted: tables, inline
+code, bold and lists in text parts, and only inline code in question texts, consequences and
+decision texts.
 
 ## The waiting loop
 

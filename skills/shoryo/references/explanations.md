@@ -2,7 +2,8 @@
 
 Read this before writing question backgrounds, option descriptions or replies.
 These fields now contain ordered parts, not strings or a separate reply diagram.
-The order is the reading order; nothing is extracted from Markdown.
+The order is the reading order; no part is extracted from Markdown (code goes in a code part,
+not a fence). A few Markdown formats inside text are shown formatted: see "Formats in text" below.
 
 ## Choose the smallest useful representation
 
@@ -44,6 +45,32 @@ Optional fields are omitted, not `null`. Unknown fields at any depth are refused
 to load. Text/code bodies may be empty; titles, language and new labels/conditions must be nonblank.
 Follow-up quotes use the first part only: a text excerpt, a diagram title, or code title (otherwise
 language plus role). Ask identity is always its ID, never that quote or a shared title.
+
+## Formats in text
+
+The screen reads these five formats in the `body` of a text part (background, option
+description, reply), and shows the stored text unchanged everywhere else:
+
+- Table: a header row, then a delimiter row of `---` cells (`:--`, `--:`, `:-:` align the
+  column), then rows. Every row contains `|`; the outer pipes may be left out. A line without
+  `|` or a blank line ends the table. Write `\|` for a pipe inside a cell, also inside inline
+  code there. Tables are allowed; use one for a comparison rather than a dedicated part.
+- Inline code: `` `x` ``; use two backticks to hold one inside (``` `` a`b `` ```). Its content is
+  shown exactly as written.
+- Bold: `**x**`.
+- Bullets: lines starting with `- ` or `* `. Numbered: lines starting with `1. `; numbering
+  counts from the first number written. One level only: an indented item is shown at the same
+  level. Changing the marker starts a new list.
+- Outside inline code, `\` before `|`, `*`, `` ` `` or `\` shows that character.
+
+Anything else (links, images, headings, code fences, quotes, strikethrough, HTML tags) is shown
+as the characters written. A single newline stays a line break and blank lines are kept, so
+write the line breaks you want to see.
+
+The question `text`, an option's `consequence` and a decision's `text` are short texts: only
+inline code is read there; tables, bold and lists show as characters, and a backslash is an
+ordinary character. Option `text`,
+decision `name`, the other record texts and code bodies are never read for formats.
 
 ## Sequence
 
