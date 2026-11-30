@@ -599,3 +599,26 @@ fn every_explanation_limit_refuses_http_requests_atomically() {
         assert_eq!(server.view()["topic"], content, "topic case {index}");
     }
 }
+
+#[test]
+fn formatted_text_is_stored_as_written_and_survives_restart_and_result() {
+    // A broken table and stray marks are accepted as they are: the format is never validated.
+    let body = "| a | b |\n|---|\n| `x \\| y` | **z** |\n- one\n2. two\n`open **mark";
+    let mut value: Value = serde_json::from_str(&first_round()).expect("valid fixture");
+    value["questions"][0]["text"] = json!("Is `cfg` **right**?");
+    value["questions"][0]["background"] = json!([{"type":"text","body":body}]);
+    let env = Env::new();
+    let server = env.start("store", &[]);
+    let output = env.run(&["round", "store"], &value.to_string());
+    assert!(output.status.success(), "{}", text(&output));
+    assert!(env.run(&["stop", "store"], "").status.success());
+    server.finish();
+    let offline = env.run(&["result", "store"], "");
+    assert!(offline.status.success(), "{}", text(&offline));
+    let stored = serde_json::from_slice::<Value>(&offline.stdout).expect("result is JSON");
+    let question = &stored["rounds"][0]["questions"][0];
+    assert_eq!(question["text"], json!("Is `cfg` **right**?"));
+    assert_eq!(question["background"][0]["body"], json!(body));
+    let again = env.start("store", &[]);
+    assert_eq!(again.view()["topic"], stored);
+}
