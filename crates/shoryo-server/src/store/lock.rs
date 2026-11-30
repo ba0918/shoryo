@@ -212,6 +212,32 @@ mod tests {
     }
 
     #[test]
+    fn a_running_topic_refuses_a_second_owner_by_naming_the_running_process() {
+        let dir = tempfile::tempdir().unwrap();
+        let location = location_in(dir.path());
+        let _first = Lock::take(&location).unwrap();
+
+        let second = Lock::take(&location);
+
+        assert!(
+            matches!(second, Err(ServerError::AlreadyRunning { pid, .. }) if pid == std::process::id()),
+            "{:?}",
+            second.err()
+        );
+    }
+
+    #[test]
+    fn an_owner_that_finishes_leaves_no_pid_marker() {
+        let dir = tempfile::tempdir().unwrap();
+        let location = location_in(dir.path());
+        let first = Lock::take(&location).unwrap();
+
+        drop(first);
+
+        assert!(!location.lock_file().exists());
+    }
+
+    #[test]
     fn a_stale_topic_can_be_taken_again_after_its_owner_finishes() {
         let dir = tempfile::tempdir().unwrap();
         let location = location_in(dir.path());
