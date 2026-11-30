@@ -126,6 +126,7 @@ test("delayed_reply_and_agent_wait_do_not_clear_the_latest_submission_wait", asy
   await page.goto(shoryo.url);
   await card(page, "q2").locator('[data-field=ask]').fill("Explain before I send");
   await action(card(page, "q2"), "ask").click();
+  await expect(card(page, "q2").locator("[data-mark=writing]")).toBeVisible();
   const ask = (await shoryo.wait()).find(event => event.kind === "ask");
   await sendAll(page);
   await expect(notice(page)).toBeVisible();
@@ -240,6 +241,7 @@ test("late_reply_wait_and_stopping_review_do_not_restart_the_saved_submission_ag
   await expect(card(page.locator('[data-panel=current]'), 'q2').getByText('Reply during output wait')).toBeVisible();
   await page.locator('[data-tab=decisions]').click();
   await action(page.locator('[data-panel=decisions] [data-decision-item=d1]'), 'stop-review').click();
+  await expect.poll(async () => (await shoryo.wait()).some(event => event.kind === 'review_stopped')).toBe(true);
   const events = await shoryo.wait();
   const waiting = shoryo.waitAfter(events.map(event => event.id), 1);
   await expect(agentStatus(page)).toHaveAttribute('data-agent-status', 'waiting');

@@ -21,6 +21,9 @@ export async function sendAll(page) {
   }
   await page.locator("[data-panel=current] [data-action=send]").click();
   await page.locator("[data-confirm-send] [data-action=confirm-send]").click();
+  // The page sends after the click returns; wait until the server holds the round as sent, so
+  // a command the test runs next meets the sent round.
+  await expect.poll(() => page.evaluate(async () => (await (await fetch("./api/view")).json()).topic.rounds.at(-1).submitted)).toBe(true);
 }
 
 /// A stored UTC time as the browser shows it in `timeZone`: its `M/D`, and a pattern for the

@@ -332,6 +332,7 @@ test("viewer_focus_survives_live_redraw_with_equal_titles", async ({ shoryo, pag
   const moved = await surface.locator('svg').evaluate(n => getComputedStyle(n).transform);
   await shoryo.op({ op: "ask", question: "q1", text: "Update" });
   await shoryo.reply(1, { parts: [{ type: "text", body: "Arrived" }] });
+  await expect(card(page, "q1").getByText("Arrived")).toBeVisible();
   await expect(surface).toBeFocused();
   await expect(surface.locator("svg")).toHaveCSS("transform", moved);
   await page.keyboard.press("Escape");

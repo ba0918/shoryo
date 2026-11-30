@@ -367,10 +367,10 @@ test("review_round_lists_fixed_items_before_cards", async ({ shoryo, page }) => 
   await sendAll(page);
   await shoryo.round(reviewRound);
 
-  const order = await page
+  const order = () => page
     .locator("[data-panel=current] [data-fixes], [data-panel=current] [data-card]")
     .evaluateAll((elements) => elements.map((e) => (e.dataset.fixes !== undefined ? "fixes" : e.dataset.card)));
-  expect(order).toEqual(["fixes", "q7"]);
+  await expect.poll(order).toEqual(["fixes", "q7"]);
   await expect(page.locator("[data-fixes]")).toContainText("Named the person who reads");
 });
 
