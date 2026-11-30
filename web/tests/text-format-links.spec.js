@@ -154,6 +154,20 @@ for (const [way, close] of [
   });
 }
 
+test("cancelling after a reply redrew the card while the question was open returns the focus to the redrawn link", async ({ shoryo, page }) => {
+  const { part } = await prepare(shoryo, page);
+  await shoryo.op({ op: "ask", question: "q1", text: "Explain" });
+  await link(part, links.plain).click();
+  await expect(dialog(page)).toContainText(links.plain);
+  await link(part, links.plain).evaluate((anchor) => { window.linkBeforeReply = anchor; });
+  await shoryo.reply(1, { text: "The reply" });
+  await expect(card(page, "q1")).toContainText("The reply");
+  expect(await page.evaluate(() => window.linkBeforeReply.isConnected)).toBe(false);
+  await dialog(page).getByRole("button", { name: "Cancel" }).click();
+  await expect(dialog(page)).toHaveCount(0);
+  await expect(link(part, links.plain)).toBeFocused();
+});
+
 test("opening links leaves no place to go back to", async ({ shoryo, page }) => {
   const { part } = await prepare(shoryo, page);
   await openedTab(page, () => link(part, links.secure).click());

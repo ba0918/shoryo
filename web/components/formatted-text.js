@@ -4,9 +4,10 @@ import { h } from "../dom.js";
 import { parseShortText, parseText } from "../text-format.js";
 
 /// A text part's body, as the blocks that go inside its element. A link that asks before it
-/// opens reports `confirm-link` through `emit` instead of opening.
-export function formattedText(body, emit) {
-  const inline = inlineWith(emit);
+/// opens reports `confirm-link` through `emit` instead of opening. `identity` names the part, so
+/// each link keeps a focus key that finds it again after the part is redrawn.
+export function formattedText(body, emit, identity) {
+  const inline = inlineWith(emit, identity);
   return parseText(body).map(node => block(node, inline));
 }
 
@@ -64,11 +65,12 @@ function list({ ordered, start, entries }, inline) {
   return ordered ? h("ol", { start: String(start) }, items) : h("ul", {}, items);
 }
 
-function inlineWith(emit) {
+function inlineWith(emit, identity) {
+  let links = 0;
   const inline = (node) => {
     if ("code" in node) return h("code", { class: "inline-code" }, node.code);
     if ("bold" in node) return h("strong", {}, node.bold.map(inline));
-    if ("link" in node) return link(node, emit, inline);
+    if ("link" in node) return link(node, emit, inline, identity ? `link-${identity}-${links++}` : null);
     return node.text;
   };
   return inline;
@@ -78,7 +80,7 @@ function inlineWith(emit) {
 /// every way the page sees it being opened (a click with or without modifier keys, Enter, a
 /// middle click, dragging it to the tab strip); the browser's context menu does not pass
 /// through the page.
-function link(node, emit, inline) {
+function link(node, emit, inline, focus) {
   const asks = node.asks && emit;
   const ask = (event) => {
     event.preventDefault();
@@ -92,6 +94,7 @@ function link(node, emit, inline) {
       target: "_blank",
       rel: "noopener noreferrer",
       class: "text-link",
+      "data-focus": focus,
       draggable: asks ? "false" : null,
       onclick: asks ? ask : null,
       onauxclick: asks ? (event) => event.button === 1 && ask(event) : null,
