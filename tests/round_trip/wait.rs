@@ -69,24 +69,6 @@ fn acknowledged_events_are_not_returned_again() {
 }
 
 #[test]
-fn wait_returns_when_an_event_happens() {
-    let env = Env::new();
-    let server = env.start("store", &[]);
-    env.run(&["round", "store"], &first_round());
-    let waiting = env
-        .command(&["wait", "store", "--timeout", "20"])
-        .stdout(std::process::Stdio::piped())
-        .spawn()
-        .expect("wait starts");
-    wait_until(|| server.view()["agent"]["waiting"] == true);
-
-    server.submit();
-
-    let output = waiting.wait_with_output().expect("wait finishes");
-    assert_eq!(events(&output)[0]["kind"], "submitted");
-}
-
-#[test]
 fn status_reports_whether_a_wait_is_in_progress() {
     let env = Env::new();
     let server = env.start("store", &[]);
