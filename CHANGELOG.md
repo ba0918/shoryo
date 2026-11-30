@@ -5,6 +5,8 @@ All notable changes to shoryo are recorded here. The version follows
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-01
+
 ### Added
 
 - The screen shows a defined subset of Markdown formatted. In the text parts of backgrounds,
@@ -281,7 +283,8 @@ The first release.
 - Releases carry a static Linux x86_64 binary that mise's github backend can install
   (`mise use -g github:ba0918/shoryo`).
 
-[Unreleased]: https://github.com/ba0918/shoryo/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/ba0918/shoryo/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/ba0918/shoryo/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/ba0918/shoryo/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/ba0918/shoryo/compare/v0.1.4...v0.2.0
 [0.1.4]: https://github.com/ba0918/shoryo/compare/v0.1.3...v0.1.4
