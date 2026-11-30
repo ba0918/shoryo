@@ -11,6 +11,15 @@ const custom = scope => scope.locator('[data-field="free-text"] textarea');
 const other = scope => scope.getByRole("radio", { name: "Other (write my answer)", exact: true });
 const confirm = page => page.locator("[data-confirm-send]");
 
+/// A point a held request waits at: `began` marks that it arrived, which resolves `started`,
+/// and `release` lets it go on, which resolves `held`.
+function holdPoint() {
+  let release, began;
+  const held = new Promise(resolve => { release = resolve; });
+  const started = new Promise(resolve => { began = resolve; });
+  return { held, started, began, release };
+}
+
 test("questions are delivered despite a refused answer draft save", async ({ shoryo, page }) => {
   await setup(shoryo, page); await other(q(page)).check();
   await page.route("**/api/op", async route => {
@@ -45,9 +54,7 @@ test("a question's own save error remains visible independently of answer draft 
 
 test("an intervening question preserves a preceding answer refusal for its dependent stamp", async ({ shoryo, page }) => {
   await setup(shoryo, page);
-  let release, began;
-  const held = new Promise(resolve => { release = resolve; });
-  const started = new Promise(resolve => { began = resolve; });
+  const { held, started, began, release } = holdPoint();
   await page.route("**/api/op", async route => {
     if (route.request().postDataJSON().op === "choose") {
       began(); await held;
@@ -209,9 +216,7 @@ test("restamping includes a reedit made while another question's save is held", 
   await custom(q(page)).fill("first"); await custom(q(page)).blur();
   await expect.poll(async () => (await storedView(shoryo)).topic.rounds[0].questions[0].answer.free_text).toBe("first");
   await q(page, "q2").locator('[data-action="open"]').click();
-  let release, began;
-  const held = new Promise(resolve => { release = resolve; });
-  const started = new Promise(resolve => { began = resolve; });
+  const { held, started, began, release } = holdPoint();
   await page.route("**/api/op", async route => {
     const op = route.request().postDataJSON();
     if (op.op === "note" && op.question === "q2") { began(); await held; }
@@ -230,9 +235,7 @@ test("restamping includes a reedit made while another question's save is held", 
 for (const refused of [false, true]) {
   test(`a stamp waits for a preceding provisional choice ${refused ? "refusal" : "success"}`, async ({ shoryo, page }) => {
     await setup(shoryo, page);
-    let release, began;
-    const held = new Promise(resolve => { release = resolve; });
-    const started = new Promise(resolve => { began = resolve; });
+    const { held, started, began, release } = holdPoint();
     await page.route("**/api/op", async route => {
       if (route.request().postDataJSON().op === "choose") {
         began(); await held;
@@ -326,10 +329,7 @@ test("another client's submission retains a separate recoverable draft without l
 test("save completion is awaited before stamping and timers cannot lift the new stamp", async ({ shoryo, page }) => {
   await setup(shoryo, page);
   await other(q(page)).check();
-  let release;
-  const held = new Promise(resolve => { release = resolve; });
-  let began;
-  const started = new Promise(resolve => { began = resolve; });
+  const { held, started, began, release } = holdPoint();
   const ops = [];
   await page.route("**/api/op", async route => {
     const body = route.request().postDataJSON(); ops.push(body.op);
@@ -450,9 +450,7 @@ test("a held Submit still refuses a second page edit committed before server acc
   await other(q(page)).check(); await custom(q(page)).fill("before");
   await q(page).locator('[data-action="stamp"]').click();
   await page.locator('[data-action="send"]').click();
-  let release, began;
-  const held = new Promise(resolve => { release = resolve; });
-  const started = new Promise(resolve => { began = resolve; });
+  const { held, started, began, release } = holdPoint();
   await page.route("**/api/op", async route => {
     if (route.request().postDataJSON().op === "submit") { began(); await held; }
     await route.continue();
