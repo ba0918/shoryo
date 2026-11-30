@@ -16,6 +16,8 @@ const ESCAPABLE = "|*`\\";
 /// A text part's body as blocks.
 export function parseText(body) {
   const lines = String(body).split(/\r?\n/);
+  // A final newline ends the last line; it is not a blank line of its own.
+  if (lines.at(-1) === "") lines.pop();
   const blocks = [];
   let run = [];
   const flush = () => {
@@ -39,7 +41,7 @@ export function parseText(body) {
 
 /// A short text: only inline code is read, and a backslash is an ordinary character.
 export function parseShortText(text) {
-  return tokens(String(text), false);
+  return text === null || text === undefined ? [] : tokens(String(text), false);
 }
 
 /// A text part's body without its format characters, for a quote.

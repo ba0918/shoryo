@@ -159,7 +159,12 @@ test.describe("lines", () => {
 
   test("blank lines are kept however many there are", async ({ page }) => {
     expect(await body(page, "one\n\n\ntwo")).toBe("<p>one\n\n\ntwo</p>");
-    expect(await body(page, "one\n\n")).toBe("<p>one\n\n\n</p>");
+    expect(await body(page, "one\n\n")).toBe("<p>one\n\n</p>");
+  });
+
+  test("a final newline ends the last line without adding a blank one, and an empty body shows nothing", async ({ page }) => {
+    expect(await body(page, "one\n")).toBe("<p>one</p>");
+    expect(await body(page, "")).toBe("");
   });
 
   test("links, images, headings, fences, quotes, strikethrough and tags stay text", async ({ page }) => {
@@ -189,6 +194,11 @@ test.describe("short texts", () => {
 
   test("an unmatched backtick stays a character", async ({ page }) => {
     expect(await short(page, "a `b")).toBe("a `b");
+  });
+
+  test("a missing text shows nothing, as before", async ({ page }) => {
+    expect(await short(page, null)).toBe("");
+    expect(await short(page, undefined)).toBe("");
   });
 });
 
