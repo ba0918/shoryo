@@ -31,7 +31,7 @@ export function recordSections(data, kinds, emit) {
           { class: "record-item" },
           h("p", { class: "record-title" }, item.text),
           h("p", {}, item.reason),
-          h("p", { class: "record-meta" }, h("span", { class: "meta-label" }, t("records.rejected-in")), inlineCode(item.question)),
+          h("p", { class: "record-meta" }, h("span", { class: "meta-label" }, t("records.rejected-in")), h("span", {}, inlineCode(item.question))),
         ),
       ),
     undecided: () =>
