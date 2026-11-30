@@ -19,6 +19,11 @@ function block(node) {
       return table(node);
     case "list":
       return list(node);
+    case "heading":
+      // A bold line, not h1–h6: a heading element inside a card would break the page's outline.
+      return h("p", { class: "text-heading", "data-level": String(node.level) }, node.inlines.map(inline));
+    case "quote":
+      return h("blockquote", { class: "text-quote" }, lines(node.lines));
     default:
       return lines(node.lines);
   }

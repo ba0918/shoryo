@@ -881,6 +881,9 @@ textarea:disabled {
 .explanation-text ul, .explanation-text ol { margin: 0.25rem 0; padding-inline-start: 1.5em; }
 .explanation-text :is(ul, ol) + :is(ul, ol) { margin-top: 0.75rem; }
 .explanation-text .list-blank { list-style: none; min-height: 1lh; }
+.explanation-text .text-heading { font-weight: 700; }
+.explanation-text .text-heading:is([data-level="1"], [data-level="2"]) { font-size: 1.15em; }
+.explanation-text .text-quote { margin: 0.25rem 0; padding-inline-start: 0.75em; border-inline-start: 3px solid var(--line-strong); }
 /* Wide tables wrap their cells instead of scrolling: the whole table stays readable at once.
    The box is a size container so the cells can know their share of the width. A container
    offers no width of its own, so a reply bubble, which otherwise fits its content, takes its

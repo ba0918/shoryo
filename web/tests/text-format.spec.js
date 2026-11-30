@@ -42,8 +42,35 @@ const characters = (scope) => scope.evaluate((element) => element.textContent);
 /// `scope` shows `source` as written, with nothing in it read as a format.
 async function asWritten(scope, source) {
   expect(await characters(scope)).toBe(source);
-  await expect(scope.locator("table, code, strong, ul, ol")).toHaveCount(0);
+  await expect(scope.locator("table, code, strong, ul, ol, a, blockquote")).toHaveCount(0);
+  expect(await boldElements(scope)).toEqual([]);
+  expect(await ruledElements(scope)).toEqual([]);
 }
+
+/// The texts of the elements in `scope` drawn in a bold weight.
+const boldElements = (scope) => scope.evaluate((root) =>
+  [...root.querySelectorAll("*")].filter((element) => Number(getComputedStyle(element).fontWeight) >= 600).map((element) => element.textContent));
+
+/// The texts of the elements in `scope` drawn with a line on their start side only.
+const ruledElements = (scope) => scope.evaluate((root) =>
+  [...root.querySelectorAll("*")].filter((element) => {
+    const style = getComputedStyle(element);
+    return parseFloat(style.borderInlineStartWidth) > 0 && parseFloat(style.borderTopWidth) === 0;
+  }).map((element) => element.textContent));
+
+/// How the line of `scope` showing exactly `text` is drawn: its weight and its size against the part's.
+const lineLook = (scope, text) => scope.evaluate((root, text) => {
+  const element = [...root.querySelectorAll("*")].find((candidate) => candidate.textContent === text && candidate.children.length === 0)
+    ?? [...root.querySelectorAll("*")].find((candidate) => candidate.textContent === text);
+  let block = element;
+  while (block !== root && getComputedStyle(block).display === "inline") block = block.parentElement;
+  const style = getComputedStyle(element);
+  return {
+    bold: Number(style.fontWeight) >= 600,
+    larger: parseFloat(style.fontSize) > parseFloat(getComputedStyle(root).fontSize),
+    ownLine: block.textContent === text,
+  };
+}, text);
 
 /// The numbers an ordered list shows beside its items.
 async function numbers(page, list) {
@@ -180,6 +207,10 @@ test.describe("escapes", () => {
   test("a backslash before a format character outside code shows that character", async ({ page }) => {
     await asWritten(await body(page, "\\*\\*a\\*\\* \\`b\\` \\\\ \\| \\n"), "**a** `b` \\ | \\n");
   });
+
+  test("a backslash before #, >, [ or ] shows that character, and a line starting with it is no heading or quote", async ({ page }) => {
+    await asWritten(await body(page, "\\# not a heading\n\\> not a quote\n\\[a\\](docs/x.md)"), "# not a heading\n> not a quote\n[a](docs/x.md)");
+  });
 });
 
 test.describe("lists", () => {
@@ -231,6 +262,99 @@ test.describe("lists", () => {
   });
 });
 
+test.describe("headings", () => {
+  test("one to six hashes and a space or a tab make a bold line, larger for one and two hashes", async ({ page }) => {
+    const part = await body(page, "# h1\n## h2\n### h3\n#### h4\n##### h5\n######\th6\nbody");
+    await expect(part).not.toContainText("#");
+    for (const [text, larger] of [["h1", true], ["h2", true], ["h3", false], ["h4", false], ["h5", false], ["h6", false]]) {
+      expect(await lineLook(part, text)).toEqual({ bold: true, larger, ownLine: true });
+    }
+    expect(await lineLook(part, "body")).toEqual({ bold: false, larger: false, ownLine: true });
+  });
+
+  test("a hash without a space, a full-width space, seven hashes and hashes alone stay text", async ({ page }) => {
+    const source = "#tag\n#\u3000x\n####### x\n#\n##  ";
+    await asWritten(await body(page, source), source);
+  });
+
+  test("hashes at the end of a heading stay characters", async ({ page }) => {
+    const part = await body(page, "## a ##");
+    expect(await characters(part)).toBe("a ##");
+    expect(await lineLook(part, "a ##")).toMatchObject({ bold: true });
+  });
+
+  test("an indented heading is a heading", async ({ page }) => {
+    const part = await body(page, "   ### deep");
+    expect(await characters(part)).toBe("deep");
+    expect(await lineLook(part, "deep")).toMatchObject({ bold: true, ownLine: true });
+  });
+
+  test("a heading reads inline code and bold", async ({ page }) => {
+    const part = await body(page, "# use `x` **now**");
+    await expect(part.locator("code")).toHaveText("x");
+    await expect(part.locator("strong")).toHaveText("now");
+  });
+
+  test("a heading line ends a table and a list, and a heading with pipes is not a table header", async ({ page }) => {
+    const part = await body(page, "| a |\n|---|\n| 1 |\n# after table\n- x\n# after list\n# h | i\n|---|---|");
+    await expect(part.locator("table td")).toHaveText(["1"]);
+    await expect(part.locator("li")).toHaveText(["x"]);
+    await expect(part.locator("table")).toHaveCount(1);
+    for (const text of ["after table", "after list", "h | i"]) expect(await lineLook(part, text)).toMatchObject({ bold: true, ownLine: true });
+    await expect(part).toContainText("|---|---|");
+  });
+
+  test("a hash in a list item or a table cell stays a character", async ({ page }) => {
+    const part = await body(page, "- # x\n\n| # y |\n|---|");
+    await expect(part.locator("li")).toHaveText(["# x"]);
+    await expect(part.locator("th")).toHaveText("# y");
+  });
+});
+
+test.describe("quotes", () => {
+  test("lines starting with > and a space are one indented block with a line on its left", async ({ page }) => {
+    const part = await body(page, "before\n> one\n> two\nafter");
+    await expect(part).not.toContainText(">");
+    expect(await ruledElements(part)).toEqual(["one\ntwo"]);
+    const indent = await part.evaluate((root) => {
+      const ruled = [...root.querySelectorAll("*")].find((element) => element.textContent === "one\ntwo");
+      const range = document.createRange();
+      range.selectNodeContents(ruled);
+      return range.getBoundingClientRect().left - root.getBoundingClientRect().left;
+    });
+    expect(indent).toBeGreaterThan(0);
+  });
+
+  test("a > alone inside a quote is a blank line of the block", async ({ page }) => {
+    const part = await body(page, "> one\n>\n> two");
+    expect(await ruledElements(part)).toEqual(["one\n\ntwo"]);
+  });
+
+  test("> without a space stays text", async ({ page }) => {
+    await asWritten(await body(page, ">x"), ">x");
+  });
+
+  test("a quote reads inline code and bold, and leaves list, table, heading and second > marks as characters", async ({ page }) => {
+    const part = await body(page, "> `c` **b**\n> - item\n> | a |\n> |---|\n> # h\n> > again");
+    await expect(part.locator("code")).toHaveText("c");
+    await expect(part.locator("strong")).toHaveText("b");
+    await expect(part.locator("ul, ol, table")).toHaveCount(0);
+    expect(await ruledElements(part)).toEqual(["c b\n- item\n| a |\n|---|\n# h\n> again"]);
+    expect(await boldElements(part)).toEqual(["b"]);
+  });
+
+  test("a quote line ends a table and a list", async ({ page }) => {
+    const part = await body(page, "| a |\n|---|\n| 1 |\n> q | r\n- x\n> s");
+    await expect(part.locator("table td")).toHaveText(["1"]);
+    await expect(part.locator("li")).toHaveText(["x"]);
+    expect(await ruledElements(part)).toEqual(["q | r", "s"]);
+  });
+
+  test("an indented quote is a quote", async ({ page }) => {
+    expect(await ruledElements(await body(page, "  > q"))).toEqual(["q"]);
+  });
+});
+
 test.describe("lines", () => {
   test("a single newline stays a line break", async ({ page }) => {
     await asWritten(await body(page, "one\ntwo"), "one\ntwo");
@@ -246,8 +370,8 @@ test.describe("lines", () => {
     await asWritten(await body(page, ""), "");
   });
 
-  test("links, images, headings, fences, quotes, strikethrough and tags stay text", async ({ page }) => {
-    const source = "# Title\n[a](https://example.invalid) ![i](x.png)\n```js\nx\n```\n> quote ~~gone~~ <b>tag</b>";
+  test("images, fences, strikethrough and tags stay text", async ({ page }) => {
+    const source = "![i](x.png)\n```js\nx\n```\n~~gone~~ <b>tag</b>";
     const part = await body(page, source);
     await asWritten(part, source);
     await expect(part.locator("a, img, h1, pre, blockquote, del, s, b")).toHaveCount(0);
