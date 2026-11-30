@@ -62,27 +62,42 @@ impl Client {
     }
 
     fn get_text(&self, path: &str) -> Result<String, String> {
-        let mut response = self
+        let response = self
             .agent
             .get(format!("{}{path}", self.endpoint.api_base()))
-            .call()
-            .map_err(|error| format!("the server did not answer: {error}"))?;
-        let status = response.status();
-        let body = response
-            .body_mut()
-            .with_config()
-            .limit(u64::MAX)
-            .read_to_string()
-            .map_err(|error| format!("the server's answer cannot be read: {error}"))?;
-        if status.is_success() {
-            Ok(body)
-        } else {
-            Err(serde_json::from_str::<Value>(&body)
-                .map(|answer| server_error(&answer))
-                .unwrap_or_else(|_| {
-                    format!("the server returned HTTP {}: {body}", status.as_u16())
-                }))
-        }
+            .call();
+        text_answer(response)
+    }
+
+    /// Posts `body` to the agent API and returns the answer's text exactly as the server wrote
+    /// it, or the server's reason.
+    fn post_text(&self, path: &str, body: String) -> Result<String, String> {
+        let response = self
+            .agent
+            .post(format!("{}{path}", self.endpoint.api_base()))
+            .send(body);
+        text_answer(response)
+    }
+}
+
+/// The text of a successful answer, or the server's reason for refusing.
+fn text_answer(
+    response: Result<ureq::http::Response<ureq::Body>, ureq::Error>,
+) -> Result<String, String> {
+    let mut response = response.map_err(|error| format!("the server did not answer: {error}"))?;
+    let status = response.status();
+    let body = response
+        .body_mut()
+        .with_config()
+        .limit(u64::MAX)
+        .read_to_string()
+        .map_err(|error| format!("the server's answer cannot be read: {error}"))?;
+    if status.is_success() {
+        Ok(body)
+    } else {
+        Err(serde_json::from_str::<Value>(&body)
+            .map(|answer| server_error(&answer))
+            .unwrap_or_else(|_| format!("the server returned HTTP {}: {body}", status.as_u16())))
     }
 }
 
@@ -109,9 +124,7 @@ pub fn selected_result(
     if let Some(client) = running(location)? {
         let request = serde_json::to_string(selection)
             .expect("result selections contain only strings and a round number");
-        return client
-            .post("result", request)
-            .map(|value| value.to_string());
+        return client.post_text("result", request);
     }
     store::load_existing(location)
         .map_err(|error| error.to_string())?

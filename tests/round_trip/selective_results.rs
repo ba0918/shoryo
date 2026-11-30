@@ -162,6 +162,37 @@ fn selected_history_matches_full_data_online_and_after_stop() {
 }
 
 #[test]
+fn selected_results_print_the_same_text_online_and_after_stop() {
+    let env = Env::new();
+    let server = recorded_topic(&env);
+    let selections: [&[&str]; 5] = [
+        &["--current"],
+        &["--round", "1"],
+        &["--decision", "d1"],
+        &["--question", "q1"],
+        &["--answer", "q1"],
+    ];
+    let printed = |flags: &[&str]| {
+        let mut args = vec!["result", "records"];
+        args.extend_from_slice(flags);
+        let output = env.run(&args, "");
+        assert!(output.status.success(), "{}", text(&output));
+        output.stdout
+    };
+    let online: Vec<_> = selections.iter().map(|flags| printed(flags)).collect();
+    assert!(env.run(&["stop", "records"], "").status.success());
+    server.finish();
+
+    for (flags, online) in selections.iter().zip(online) {
+        assert_eq!(
+            String::from_utf8_lossy(&printed(flags)),
+            String::from_utf8_lossy(&online),
+            "{flags:?}"
+        );
+    }
+}
+
+#[test]
 fn unknown_or_conflicting_selectors_fail_without_falling_back_to_full_data() {
     let env = Env::new();
     let server = recorded_topic(&env);
