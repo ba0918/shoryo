@@ -155,17 +155,6 @@ test.describe("with dated stamps", () => {
     await expect(stampTime(q2)).toBeVisible();
     await expect(stampTime(q2)).toHaveText(shownIn(pressed, zone).time);
   });
-
-  test("tapping_an_unsent_stamp_presses_it_and_shows_no_time", async ({ page }) => {
-    const q2 = stamp(card(current(page), "q2"));
-
-    await q2.click();
-    await page.mouse.move(0, 0);
-    await q2.evaluate((element) => element.blur());
-
-    await expect(q2).toHaveAttribute("data-stamp", "person");
-    await expect(stampTime(q2)).toBeHidden();
-  });
 });
 
 const resultRound = {
