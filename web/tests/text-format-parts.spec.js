@@ -13,6 +13,9 @@ const formatted = [
   "- one",
   "- two",
   "3. three",
+  "## Heading",
+  "> quoted",
+  "See [the guide](https://example.com/guide).",
 ].join("\n");
 
 const text = (body) => [{ type: "text", body }];
@@ -36,6 +39,12 @@ async function readsEveryFormat(part) {
   await expect(part.locator("ul > li")).toHaveText(["one", "two"]);
   await expect(part.locator("ol")).toHaveAttribute("start", "3");
   await expect(part).not.toContainText("|");
+  await expect(part.getByText("Heading", { exact: true })).toHaveCSS("font-weight", "700");
+  await expect(part).not.toContainText("#");
+  await expect(part.getByText("quoted", { exact: true })).toBeVisible();
+  await expect(part).not.toContainText(">");
+  await expect(part.locator("a")).toHaveText("the guide");
+  await expect(part.locator("a")).toHaveAttribute("href", "https://example.com/guide");
 }
 
 test("the background, the option details and a reply read every format, in past rounds too", async ({ shoryo, page }) => {
