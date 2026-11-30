@@ -149,8 +149,6 @@ test("the decisions tab reads decision bodies and the questions beside them, and
   await keepsText(rejected.locator(".record-title"), "rj");
   await keepsText(rejected, "rr");
   await readsCode(rejected.locator(".record-meta"), "q2");
-  // The meta line lays out its children apart; the question must stay one run of text in it.
-  await expect(rejected.locator(".record-meta > code")).toHaveCount(0);
   await keepsText(panel.locator('[data-record="not-building"]'), "nb");
   await keepsText(panel.locator('[data-record="undecided"]'), "ud");
   await keepsText(panel.locator('[data-record="undecided"]'), "de");

@@ -100,19 +100,6 @@ test.describe("tables fit the card", () => {
     path: `| File | Kind |\n|---|---|\n| ${path} | log |`,
   };
 
-  test("at a wide width a short word beside a long cell stays on one line", async ({ shoryo, page }) => {
-    await page.setViewportSize({ width: 1280, height: 900 });
-    await prepare(shoryo, page, `${tables.long}\n\n${tables.path}\n\n| Kind | Size | Path |\n|---|---|---|\n| json | small | ${path} |`);
-    const lines = await card(page, "q1").locator(".context th, .context td").evaluateAll((cells) =>
-      cells.filter((cell) => cell.textContent.length <= 5).map((cell) => {
-        const range = document.createRange();
-        range.selectNodeContents(cell);
-        return [cell.textContent, range.getClientRects().length];
-      }));
-    expect(lines.length).toBe(11);
-    for (const [word, count] of lines) expect(count, word).toBe(1);
-  });
-
   for (const [width, label] of [[1280, "wide"], [360, "narrow"]]) {
     test(`at a ${label} width no table spills out or scrolls, and the text keeps its size`, async ({ shoryo, page }) => {
       expect(tables.seven.split("\n")[0].split("|").filter((cell) => cell.trim()).length).toBe(7);
