@@ -14,6 +14,7 @@ import { PastRounds } from "./components/past-rounds.js";
 import { Toasts } from "./components/toasts.js";
 import { WaitFooter } from "./components/wait-footer.js";
 import { confirmSend } from "./components/confirm-send.js";
+import { confirmLink } from "./components/confirm-link.js";
 import {
   agentStatus,
   arrivalsBetween,
@@ -80,6 +81,7 @@ const map = new MapTab(emit);
 const dialogs = new DialogLayer(emit, {
   explanation: data => ({ label: data.part.title, attrs: { "data-explanation-dialog": data.identity }, body: null }),
   "confirm-send": confirmSend,
+  "confirm-link": confirmLink,
   "finished-picture": ({ picture, lang }) => {
     const t = translator(lang);
     return {
@@ -293,6 +295,7 @@ function dialogData(shown) {
   if (dialog?.kind === "confirm-review") {
     return { kind: "confirm-review", data: reviewConfirmData(shown, dialog.decision, dialog.resultWording), lang: shown.lang };
   }
+  if (dialog?.kind === "confirm-link") return { kind: "confirm-link", data: { url: dialog.url, lang: shown.lang }, lang: shown.lang };
   if (dialog?.kind === "finished-picture") {
     return { kind: "finished-picture", data: { picture: view.topic.finished_picture, lang: shown.lang }, lang: shown.lang };
   }
@@ -612,6 +615,14 @@ function handle(event) {
       break;
     case "close-dialog":
       ui.dialog = null;
+      break;
+    // A link opens in another tab and leaves this screen as it is, so no place is remembered for Back.
+    case "confirm-link":
+      ui.dialog = { kind: "confirm-link", url: event.url };
+      break;
+    case "open-link":
+      ui.dialog = null;
+      window.open(event.url, "_blank", "noopener,noreferrer");
       break;
     default:
       return;

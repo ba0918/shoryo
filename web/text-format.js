@@ -8,8 +8,8 @@
 // { kind: "table", head: cell[], align: (null|"left"|"right"|"center")[], rows: cell[][] },
 // { kind: "list", ordered, start, entries: ({ item: inline[] } | { blank: true })[] },
 // { kind: "heading", level, inlines: inline[] } or { kind: "quote", lines: [inline[]] }.
-// An inline is { text }, { code }, { bold: inline[] } or { link: inline[], href }; a cell is an
-// inline[].
+// An inline is { text }, { code }, { bold: inline[] } or { link: inline[], href, asks } (`asks`:
+// the person confirms before it opens); a cell is an inline[].
 
 const BULLET = /^\s*([-*]) (.*)$/;
 const NUMBERED = /^\s*(\d{1,9})\. (.*)$/;
@@ -230,14 +230,14 @@ function tokens(text, { full = false, links = false } = {}) {
       // as written, so nothing inside becomes a link either.
       if (character === "[" && bracket.link) {
         push();
-        parts.push({ link: parseInline(bracket.text, false), href: bracket.url });
+        parts.push({ link: parseInline(bracket.text, false), href: bracket.url, asks: asksBeforeOpening(bracket.url) });
       } else {
         buffer += text.slice(index, bracket.end);
       }
       index = bracket.end;
     } else if (bare) {
       push();
-      parts.push({ link: [{ text: bare }], href: bare });
+      parts.push({ link: [{ text: bare }], href: bare, asks: asksBeforeOpening(bare) });
       index += bare.length;
     } else if (full && character === "*" && text[index + 1] === "*") {
       push();
@@ -296,6 +296,22 @@ function bareUrl(text, index) {
 }
 
 const count = (text, character) => text.split(character).length - 1;
+
+/// Whether opening `href` asks the person first: every http link, unless the browser's URL
+/// parser makes its host an IPv4 address starting with 127 or [::1]. Those never leave this
+/// machine, and unlike a name such as localhost, an address cannot be pointed elsewhere by the
+/// hosts file or DNS. The parsed host is what counts, so 127.0.0.1.example.com and
+/// 127.0.0.1@example.com still ask.
+export function asksBeforeOpening(href) {
+  let url;
+  try {
+    url = new URL(href);
+  } catch {
+    return true;
+  }
+  if (url.protocol !== "http:") return false;
+  return !/^127\.\d+\.\d+\.\d+$/.test(url.hostname) && url.hostname !== "[::1]";
+}
 
 const spaceOrEdge = (character) => character === "" || /\s/.test(character);
 

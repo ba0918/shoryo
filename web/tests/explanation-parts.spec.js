@@ -203,7 +203,7 @@ test("part_content_does_not_execute_or_fetch", async ({ shoryo, page }) => {
   await expect(scope.locator(".context [data-part=text]")).toHaveText(source);
   expect(await page.evaluate(() => window.partExecuted)).toBeUndefined();
   expect(requested).toEqual([]);
-  await expect(scope.locator(".context img, .context script, .context a")).toHaveCount(0);
+  await expect(scope.locator(".context img, .context script, .context [data-part=code] a")).toHaveCount(0);
 });
 
 test("legacy_first_lists_remain_ordered_in_all_locations_and_history", async ({ shoryo, page }) => {

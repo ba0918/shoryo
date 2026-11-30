@@ -9,7 +9,7 @@ export function explanation(parts, lang, key, emit, codeParts, diagramParts) {
     const identity = `${key}-${index}`;
     switch (part.type) {
       case "text":
-        return h("div", { "data-part": "text", class: "explanation-text" }, formattedText(part.body));
+        return h("div", { "data-part": "text", class: "explanation-text" }, formattedText(part.body, emit));
       case "code":
         return codeParts.render(part, lang, identity);
       case "diagram":

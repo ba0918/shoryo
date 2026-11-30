@@ -3,39 +3,41 @@
 import { h } from "../dom.js";
 import { parseShortText, parseText } from "../text-format.js";
 
-/// A text part's body, as the blocks that go inside its element.
-export function formattedText(body) {
-  return parseText(body).map(block);
+/// A text part's body, as the blocks that go inside its element. A link that asks before it
+/// opens reports `confirm-link` through `emit` instead of opening.
+export function formattedText(body, emit) {
+  const inline = inlineWith(emit);
+  return parseText(body).map(node => block(node, inline));
 }
 
 /// A short text, with only its inline code read: strings and code elements, for `h`.
 export function inlineCode(text) {
-  return parseShortText(text).map(inline);
+  return parseShortText(text).map(inlineWith(null));
 }
 
-function block(node) {
+function block(node, inline) {
   switch (node.kind) {
     case "table":
-      return table(node);
+      return table(node, inline);
     case "list":
-      return list(node);
+      return list(node, inline);
     case "heading":
       // A bold line, not h1–h6: a heading element inside a card would break the page's outline.
       return h("p", { class: "text-heading", "data-level": String(node.level) }, node.inlines.map(inline));
     case "quote":
-      return h("blockquote", { class: "text-quote" }, lines(node.lines));
+      return h("blockquote", { class: "text-quote" }, lines(node.lines, inline));
     default:
-      return lines(node.lines);
+      return lines(node.lines, inline);
   }
 }
 
-function lines(rows) {
+function lines(rows, inline) {
   // Under pre-wrap a final newline adds no line, so a closing blank line needs one more.
   const closingBlank = rows.length > 0 && rows.at(-1).length === 0;
   return h("p", {}, rows.map((row, index) => [index > 0 ? "\n" : null, row.map(inline)]), closingBlank ? "\n" : null);
 }
 
-function table({ head, align, rows }) {
+function table({ head, align, rows }, inline) {
   const width = Math.max(head.length, ...rows.map(row => row.length));
   const cells = (tag, row) =>
     Array.from({ length: width }, (_, column) => h(tag, { "data-align": align[column] ?? null }, (row[column] ?? []).map(inline)));
@@ -51,7 +53,7 @@ function table({ head, align, rows }) {
   );
 }
 
-function list({ ordered, start, entries }) {
+function list({ ordered, start, entries }, inline) {
   let number = start;
   const items = entries.map(entry => {
     if (entry.blank) return h("li", { class: "list-blank", "aria-hidden": "true" });
@@ -62,9 +64,35 @@ function list({ ordered, start, entries }) {
   return ordered ? h("ol", { start: String(start) }, items) : h("ul", {}, items);
 }
 
-function inline(node) {
-  if ("code" in node) return h("code", { class: "inline-code" }, node.code);
-  if ("bold" in node) return h("strong", {}, node.bold.map(inline));
-  if ("link" in node) return h("a", { href: node.href, target: "_blank", rel: "noopener noreferrer", class: "text-link" }, node.link.map(inline));
-  return node.text;
+function inlineWith(emit) {
+  const inline = (node) => {
+    if ("code" in node) return h("code", { class: "inline-code" }, node.code);
+    if ("bold" in node) return h("strong", {}, node.bold.map(inline));
+    if ("link" in node) return link(node, emit, inline);
+    return node.text;
+  };
+  return inline;
+}
+
+/// A real link, so hovering shows where it goes and it can be copied. One that asks first stops
+/// every way the page sees it being opened (a click with or without modifier keys, Enter, a
+/// middle click); the browser's context menu does not pass through the page.
+function link(node, emit, inline) {
+  const ask = (event) => {
+    event.preventDefault();
+    event.currentTarget.focus();
+    emit({ type: "confirm-link", url: node.href });
+  };
+  return h(
+    "a",
+    {
+      href: node.href,
+      target: "_blank",
+      rel: "noopener noreferrer",
+      class: "text-link",
+      onclick: node.asks && emit ? ask : null,
+      onauxclick: node.asks && emit ? (event) => event.button === 1 && ask(event) : null,
+    },
+    node.link.map(inline),
+  );
 }

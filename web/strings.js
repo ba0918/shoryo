@@ -190,6 +190,10 @@ const en = {
   "fixes.new": "(new)",
 
   "dialog.close": "Close",
+  "link.title": "Open this link?",
+  "link.unencrypted": "This link uses http, a connection that is not encrypted. Check where it goes before you open it.",
+  "link.cancel": "Cancel",
+  "link.open": "Open",
   "dialog.decision": "Decision",
   "dialog.no-picture": "No finished picture yet.",
 
@@ -413,6 +417,10 @@ const ja = {
   "fixes.new": "（新規）",
 
   "dialog.close": "閉じる",
+  "link.title": "このリンクを開きますか？",
+  "link.unencrypted": "このリンクは http で、暗号化されていない接続です。開く前に行き先を確認してください。",
+  "link.cancel": "やめる",
+  "link.open": "開く",
   "dialog.decision": "決まったこと",
   "dialog.no-picture": "完成図はまだありません。",
 
