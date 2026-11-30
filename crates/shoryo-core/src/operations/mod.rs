@@ -228,39 +228,7 @@ impl Topic {
                     (true, None) => q.answer.set_stamp(Some(Stamp::Person), now),
                 }
             }
-            Operation::SwapClass { question } => {
-                // Checked before allocating so a refused swap uses up no event ID, and looked
-                // up again because allocating borrows the whole topic.
-                let q = self.open_question(&question)?;
-                let recommended = q.recommended();
-                if q.class == Class::Human && recommended.is_none() {
-                    return Err(OperationRefusal::SwapWithoutRecommendation { question });
-                }
-                let event = self.allocate_event_id()?;
-                let q = self.open_question(&question)?;
-                q.class = match q.class {
-                    Class::Human => Class::Provisional,
-                    Class::Provisional => Class::Human,
-                };
-                match q.class {
-                    Class::Provisional if q.answer.selected.is_none() => {
-                        q.answer.selected = recommended;
-                    }
-                    // An unverified recommendation must not sit selected on a human question;
-                    // an option the person chose stays theirs.
-                    Class::Human if q.selects_unverified_recommendation() => {
-                        q.answer.selected = None;
-                    }
-                    Class::Provisional | Class::Human => {}
-                }
-                let stamp = match q.answer.method {
-                    AnswerMethod::Choice => Stamp::initial(q.class),
-                    AnswerMethod::Custom => None,
-                };
-                q.answer.set_stamp(stamp, now);
-                let class = q.class;
-                self.push_event(event, EventKind::ClassSwapped { question, class });
-            }
+            Operation::SwapClass { question } => self.swap_class(question, now)?,
             Operation::Ask {
                 question,
                 text,
@@ -273,6 +241,43 @@ impl Topic {
                 expected_answers,
             } => self.submit(round, expected_answers.as_deref(), now)?,
         }
+        Ok(())
+    }
+
+    /// Makes a question human or provisional; its selection and stamp start over as the new
+    /// class starts them.
+    fn swap_class(&mut self, question: QuestionId, now: Timestamp) -> Result<(), OperationRefusal> {
+        // Checked before allocating so a refused swap uses up no event ID, and looked
+        // up again because allocating borrows the whole topic.
+        let q = self.open_question(&question)?;
+        let recommended = q.recommended();
+        if q.class == Class::Human && recommended.is_none() {
+            return Err(OperationRefusal::SwapWithoutRecommendation { question });
+        }
+        let event = self.allocate_event_id()?;
+        let q = self.open_question(&question)?;
+        q.class = match q.class {
+            Class::Human => Class::Provisional,
+            Class::Provisional => Class::Human,
+        };
+        match q.class {
+            Class::Provisional if q.answer.selected.is_none() => {
+                q.answer.selected = recommended;
+            }
+            // An unverified recommendation must not sit selected on a human question;
+            // an option the person chose stays theirs.
+            Class::Human if q.selects_unverified_recommendation() => {
+                q.answer.selected = None;
+            }
+            Class::Provisional | Class::Human => {}
+        }
+        let stamp = match q.answer.method {
+            AnswerMethod::Choice => Stamp::initial(q.class),
+            AnswerMethod::Custom => None,
+        };
+        q.answer.set_stamp(stamp, now);
+        let class = q.class;
+        self.push_event(event, EventKind::ClassSwapped { question, class });
         Ok(())
     }
 
