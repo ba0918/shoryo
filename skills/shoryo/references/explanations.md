@@ -48,7 +48,7 @@ language plus role). Ask identity is always its ID, never that quote or a shared
 
 ## Formats in text
 
-The screen reads these five formats in the `body` of a text part (background, option
+The screen reads these eight formats in the `body` of a text part (background, option
 description, reply), and shows the stored text unchanged everywhere else:
 
 - Table: a header row, then a delimiter row of `---` cells (`:--`, `--:`, `:-:` align the
@@ -62,16 +62,32 @@ description, reply), and shows the stored text unchanged everywhere else:
 - Bullets: lines starting with `- ` or `* `. Numbered: lines starting with `1. `; numbering
   counts from the first number written. One level only: an indented item is shown at the same
   level. Changing the marker starts a new list.
-- Outside inline code, `\` before `|`, `*`, `` ` `` or `\` shows that character.
-  Every backslash is doubled in the JSON string.
+- Heading: a line of 1–6 `#`, a space, then text (`## Trade-offs`). `#` and `##` are shown a
+  little larger than the body, the rest at body size; all are bold. `#tag` without a space stays
+  text. Not read inside a list item or a table cell.
+- Quote: lines starting with `> `, shown as one indented block with a line on its left; a `>`
+  alone inside it is a blank line. Inside a quote only inline code, bold and links are read.
+- Link: `[text](https://…)` shows the text as a link; a bare `https://…` or `http://…` is a link
+  to itself. Only `http://` and `https://` become links; any other destination (`mailto:`, a
+  relative path such as `docs/guide.md`) and the image form `![alt](URL)` stay the characters
+  written. A bare URL ends before whitespace, a non-ASCII character, `<`, `>`, `"` or a backtick,
+  and trailing `.`, `,`, `)` and the like are left out, so a URL followed directly by Japanese
+  text ends where the Japanese starts. The person opens links in a new tab; an `http://` link
+  other than to `127.x.x.x` or `[::1]` asks first.
+- Outside inline code, `\` before `|`, `*`, `` ` ``, `\`, `#`, `>`, `[` or `]` shows that
+  character; a line starting with `\# ` or `\> ` is no heading or quote. Every backslash is
+  doubled in the JSON string.
 
-Anything else (links, images, headings, code fences, quotes, strikethrough, HTML tags) is shown
-as the characters written. A single newline stays a line break and blank lines are kept, so
-write the line breaks you want to see.
+Headings, quotes and links also read inline code and bold inside them, and a link inside a table
+cell or a list item is read too. A heading or quote line ends a table or a list.
+
+Anything else (images, code fences, strikethrough, HTML tags, the `<https://…>` angle-bracket
+form) is shown as the characters written. A single newline stays a line break and blank lines
+are kept, so write the line breaks you want to see.
 
 The question `text`, an option's `consequence` and a decision's `text` are short texts: only
-inline code is read there; tables, bold and lists show as characters, and a backslash is an
-ordinary character. Option `text`,
+inline code is read there; tables, bold, lists, headings, quotes and links show as characters (a
+URL there cannot be opened), and a backslash is an ordinary character. Option `text`,
 decision `name`, the other record texts and code bodies are never read for formats.
 
 ## Sequence
