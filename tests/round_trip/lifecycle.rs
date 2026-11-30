@@ -200,3 +200,38 @@ fn a_state_file_that_is_not_json_refuses_the_start_and_is_kept() {
     assert!(!output.stderr.is_empty(), "the refusal must explain why");
     assert_eq!(std::fs::read_to_string(&path).unwrap(), "{ not json");
 }
+
+#[test]
+fn requests_without_the_url_secret_reach_neither_the_page_nor_the_api() {
+    let env = Env::new();
+    let mut server = env.start("store", &[]);
+    env.run(&["round", "store"], &first_round());
+    let (origin, rest) = server.url.split_once("/s/").expect("the URL has a secret");
+    let secret = rest.trim_end_matches('/');
+    let other = secret.replace(|c: char| c != '0', "0");
+    assert_ne!(other, secret);
+    let before = server.view()["topic"].clone();
+
+    for base in [format!("{origin}/"), format!("{origin}/s/{other}/")] {
+        let page = Server::agent()
+            .get(&base)
+            .call()
+            .expect("the server answers");
+        assert_eq!(page.status().as_u16(), 404, "{base}");
+        let view = Server::agent()
+            .get(format!("{base}api/view"))
+            .call()
+            .expect("the server answers");
+        assert_eq!(view.status().as_u16(), 404, "{base}");
+        for route in ["op", "stop"] {
+            let response = Server::agent()
+                .post(format!("{base}api/{route}"))
+                .send(json!({"op": "ask", "question": "q1", "text": "Explain"}).to_string())
+                .expect("the server answers");
+            assert_eq!(response.status().as_u16(), 404, "{base}api/{route}");
+        }
+    }
+
+    assert!(server.is_running());
+    assert_eq!(server.view()["topic"], before);
+}
