@@ -5,6 +5,11 @@ export const card = (scope, id) => scope.locator(`[data-card="${id}"]`);
 export const row = (scope, id) => scope.locator(`[data-provisional-row="${id}"]`);
 export const action = (scope, name) => scope.locator(`[data-action="${name}"]`);
 export const mark = (scope, name) => scope.locator(`[data-mark="${name}"]`);
+export const tab = (page, id) => page.locator(`[data-tab="${id}"]`);
+export const pastRound = (page, number) => page.locator(`[data-past-round="${number}"]`);
+export const decisionsPanel = (page) => page.locator("[data-panel=decisions]");
+/// A point of the map, by its key.
+export const node = (page, key) => page.locator(`[data-map] [data-map-node="${key}"]`);
 
 /// Stamps every question still without a stamp, presses "Send all" and confirms.
 export async function sendAll(page) {
@@ -51,4 +56,19 @@ export const reviewConfirmation = (page) => page.locator("[data-review-confirmat
 export async function reviewAndConfirm(page, scope) {
   await action(scope, "review").click();
   await action(reviewConfirmation(page), "confirm-review").click();
+}
+
+/// Whether box `inner` lies within box `outer`, allowing half a pixel for rounding.
+export function inside(inner, outer) {
+  return (
+    inner.x >= outer.x - 0.5 &&
+    inner.y >= outer.y - 0.5 &&
+    inner.x + inner.width <= outer.x + outer.width + 0.5 &&
+    inner.y + inner.height <= outer.y + outer.height + 0.5
+  );
+}
+
+/// Whether boxes `p` and `q` overlap.
+export function intersects(p, q) {
+  return p.x < q.x + q.width && q.x < p.x + p.width && p.y < q.y + q.height && q.y < p.y + p.height;
 }

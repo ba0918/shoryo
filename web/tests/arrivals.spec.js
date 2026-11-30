@@ -1,10 +1,9 @@
 import { test, expect } from "./fixtures.js";
 import { twoRounds, question } from "./rounds.js";
-import { action, card } from "./screen.js";
+import { action, card, tab } from "./screen.js";
 
 const toast = page => page.locator("[data-toast]");
 const badge = page => page.locator("[data-arrival-count]");
-const tab = (page, id) => page.locator(`[data-tab="${id}"]`);
 
 test.beforeEach(async ({ shoryo, page }) => {
   page.on("pageerror", error => console.error(error.message));

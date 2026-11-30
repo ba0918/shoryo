@@ -2,7 +2,7 @@
 // (docs/spec/screen.md, "質問", "図"). The agent's replies come from the reply command.
 import { test, expect } from "./fixtures.js";
 import { twoRounds } from "./rounds.js";
-import { action, card, mark, row } from "./screen.js";
+import { action, card, intersects, mark, row } from "./screen.js";
 
 test.beforeEach(async ({ shoryo, page }) => {
   await twoRounds(shoryo);
@@ -211,10 +211,6 @@ test("diagram_nodes_sit_at_given_grid_positions", async ({ shoryo, page }) => {
   expect(c.y).toBeGreaterThan(b.y + b.height);
   await expect(diagram.locator('[data-node="a"]')).toContainText("Screen");
 });
-
-function intersects(p, q) {
-  return p.x < q.x + q.width && q.x < p.x + p.width && p.y < q.y + q.height && q.y < p.y + p.height;
-}
 
 test("reverse_edges_do_not_overlap", async ({ shoryo, page }) => {
   const diagram = await replyWithDiagram(shoryo, page);

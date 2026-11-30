@@ -3,7 +3,7 @@
 // (docs/spec/screen.md, "図", "完成図").
 import { test, expect } from "./fixtures.js";
 import { roundOne, roundTwo, roundWithSwaps } from "./rounds.js";
-import { action, card } from "./screen.js";
+import { action, card, inside } from "./screen.js";
 
 const longLabel = "利用者が画面で問いを読み、聞き返し、答えをまとめて送るまでの流れを、記録に残しながら進める仕組みの全体";
 
@@ -42,12 +42,6 @@ async function replyWith(shoryo, page, diagram) {
   await expect(svg).toBeVisible();
   return svg;
 }
-
-const inside = (inner, outer) =>
-  inner.x >= outer.x - 0.5 &&
-  inner.y >= outer.y - 0.5 &&
-  inner.x + inner.width <= outer.x + outer.width + 0.5 &&
-  inner.y + inner.height <= outer.y + outer.height + 0.5;
 
 test("long_japanese_diagram_label_stays_inside_its_box", async ({ shoryo, page }) => {
   const svg = await replyWith(shoryo, page, `a = ${longLabel}\nb = 短い\n| a | b |\na -> b : つなぐ`);

@@ -2,10 +2,7 @@
 // (docs/spec/screen.md, "地図", "完成図", "画面の構成").
 import { test, expect } from "./fixtures.js";
 import { decision, question, twoRounds } from "./rounds.js";
-import { action, mark, reviewAndConfirm } from "./screen.js";
-
-const tab = (page, id) => page.locator(`[data-tab="${id}"]`);
-const node = (page, key) => page.locator(`[data-map] [data-map-node="${key}"]`);
+import { action, mark, node, reviewAndConfirm, tab } from "./screen.js";
 
 /// Round 3 adds d2 (from q2, on d1) and d3 (from q4, on nothing), and rejects an option of q2.
 const roundThree = {

@@ -2,16 +2,12 @@
 // (docs/spec/text-format.md, "対象", "抜き出しと短い表示").
 import { test, expect } from "./fixtures.js";
 import { option, question, roundWithSwaps } from "./rounds.js";
-import { action, card, row, sendAll } from "./screen.js";
+import { action, card, decisionsPanel, pastRound, row, sendAll, tab } from "./screen.js";
 
 /// A short text whose `tag` is inline code and whose bold marks and URL stay characters.
 const read = (tag) => `Pick \`${tag}\` **${tag}** https://example.com/${tag}`;
 /// A text that is never read for formats.
 const kept = (tag) => `Keep \`${tag}\` **${tag}**`;
-
-const tab = (page, id) => page.locator(`[data-tab="${id}"]`);
-const pastRound = (page, number) => page.locator(`[data-past-round="${number}"]`);
-const decisionsPanel = (page) => page.locator("[data-panel=decisions]");
 
 /// `scope` shows `tag` as inline code, and its bold marks and URL as characters.
 async function readsCode(scope, tag) {

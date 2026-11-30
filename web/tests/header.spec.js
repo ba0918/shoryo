@@ -2,11 +2,10 @@
 // "言語", "テーマ", "切替は設定に残る", "画面の構成").
 import { test, expect } from "./fixtures.js";
 import { option, question, roundOne, twoRounds } from "./rounds.js";
-import { action, card } from "./screen.js";
+import { action, card, tab } from "./screen.js";
 
 const printableAscii = /^[\x20-\x7E]+$/;
 const banner = (page) => page.getByRole("banner");
-const tab = (page, id) => page.locator(`[data-tab="${id}"]`);
 const background = (page) => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
 
 test.describe("with a readable config", () => {

@@ -6,7 +6,9 @@ import { decision, question, twoRounds } from "./rounds.js";
 import {
   action,
   card,
+  decisionsPanel,
   mark,
+  pastRound,
   reviewAndConfirm,
   reviewConfirmation,
   row,
@@ -15,10 +17,9 @@ import {
   stampDate,
   stampTime,
   storedTopic,
+  tab,
 } from "./screen.js";
 
-const tab = (page, id) => page.locator(`[data-tab="${id}"]`);
-const pastRound = (page, number) => page.locator(`[data-past-round="${number}"]`);
 const decisionItem = (scope, id) => scope.locator(`[data-decision-item="${id}"]`);
 
 for (const lang of ['en', 'ja']) {
@@ -229,8 +230,6 @@ test("decisions_tab_lists_the_seven_kinds", async ({ shoryo, page }) => {
     await expect(decisions.locator(`[data-record="${kind}"]`)).toContainText(text);
   }
 });
-
-const decisionsPanel = (page) => page.locator("[data-panel=decisions]");
 
 /// The kinds of the review events the agent has received so far, once `predicate` holds.
 async function reviewKinds(shoryo, predicate = () => true) {

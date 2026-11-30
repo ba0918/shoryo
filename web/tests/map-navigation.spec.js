@@ -3,10 +3,8 @@
 // "道筋と全部", "詳しい情報の出し方", "移動と現在地").
 import { test, expect } from "./fixtures.js";
 import { decision, question, twoRounds } from "./rounds.js";
-import { action } from "./screen.js";
+import { action, inside, intersects, node, tab } from "./screen.js";
 
-const tab = (page, id) => page.locator(`[data-tab="${id}"]`);
-const node = (page, key) => page.locator(`[data-map] [data-map-node="${key}"]`);
 const details = (page) => page.locator("[data-map-selection]");
 
 const LONG_NAME = "人が読むカードは、たたんだままでも問いと選択肢と推奨と結果が一目でわかるようにする";
@@ -21,19 +19,6 @@ const roundThree = {
     rejected: [{ text: "A database", reason: "Needs a server", question: "q2" }],
   },
 };
-
-function inside(inner, outer) {
-  return (
-    inner.x >= outer.x - 0.5 &&
-    inner.y >= outer.y - 0.5 &&
-    inner.x + inner.width <= outer.x + outer.width + 0.5 &&
-    inner.y + inner.height <= outer.y + outer.height + 0.5
-  );
-}
-
-function intersects(p, q) {
-  return p.x < q.x + q.width && q.x < p.x + p.width && p.y < q.y + q.height && q.y < p.y + p.height;
-}
 
 const nodeWidth = async (page, key) => (await node(page, key).locator("rect").boundingBox()).width;
 
