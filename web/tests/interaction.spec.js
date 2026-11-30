@@ -68,7 +68,7 @@ test("reply_arriving_while_typing_keeps_the_focus_in_the_field", async ({ shoryo
   await page.getByRole("heading", { level: 1 }).click();
   await expect(field).toHaveValue("An unfinished second ask");
   await field.press("Enter");
-  expect((await shoryo.wait()).filter(event => event.kind === "ask").at(-1).text).toBe("An unfinished second ask");
+  await expect.poll(async () => (await shoryo.wait()).filter(event => event.kind === "ask").at(-1).text).toBe("An unfinished second ask");
 });
 
 test("reply_arriving_during_input_conversion_keeps_the_editor_and_does_not_send_the_conversion", async ({ shoryo, page }) => {
@@ -91,7 +91,7 @@ test("reply_arriving_during_input_conversion_keeps_the_editor_and_does_not_send_
   await field.dispatchEvent("compositionend", { data: "変換済み" });
   await field.fill("変換済み");
   await field.press("Enter");
-  expect((await shoryo.wait()).filter(event => event.kind === "ask").map(event => event.text)).toEqual(["First ask", "変換済み"]);
+  await expect.poll(async () => (await shoryo.wait()).filter(event => event.kind === "ask").map(event => event.text)).toEqual(["First ask", "変換済み"]);
 });
 
 test("reduced_motion_stops_the_typing_dots_and_toasts_while_unconfirmed_header_status_is_hidden", async ({ shoryo, page }) => {

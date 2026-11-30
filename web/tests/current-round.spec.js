@@ -4,7 +4,7 @@
 // that the screen's own text is English, not what it says.
 import { test, expect } from "./fixtures.js";
 import { roundOne, twoRounds } from "./rounds.js";
-import { action, card, mark, row, sendAll } from "./screen.js";
+import { action, card, mark, row, sendAll, storedTopic } from "./screen.js";
 
 const printableAscii = /^[\x20-\x7E]+$/;
 
@@ -124,10 +124,10 @@ test("send_locks_the_round", async ({ page }) => {
   await expect(action(page, "send")).not.toBeVisible();
 });
 
-test("note_typed_is_kept_when_the_page_is_reopened_without_leaving_the_field", async ({ page }) => {
+test("note_typed_is_kept_when_the_page_is_reopened_without_leaving_the_field", async ({ shoryo, page }) => {
   const note = card(page, "q2").locator("[data-field=note] textarea");
   await note.fill("Only while testing.");
-  await page.waitForTimeout(1000);
+  await expect.poll(async () => (await storedTopic(shoryo)).rounds.at(-1).questions.find(question => question.id === "q2").answer.note).toBe("Only while testing.");
 
   await page.reload();
 
