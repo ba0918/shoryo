@@ -75,6 +75,18 @@ test("a follow-up quotes a reply that starts with a table without its pipes and 
   await expect(scope.locator("[data-quote]")).toHaveText("回 1\na b");
 });
 
+test("a follow-up quotes a reply that starts with a link by its text only, as characters", async ({ shoryo, page }) => {
+  const scope = await prepare(shoryo, page, "Plain");
+  await shoryo.op({ op: "ask", question: "q1", text: "Explain" });
+  await shoryo.reply(1, { text: "[the guide](https://example.com/guide) says so" });
+  await action(scope.locator("[data-ask='1']"), "follow-up").click();
+  await expect(scope.locator(".following-text")).toHaveText("the guide says so");
+  await expect(scope.locator(".following-text a")).toHaveCount(0);
+  await shoryo.op({ op: "ask", question: "q1", text: "Continue", follows: 1 });
+  await expect(scope.locator("[data-quote]")).toHaveText("the guide says so");
+  await expect(scope.locator("[data-quote] a")).toHaveCount(0);
+});
+
 test("a table in a topic stored before shows as a table without changing the stored text", async ({ shoryo, page }) => {
   await prepare(shoryo, page, "Plain");
   const stored = "Before\n| a | b |\n|---|---|\n| 1 | 2 |";
