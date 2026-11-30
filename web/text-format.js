@@ -135,23 +135,34 @@ function readList(lines, index) {
 }
 
 /// One line of a text part's body: inline code, bold, and backslash escapes outside code.
+/// A `**` opens bold only when no space follows it and closes it only when no space precedes it,
+/// so the marks in `2 ** 3 ** 4` stay characters.
 function parseInline(text) {
   const parts = tokens(text, true);
   const inlines = [];
   for (let index = 0; index < parts.length; index += 1) {
     const part = parts[index];
     if (!part.star) {
-      inlines.push(part);
+      appendInline(inlines, part);
       continue;
     }
-    const close = parts.findIndex((other, at) => at > index && other.star);
+    const close = part.opens ? parts.findIndex((other, at) => at > index && other.star && other.closes) : -1;
     if (close > index + 1) {
-      inlines.push({ bold: parts.slice(index + 1, close) });
+      inlines.push({ bold: parts.slice(index + 1, close).reduce(appendInline, []) });
       index = close;
     } else {
-      inlines.push({ text: "**" });
+      appendInline(inlines, part);
     }
   }
+  return inlines;
+}
+
+/// Adds `part` to `inlines`, a `**` that pairs with nothing as its characters, joined to the text before it.
+function appendInline(inlines, part) {
+  const node = part.star ? { text: "**" } : part;
+  const last = inlines.at(-1);
+  if ("text" in node && last && "text" in last) inlines[inlines.length - 1] = { text: last.text + node.text };
+  else inlines.push(node);
   return inlines;
 }
 
@@ -181,7 +192,7 @@ function tokens(text, full) {
       index = close === -1 ? index + length : close + length;
     } else if (full && character === "*" && text[index + 1] === "*") {
       push();
-      parts.push({ star: true });
+      parts.push({ star: true, opens: !spaceOrEdge(text.charAt(index + 2)), closes: !spaceOrEdge(text.charAt(index - 1)) });
       index += 2;
     } else {
       buffer += character;
@@ -191,6 +202,8 @@ function tokens(text, full) {
   push();
   return parts;
 }
+
+const spaceOrEdge = (character) => character === "" || /\s/.test(character);
 
 function backticks(text, index) {
   let end = index;
