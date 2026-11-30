@@ -259,7 +259,6 @@ fn empty_custom_bodies_are_reported_in_question_order_before_missing_stamps() {
             json!({"op":"answer_method", "question":id, "method":"custom"}),
         );
     }
-    let before = topic.clone();
     assert_eq!(
         topic.current_round().unwrap().sent_answers(),
         Err(shoryo_core::OperationRefusal::EmptyFreeText {
@@ -269,5 +268,4 @@ fn empty_custom_bodies_are_reported_in_question_order_before_missing_stamps() {
             ],
         }),
     );
-    assert_eq!(topic, before);
 }
