@@ -1,6 +1,7 @@
 import { h } from "../dom.js";
 import { renderDiagram } from "../diagram.js";
 import { translator } from "../strings.js";
+import { formattedText } from "./formatted-text.js";
 
 export function explanation(parts, lang, key, emit, codeParts, diagramParts) {
   const t = translator(lang);
@@ -8,7 +9,7 @@ export function explanation(parts, lang, key, emit, codeParts, diagramParts) {
     const identity = `${key}-${index}`;
     switch (part.type) {
       case "text":
-        return h("p", { "data-part": "text", class: "explanation-text" }, part.body);
+        return h("div", { "data-part": "text", class: "explanation-text" }, formattedText(part.body));
       case "code":
         return codeParts.render(part, lang, identity);
       case "diagram":

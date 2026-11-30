@@ -2,6 +2,7 @@
 // what is shown are made here, once, not inside the components. `view.lang` is the screen's
 // language, carried into every piece of view data so a switch redraws it.
 import { translator } from "./strings.js";
+import { plainText } from "./text-format.js";
 
 export function decisionContent(decision, round = Infinity) {
   const versions = decision.history.filter((version) => version.round <= round);
@@ -256,7 +257,7 @@ function decidedBy(topic, questionId) {
 /// How many characters of a reply a follow-up quotes.
 const QUOTE_CHARS = 40;
 
-/// The opening of a reply, as a follow-up quotes it.
+/// The opening of a reply, as a follow-up quotes it, without the format characters.
 function excerpt(text) {
   const chars = [...text];
   return chars.length > QUOTE_CHARS ? `${chars.slice(0, QUOTE_CHARS).join("")}…` : text;
@@ -265,7 +266,7 @@ function excerpt(text) {
 function firstPartQuote(part, lang) {
   const t = translator(lang);
   switch (part.type) {
-    case "text": return excerpt(part.body);
+    case "text": return excerpt(plainText(part.body));
     case "code": return part.title ?? `${part.language === "pseudocode" ? t("part.pseudocode") : part.language} — ${t(`part.role.${part.role}`)}`;
     case "diagram":
     case "sequence":
