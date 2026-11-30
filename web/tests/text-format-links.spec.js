@@ -162,3 +162,42 @@ test("the question names the unencrypted connection, in English and in Japanese"
   await expect(dialog(page)).toContainText(links.plain);
   await expect(dialog(page).getByRole("button")).toHaveText(["閉じる", "やめる", "開く"]);
 });
+
+test("an http link asks first in an option's details and a reply, in past rounds too, and the click chooses nothing", async ({ shoryo, page }) => {
+  await stubTheNetwork(page.context(), shoryo.url);
+  const q = question("q1", "Which page?");
+  // The second option is not the recommended one, so a click that chose it would show.
+  q.options[1].description = [{ type: "text", body }];
+  await shoryo.round({ subject: "Links", questions: [q] });
+  await page.goto(shoryo.url);
+  await action(card(page, "q1"), "open").click();
+  await shoryo.op({ op: "ask", question: "q1", text: "Explain" });
+  await shoryo.reply(1, { text: body });
+
+  const asksAndCancels = async (scope) => {
+    for (const press of [ways.click, ways["middle click"]]) {
+      await press(link(scope, links.plain));
+      await expect(dialog(page)).toContainText(links.plain);
+      await dialog(page).getByRole("button", { name: "Cancel" }).click();
+      await expect(dialog(page)).toHaveCount(0);
+      await expect(link(scope, links.plain)).toBeFocused();
+      expect(page.context().pages()).toHaveLength(1);
+    }
+  };
+  const current = card(page, "q1");
+  const chosen = () => current.locator("input[type=radio]").evaluateAll((radios) => radios.map((radio) => radio.checked));
+  const before = await chosen();
+  await asksAndCancels(current.locator(".option-description").nth(1));
+  expect(before.slice(0, 2)).toEqual([true, false]);
+  expect(await chosen()).toEqual(before);
+  await asksAndCancels(current.locator("[data-reply]"));
+
+  await shoryo.op({ op: "choose", question: "q1", option: 0 });
+  await shoryo.submit();
+  await shoryo.round({ subject: "Next", questions: [question("q2", "Next?")] });
+  await page.getByRole("tab", { name: "Past rounds" }).click();
+  const past = page.locator("[data-past-question=q1]");
+  await action(past, "open").click();
+  await asksAndCancels(past.locator(".option-description").nth(1));
+  await asksAndCancels(past.locator("[data-reply]"));
+});
