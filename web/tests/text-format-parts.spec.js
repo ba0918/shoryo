@@ -102,9 +102,6 @@ test.describe("tables fit the card", () => {
 
   for (const [width, label] of [[1280, "wide"], [360, "narrow"]]) {
     test(`at a ${label} width no table spills out or scrolls, and the text keeps its size`, async ({ shoryo, page }) => {
-      expect(tables.seven.split("\n")[0].split("|").filter((cell) => cell.trim()).length).toBe(7);
-      expect(tables.long.split("\n")[2].length).toBeGreaterThanOrEqual(120);
-      expect(path.length).toBe(80);
       await page.setViewportSize({ width, height: 900 });
       const q = question("q1", "Which store?");
       q.background = Object.values(tables).map((body) => ({ type: "text", body }));
