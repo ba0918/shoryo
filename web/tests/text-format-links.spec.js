@@ -116,6 +116,18 @@ for (const [way, press] of Object.entries(ways)) {
   });
 }
 
+test("an http link that asks cannot be dragged out to open, while links that open without asking can", async ({ shoryo, page }) => {
+  const { part } = await prepare(shoryo, page);
+  const dragStopped = (url) => link(part, url).evaluate((anchor) => {
+    const event = new DragEvent("dragstart", { bubbles: true, cancelable: true });
+    return !anchor.dispatchEvent(event) || !anchor.draggable;
+  });
+  expect(await dragStopped(links.plain)).toBe(true);
+  expect(await dragStopped(links.localhost)).toBe(true);
+  expect(await dragStopped(links.secure)).toBe(false);
+  expect(await dragStopped(links.loopback)).toBe(false);
+});
+
 for (const name of ["localhost", "lookalike", "userinfo"]) {
   test(`an http link to ${links[name]} asks before opening`, async ({ shoryo, page }) => {
     const { part } = await prepare(shoryo, page);

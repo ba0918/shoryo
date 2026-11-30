@@ -76,8 +76,10 @@ function inlineWith(emit) {
 
 /// A real link, so hovering shows where it goes and it can be copied. One that asks first stops
 /// every way the page sees it being opened (a click with or without modifier keys, Enter, a
-/// middle click); the browser's context menu does not pass through the page.
+/// middle click, dragging it to the tab strip); the browser's context menu does not pass
+/// through the page.
 function link(node, emit, inline) {
+  const asks = node.asks && emit;
   const ask = (event) => {
     event.preventDefault();
     event.currentTarget.focus();
@@ -90,8 +92,10 @@ function link(node, emit, inline) {
       target: "_blank",
       rel: "noopener noreferrer",
       class: "text-link",
-      onclick: node.asks && emit ? ask : null,
-      onauxclick: node.asks && emit ? (event) => event.button === 1 && ask(event) : null,
+      draggable: asks ? "false" : null,
+      onclick: asks ? ask : null,
+      onauxclick: asks ? (event) => event.button === 1 && ask(event) : null,
+      ondragstart: asks ? (event) => event.preventDefault() : null,
     },
     node.link.map(inline),
   );
