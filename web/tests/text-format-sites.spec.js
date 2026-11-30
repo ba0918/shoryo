@@ -15,7 +15,7 @@ const decisionsPanel = (page) => page.locator("[data-panel=decisions]");
 
 /// `scope` shows `tag` as inline code, and its bold marks as characters.
 async function readsCode(scope, tag) {
-  await expect(scope.locator("code.inline-code")).toHaveText([tag]);
+  await expect(scope.locator("code")).toHaveText([tag]);
   await expect(scope).toContainText(`Pick ${tag} **${tag}**`);
   await expect(scope.locator("strong")).toHaveCount(0);
 }
@@ -212,14 +212,14 @@ test("map details read the decision body and the question, while the point label
 
   const hover = page.locator("[data-map-hover]");
   await node("d:d2").hover();
-  await expect(hover.locator("code.inline-code")).toHaveText(["d2", "q2"]);
+  await expect(hover.locator("code")).toHaveText(["d2", "q2"]);
   await keepsText(hover.locator(".details-title"), "n2");
   await keepsText(hover, "o2");
 
   await node("r:0").hover();
   await keepsText(hover.locator(".details-title"), "rj");
   await keepsText(hover, "rr");
-  await expect(hover.locator("code.inline-code")).toHaveText(["q2"]);
+  await expect(hover.locator("code")).toHaveText(["q2"]);
 
   await node("q:q5").click();
   const selection = page.locator("[data-map-selection]");
@@ -257,10 +257,10 @@ test.describe("arrivals", () => {
     await replyArrives(shoryo, page, "Is `cfg` the file name to keep?");
     const toast = page.locator("[data-toast] p");
     await expect(toast).toHaveText("A reply to “Is cfg the file na…” has arrived");
-    await expect(toast.locator("code.inline-code")).toHaveText(["cfg"]);
+    await expect(toast.locator("code")).toHaveText(["cfg"]);
     await action(page, "arrivals").click();
     const entry = page.locator("[data-arrival-body]").first();
-    await expect(entry.locator("code.inline-code")).toHaveText(["cfg"]);
+    await expect(entry.locator("code")).toHaveText(["cfg"]);
   });
 
   test("a backtick left alone by the cut stays a character", async ({ shoryo, page }) => {

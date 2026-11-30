@@ -30,7 +30,7 @@ async function prepare(shoryo, page, body) {
 
 async function readsEveryFormat(part) {
   await expect(part.locator("table th")).toHaveText(["Kind", "Size"]);
-  await expect(part.locator("table td").first().locator("code.inline-code")).toHaveText("json");
+  await expect(part.locator("table td").first().locator("code")).toHaveText("json");
   await expect(part.locator("table td").nth(1).locator("strong")).toHaveText("small");
   await expect(part.locator("table th").nth(1)).toHaveCSS("text-align", "right");
   await expect(part.locator("ul > li")).toHaveText(["one", "two"]);

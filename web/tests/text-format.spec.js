@@ -6,194 +6,274 @@ test.beforeEach(async ({ shoryo, page }) => {
   await page.goto(shoryo.url);
 });
 
-/// The body of a text part as the screen builds it, as markup.
-const body = (page, text) => page.evaluate(async (text) => {
-  const { formattedText } = await import("./components/formatted-text.js");
-  const box = document.createElement("div");
-  box.append(...formattedText(text));
-  return box.innerHTML;
-}, text);
+let samples = 0;
 
-/// A short text as the screen builds it, as markup.
-const short = (page, text) => page.evaluate(async (text) => {
-  const { inlineCode } = await import("./components/formatted-text.js");
-  const box = document.createElement("div");
-  box.append(...inlineCode(text));
-  return box.innerHTML;
-}, text);
+/// A text part with `text` as its body, shown on the page the way the screen shows one.
+async function body(page, text) {
+  const id = `format-sample-${++samples}`;
+  await page.evaluate(async ([id, text]) => {
+    const { explanation } = await import("./components/explanation.js");
+    const box = document.createElement("div");
+    box.id = id;
+    box.append(explanation([{ type: "text", body: text }], "en", id));
+    document.body.append(box);
+  }, [id, text]);
+  return page.locator(`#${id} [data-part=text]`);
+}
+
+/// A short text, shown on the page the way the screen shows one.
+async function short(page, text) {
+  const id = `format-sample-${++samples}`;
+  await page.evaluate(async ([id, text]) => {
+    const { inlineCode } = await import("./components/formatted-text.js");
+    const box = document.createElement("p");
+    box.id = id;
+    box.append(...inlineCode(text));
+    document.body.append(box);
+  }, [id, text]);
+  return page.locator(`#${id}`);
+}
 
 const plain = (page, text) => page.evaluate(async (text) => (await import("./text-format.js")).plainText(text), text);
 
-const table = (head, rows) =>
-  `<div class="table-box"><table style="--columns: ${head.match(/<th/g).length}"><thead><tr>${head}</tr></thead>${rows === undefined ? "" : `<tbody>${rows}</tbody>`}</table></div>`;
+/// The characters `scope` shows, whitespace and all.
+const characters = (scope) => scope.evaluate((element) => element.textContent);
+
+/// `scope` shows `source` as written, with nothing in it read as a format.
+async function asWritten(scope, source) {
+  expect(await characters(scope)).toBe(source);
+  await expect(scope.locator("table, code, strong, ul, ol")).toHaveCount(0);
+}
+
+/// The numbers an ordered list shows beside its items.
+async function numbers(page, list) {
+  const handle = await list.elementHandle();
+  const session = await page.context().newCDPSession(page);
+  const { root } = await session.send("DOM.getDocument");
+  const id = await handle.evaluate((element) => element.closest("[id]").id);
+  const { nodeId } = await session.send("DOM.querySelector", { nodeId: root.nodeId, selector: `#${id} ol` });
+  const { nodes } = await session.send("Accessibility.queryAXTree", { nodeId, role: "ListMarker" });
+  return nodes.map((node) => node.name.value.trim());
+}
+
+/// The distance from the top of the first item of `list` to the top of the next item that holds text.
+const itemSpacing = (list) => list.evaluate((element) => {
+  const [first, second] = [...element.children].filter((item) => item.textContent !== "");
+  return second.getBoundingClientRect().top - first.getBoundingClientRect().top;
+});
 
 test.describe("tables", () => {
   test("a header row followed by a delimiter row is a table", async ({ page }) => {
-    expect(await body(page, "| a | b |\n| --- | --- |\n| 1 | 2 |"))
-      .toBe(table("<th>a</th><th>b</th>", "<tr><td>1</td><td>2</td></tr>"));
+    const part = await body(page, "| a | b |\n| --- | --- |\n| 1 | 2 |");
+    await expect(part.locator("table th")).toHaveText(["a", "b"]);
+    await expect(part.locator("table td")).toHaveText(["1", "2"]);
   });
 
   test("pipe rows without a delimiter row stay text", async ({ page }) => {
-    expect(await body(page, "| a | b |\n| 1 | 2 |")).toBe("<p>| a | b |\n| 1 | 2 |</p>");
+    await asWritten(await body(page, "| a | b |\n| 1 | 2 |"), "| a | b |\n| 1 | 2 |");
   });
 
   test("a delimiter row without a header row stays text", async ({ page }) => {
-    expect(await body(page, "| --- | --- |\n| 1 | 2 |")).toBe("<p>| --- | --- |\n| 1 | 2 |</p>");
+    await asWritten(await body(page, "| --- | --- |\n| 1 | 2 |"), "| --- | --- |\n| 1 | 2 |");
   });
 
   test("the outer pipes of the header and delimiter rows may be left out", async ({ page }) => {
-    expect(await body(page, "a | b\n--- | ---\n1 | 2"))
-      .toBe(table("<th>a</th><th>b</th>", "<tr><td>1</td><td>2</td></tr>"));
+    const part = await body(page, "a | b\n--- | ---\n1 | 2");
+    await expect(part.locator("table th")).toHaveText(["a", "b"]);
+    await expect(part.locator("table td")).toHaveText(["1", "2"]);
   });
 
   test("a header and a delimiter row with different cell counts stay text", async ({ page }) => {
-    expect(await body(page, "| a | b | c |\n| --- | --- |\n| 1 | 2 | 3 |"))
-      .toBe("<p>| a | b | c |\n| --- | --- |\n| 1 | 2 | 3 |</p>");
+    const source = "| a | b | c |\n| --- | --- |\n| 1 | 2 | 3 |";
+    await asWritten(await body(page, source), source);
   });
 
   test("colons in the delimiter row align their columns", async ({ page }) => {
-    expect(await body(page, "| l | r | c | n |\n|:--|--:|:-:|---|"))
-      .toBe(table('<th data-align="left">l</th><th data-align="right">r</th><th data-align="center">c</th><th>n</th>'));
+    const headers = (await body(page, "| l | r | c | n |\n|:--|--:|:-:|---|")).locator("table th");
+    await expect(headers).toHaveText(["l", "r", "c", "n"]);
+    await expect(headers.nth(0)).toHaveCSS("text-align", "left");
+    await expect(headers.nth(1)).toHaveCSS("text-align", "right");
+    await expect(headers.nth(2)).toHaveCSS("text-align", "center");
   });
 
   test("a table ends at a line without a pipe or at a blank line", async ({ page }) => {
-    expect(await body(page, "| a |\n|---|\n| 1 |\nafter\n| b |\n|---|\n| 2 |\n\nend"))
-      .toBe(table("<th>a</th>", "<tr><td>1</td></tr>") + "<p>after</p>" + table("<th>b</th>", "<tr><td>2</td></tr>") + "<p>\nend</p>");
+    const part = await body(page, "| a |\n|---|\n| 1 |\nafter\n| b |\n|---|\n| 2 |\n\nend");
+    const tables = part.locator("table");
+    await expect(tables).toHaveCount(2);
+    await expect(tables.nth(0).locator("th, td")).toHaveText(["a", "1"]);
+    await expect(tables.nth(1).locator("th, td")).toHaveText(["b", "2"]);
+    await expect(part).toContainText("after");
+    await expect(part).toContainText("end");
   });
 
   test("a short row gets empty cells and a long row keeps its extra cells as columns without a header", async ({ page }) => {
-    expect(await body(page, "| a | b |\n|---|---|\n| 1 |\n| 1 | 2 | 3 |"))
-      .toBe(table("<th>a</th><th>b</th><th></th>", "<tr><td>1</td><td></td><td></td></tr><tr><td>1</td><td>2</td><td>3</td></tr>"));
+    const part = await body(page, "| a | b |\n|---|---|\n| 1 |\n| 1 | 2 | 3 |");
+    await expect(part.locator("table th")).toHaveText(["a", "b", ""]);
+    await expect(part.locator("table tbody tr").nth(0).locator("td")).toHaveText(["1", "", ""]);
+    await expect(part.locator("table tbody tr").nth(1).locator("td")).toHaveText(["1", "2", "3"]);
   });
 
   test("cells hold inline code and bold", async ({ page }) => {
-    expect(await body(page, "| a |\n|---|\n| `x` and **y** |"))
-      .toBe(table("<th>a</th>", '<tr><td><code class="inline-code">x</code> and <strong>y</strong></td></tr>'));
+    const cell = (await body(page, "| a |\n|---|\n| `x` and **y** |")).locator("table td");
+    await expect(cell).toHaveText("x and y");
+    await expect(cell.locator("code")).toHaveText("x");
+    await expect(cell.locator("strong")).toHaveText("y");
   });
 
   test("an escaped pipe is a pipe inside a cell, in inline code or not", async ({ page }) => {
-    expect(await body(page, "| a | b |\n|---|---|\n| x \\| y | `p \\| q` |"))
-      .toBe(table("<th>a</th><th>b</th>", '<tr><td>x | y</td><td><code class="inline-code">p | q</code></td></tr>'));
+    const cells = (await body(page, "| a | b |\n|---|---|\n| x \\| y | `p \\| q` |")).locator("table td");
+    await expect(cells).toHaveText(["x | y", "p | q"]);
+    await expect(cells.nth(1).locator("code")).toHaveText("p | q");
   });
 });
 
 test.describe("inline code", () => {
   test("text between single backticks is code", async ({ page }) => {
-    expect(await body(page, "run `cargo test` now")).toBe('<p>run <code class="inline-code">cargo test</code> now</p>');
+    const part = await body(page, "run `cargo test` now");
+    expect(await characters(part)).toBe("run cargo test now");
+    await expect(part.locator("code")).toHaveText(["cargo test"]);
   });
 
   test("double backticks hold a backtick inside", async ({ page }) => {
-    expect(await body(page, "`` a`b ``")).toBe('<p><code class="inline-code">a`b</code></p>');
+    const part = await body(page, "`` a`b ``");
+    await expect(part.locator("code")).toHaveCount(1);
+    expect(await characters(part.locator("code"))).toBe("a`b");
   });
 
   test("bold and backslashes inside code are kept as written", async ({ page }) => {
-    expect(await body(page, "`**x** \\| \\`")).toBe('<p><code class="inline-code">**x** \\| \\</code></p>');
+    const part = await body(page, "`**x** \\| \\`");
+    expect(await characters(part.locator("code"))).toBe("**x** \\| \\");
+    await expect(part.locator("strong")).toHaveCount(0);
   });
 
   test("an unmatched backtick stays a character and the text after it is kept", async ({ page }) => {
-    expect(await body(page, "a ` b **c**")).toBe("<p>a ` b <strong>c</strong></p>");
+    const part = await body(page, "a ` b **c**");
+    expect(await characters(part)).toBe("a ` b c");
+    await expect(part.locator("code")).toHaveCount(0);
+    await expect(part.locator("strong")).toHaveText(["c"]);
   });
 });
 
 test.describe("bold", () => {
   test("text between double asterisks is bold", async ({ page }) => {
-    expect(await body(page, "a **b** c")).toBe("<p>a <strong>b</strong> c</p>");
+    const part = await body(page, "a **b** c");
+    expect(await characters(part)).toBe("a b c");
+    await expect(part.locator("strong")).toHaveText(["b"]);
   });
 
   test("bold holds inline code", async ({ page }) => {
-    expect(await body(page, "**use `x`**")).toBe('<p><strong>use <code class="inline-code">x</code></strong></p>');
+    const strong = (await body(page, "**use `x`**")).locator("strong");
+    await expect(strong).toHaveText("use x");
+    await expect(strong.locator("code")).toHaveText("x");
   });
 
   test("single asterisks and a lone pipe in a sentence stay text", async ({ page }) => {
-    expect(await body(page, "2 * 3 * 4 and a | b")).toBe("<p>2 * 3 * 4 and a | b</p>");
+    await asWritten(await body(page, "2 * 3 * 4 and a | b"), "2 * 3 * 4 and a | b");
   });
 
   test("an unmatched double asterisk stays text", async ({ page }) => {
-    expect(await body(page, "a ** b")).toBe("<p>a ** b</p>");
+    await asWritten(await body(page, "a ** b"), "a ** b");
   });
 });
 
 test.describe("escapes", () => {
   test("a backslash before a format character outside code shows that character", async ({ page }) => {
-    expect(await body(page, "\\*\\*a\\*\\* \\`b\\` \\\\ \\| \\n")).toBe("<p>**a** `b` \\ | \\n</p>");
+    await asWritten(await body(page, "\\*\\*a\\*\\* \\`b\\` \\\\ \\| \\n"), "**a** `b` \\ | \\n");
   });
 });
 
 test.describe("lists", () => {
   test("lines starting with a dash or an asterisk are bullet items", async ({ page }) => {
-    expect(await body(page, "- a\n- **b**")).toBe("<ul><li>a</li><li><strong>b</strong></li></ul>");
-    expect(await body(page, "* a\n* b")).toBe("<ul><li>a</li><li>b</li></ul>");
+    const dashes = await body(page, "- a\n- **b**");
+    await expect(dashes.locator("ul > li")).toHaveText(["a", "b"]);
+    await expect(dashes.locator("ul > li").nth(1).locator("strong")).toHaveText("b");
+    await expect((await body(page, "* a\n* b")).locator("ul > li")).toHaveText(["a", "b"]);
   });
 
   test("a dash without a space after it is not an item", async ({ page }) => {
-    expect(await body(page, "-a\n*b*")).toBe("<p>-a\n*b*</p>");
+    await asWritten(await body(page, "-a\n*b*"), "-a\n*b*");
   });
 
   test("numbered items count from the first number written", async ({ page }) => {
-    expect(await body(page, "3. a\n7. b")).toBe('<ol start="3"><li value="3">a</li><li value="4">b</li></ol>');
+    const list = (await body(page, "3. a\n7. b")).locator("ol");
+    await expect(list.locator("li")).toHaveText(["a", "b"]);
+    expect(await numbers(page, list)).toEqual(["3.", "4."]);
   });
 
   test("indented items are items of the same list, not nested", async ({ page }) => {
-    expect(await body(page, "- a\n    - b\n- c")).toBe("<ul><li>a</li><li>b</li><li>c</li></ul>");
+    const part = await body(page, "- a\n    - b\n- c");
+    await expect(part.locator("ul")).toHaveCount(1);
+    await expect(part.locator("ul > li")).toHaveText(["a", "b", "c"]);
   });
 
   test("blank lines between items stay in the list as blank lines", async ({ page }) => {
-    expect(await body(page, "1. a\n\n2. b"))
-      .toBe('<ol start="1"><li value="1">a</li><li class="list-blank" aria-hidden="true"></li><li value="2">b</li></ol>');
+    const spaced = (await body(page, "1. a\n\n2. b")).locator("ol");
+    const close = (await body(page, "1. a\n2. b")).locator("ol");
+    await expect(spaced).toHaveCount(1);
+    expect(await numbers(page, spaced)).toEqual(["1.", "2."]);
+    expect(await itemSpacing(spaced)).toBeGreaterThan(await itemSpacing(close));
   });
 
   test("a change of marker starts another list that counts from its own first number", async ({ page }) => {
-    expect(await body(page, "- a\n* b\n2. c\n1. d"))
-      .toBe('<ul><li>a</li></ul><ul><li>b</li></ul><ol start="2"><li value="2">c</li><li value="3">d</li></ol>');
+    const part = await body(page, "- a\n* b\n2. c\n1. d");
+    await expect(part.locator("ul")).toHaveCount(2);
+    await expect(part.locator("ul").nth(0).locator("li")).toHaveText(["a"]);
+    await expect(part.locator("ul").nth(1).locator("li")).toHaveText(["b"]);
+    await expect(part.locator("ol li")).toHaveText(["c", "d"]);
+    expect(await numbers(page, part.locator("ol"))).toEqual(["2.", "3."]);
   });
 
   test("a line without a marker after an item ends the list and is not indented", async ({ page }) => {
-    expect(await body(page, "  - a\nafter")).toBe("<ul><li>a</li></ul><p>after</p>");
+    const part = await body(page, "  - a\nafter");
+    await expect(part.locator("ul > li")).toHaveText(["a"]);
+    await expect(part.locator("ul")).not.toContainText("after");
+    await expect(part).toContainText("after");
   });
 });
 
 test.describe("lines", () => {
   test("a single newline stays a line break", async ({ page }) => {
-    expect(await body(page, "one\ntwo")).toBe("<p>one\ntwo</p>");
+    await asWritten(await body(page, "one\ntwo"), "one\ntwo");
   });
 
   test("blank lines are kept however many there are", async ({ page }) => {
-    expect(await body(page, "one\n\n\ntwo")).toBe("<p>one\n\n\ntwo</p>");
-    expect(await body(page, "one\n\n")).toBe("<p>one\n\n</p>");
+    await asWritten(await body(page, "one\n\n\ntwo"), "one\n\n\ntwo");
+    await asWritten(await body(page, "one\n\n"), "one\n\n");
   });
 
   test("a final newline ends the last line without adding a blank one, and an empty body shows nothing", async ({ page }) => {
-    expect(await body(page, "one\n")).toBe("<p>one</p>");
-    expect(await body(page, "")).toBe("");
+    await asWritten(await body(page, "one\n"), "one");
+    await asWritten(await body(page, ""), "");
   });
 
   test("links, images, headings, fences, quotes, strikethrough and tags stay text", async ({ page }) => {
     const source = "# Title\n[a](https://example.invalid) ![i](x.png)\n```js\nx\n```\n> quote ~~gone~~ <b>tag</b>";
-    expect(await page.evaluate(async (text) => {
-      const { formattedText } = await import("./components/formatted-text.js");
-      const box = document.createElement("div");
-      box.append(...formattedText(text));
-      return { text: box.textContent, elements: box.querySelectorAll("*").length };
-    }, source)).toEqual({ text: source, elements: 1 });
+    const part = await body(page, source);
+    await asWritten(part, source);
+    await expect(part.locator("a, img, h1, pre, blockquote, del, s, b")).toHaveCount(0);
   });
 });
 
 test.describe("short texts", () => {
   test("inline code is code", async ({ page }) => {
-    expect(await short(page, "Is `x` right?")).toBe('Is <code class="inline-code">x</code> right?');
+    const text = await short(page, "Is `x` right?");
+    expect(await characters(text)).toBe("Is x right?");
+    await expect(text.locator("code")).toHaveText(["x"]);
   });
 
   test("tables, bold and lists stay text", async ({ page }) => {
     const source = "- **a** | b\n|---|\n1. c";
-    expect(await short(page, source)).toBe(source);
+    await asWritten(await short(page, source), source);
   });
 
   test("a backslash is not an escape", async ({ page }) => {
-    expect(await short(page, "\\`a\\`")).toBe('\\<code class="inline-code">a\\</code>');
+    const text = await short(page, "\\`a\\`");
+    expect(await characters(text)).toBe("\\a\\");
+    expect(await characters(text.locator("code"))).toBe("a\\");
   });
 
   test("an unmatched backtick stays a character", async ({ page }) => {
-    expect(await short(page, "a `b")).toBe("a `b");
+    await asWritten(await short(page, "a `b"), "a `b");
   });
 });
 
