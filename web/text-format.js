@@ -172,13 +172,15 @@ function readList(lines, index) {
 function parseInline(text, links = true) {
   const parts = tokens(text, { full: true, links });
   const inlines = [];
+  const nextClose = new Array(parts.length + 1).fill(-1);
+  for (let at = parts.length - 1; at >= 0; at -= 1) nextClose[at] = parts[at].star && parts[at].closes ? at : nextClose[at + 1];
   for (let index = 0; index < parts.length; index += 1) {
     const part = parts[index];
     if (!part.star) {
       appendInline(inlines, part);
       continue;
     }
-    const close = part.opens ? parts.findIndex((other, at) => at > index && other.star && other.closes) : -1;
+    const close = part.opens ? nextClose[index + 1] : -1;
     if (close > index + 1) {
       inlines.push({ bold: parts.slice(index + 1, close).reduce(appendInline, []) });
       index = close;
