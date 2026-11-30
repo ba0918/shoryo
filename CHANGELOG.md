@@ -9,11 +9,15 @@ All notable changes to shoryo are recorded here. The version follows
 
 - The screen shows a defined subset of Markdown formatted. In the text parts of backgrounds,
   option descriptions and replies (past rounds included): tables (a header row and a delimiter
-  row; `:--`, `--:`, `:-:` align a column; `\|` is a pipe inside a cell), inline code, bold, and
-  one level of `-`/`*` bullets and numbered lists. In question texts, consequences and decision
-  texts, wherever they appear (cards, the send confirmation, the decisions tab, results, map
-  details, arrival notices), only inline code is read. Everything else, including links,
-  headings and HTML tags, stays the characters written; a single newline is still a line break.
+  row; `:--`, `--:`, `:-:` align a column; `\|` is a pipe inside a cell), inline code, bold,
+  one level of `-`/`*` bullets and numbered lists, `#` headings (bold lines), `> ` quotes, and
+  links (`[text](URL)` and bare URLs, `http`/`https` only; a bare URL ends before whitespace or
+  a non-ASCII character). Links open in a new tab; an `http` link asks first in the screen's own
+  dialog showing the whole address, except one to a `127.x.x.x` or `[::1]` address. In question
+  texts, consequences and decision texts, wherever they appear (cards, the send confirmation,
+  the decisions tab, results, map details, arrival notices), only inline code is read.
+  Everything else, including images, code fences and HTML tags, stays the characters written; a
+  single newline is still a line break.
   Tables fit the card width and wrap their cells. Stored text is unchanged, is not validated, and
   topics saved by earlier versions show formatted too. A follow-up's quote of a reply leaves the
   format characters out. The shoryo skill lists these formats for the agent.
