@@ -1,6 +1,7 @@
 // The confirmation "Send all" opens: what is about to be sent, question by question, with
 // each stamp, and the review requests going with it (docs/spec/screen.md, "まとめて送る").
 import { h } from "../dom.js";
+import { inlineCode } from "./formatted-text.js";
 import { translator } from "../strings.js";
 
 export function confirmSend(data, emit) {
@@ -19,7 +20,7 @@ export function confirmSend(data, emit) {
               h(
                 "li",
                 { class: "confirm-item", "data-confirm-question": question.id },
-                h("p", { class: "confirm-question" }, question.text),
+                h("p", { class: "confirm-question" }, inlineCode(question.text)),
                 h(
                   "p",
                   { class: "confirm-answer" },

@@ -3,6 +3,7 @@
 // consequence, the note sent with them and the stamp are the body; the defer switch sits by
 // the question's mark, and asks to the LLM below.
 import { Component, h } from "../dom.js";
+import { inlineCode } from "./formatted-text.js";
 import { translator } from "../strings.js";
 import {
   chainLine,
@@ -84,7 +85,7 @@ export class Card extends Component {
       h(
         "header",
         { class: "card-head" },
-        h("h3", { class: "question-text" }, question.text),
+        h("h3", { class: "question-text" }, inlineCode(question.text)),
         h(
           "div",
           { class: "badges", "data-question-marks": true },

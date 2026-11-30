@@ -1,6 +1,7 @@
 // Pieces shared by the question card and the provisional row: the small set of components
 // every question is drawn from.
 import { h } from "../dom.js";
+import { inlineCode } from "./formatted-text.js";
 import { translator } from "../strings.js";
 import { decisionItem } from "./decision-item.js";
 import { explanation } from "./explanation.js";
@@ -149,7 +150,7 @@ export function consequence(question) {
     { class: "consequence" },
     h("span", { class: "consequence-head" }, t("card.consequence")),
     chosen
-      ? h("p", { "data-consequence": true }, chosen.consequence)
+      ? h("p", { "data-consequence": true }, inlineCode(chosen.consequence))
       : h("p", { class: "no-choice", "data-no-choice": true }, t("card.no-choice")),
   );
 }
@@ -166,7 +167,7 @@ export function details(question, emit, codeParts, diagramParts) {
           h(
             "dl",
             {},
-            question.premises.map((premise) => [h("dt", {}, premise.name), h("dd", {}, premise.text)]),
+            question.premises.map((premise) => [h("dt", {}, premise.name), h("dd", {}, inlineCode(premise.text))]),
           ),
         )
       : null,

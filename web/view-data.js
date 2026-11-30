@@ -567,10 +567,15 @@ export function arrivalsBetween(previous, next) {
   return arrivals;
 }
 
+const QUESTION_SLOT = "{question}";
+
+/// An arrival's sentence around the question it quotes, cut to 20 characters; the question is
+/// null when the sentence quotes none. The cut comes first, so the screen reads inline code in
+/// what is left (docs/spec/text-format.md, "抜き出しと短い表示").
 export function arrivalText(arrival, lang) {
   const characters = Array.from(arrival.text ?? "");
-  return translator(lang)(`arrival.${arrival.kind}`, {
-    n: arrival.round,
-    question: characters.slice(0, 20).join("") + (characters.length > 20 ? "…" : ""),
-  });
+  const question = characters.slice(0, 20).join("") + (characters.length > 20 ? "…" : "");
+  const sentence = translator(lang)(`arrival.${arrival.kind}`, { n: arrival.round, question: QUESTION_SLOT });
+  const [before, after] = sentence.split(QUESTION_SLOT);
+  return after === undefined ? { before, question: null, after: "" } : { before, question, after };
 }

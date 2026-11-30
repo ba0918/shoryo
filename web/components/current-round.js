@@ -1,6 +1,7 @@
 // The current round's tab: the cards, the provisional list and sending, in that order
 // (docs/spec/screen.md, "並び").
 import { Component, KeyedList, h } from "../dom.js";
+import { inlineCode } from "./formatted-text.js";
 import { translator } from "../strings.js";
 import { Card } from "./card.js";
 import { ProvisionalRow } from "./provisional.js";
@@ -16,7 +17,7 @@ class RecoverableDrafts extends Component {
     return h("section", { hidden: entries.length === 0 },
       h("h2", {}, t("draft.unsent")),
       entries.map(({ question, kind, text }) => h("label", { class: "note" },
-        h("span", {}, `${question}: ${t(kind === "note" ? "draft.note" : "draft.answer")}`),
+        h("span", {}, inlineCode(question), `: ${t(kind === "note" ? "draft.note" : "draft.answer")}`),
         h("textarea", { rows: 3, value: text, readonly: true }))));
   }
 }

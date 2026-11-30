@@ -1,6 +1,7 @@
 // 直したこと: what the LLM fixed from the records in a review round, for reading only
 // (docs/spec/screen.md, "直したこと").
 import { Component, h } from "../dom.js";
+import { inlineCode } from "./formatted-text.js";
 import { translator } from "../strings.js";
 import { reviewControls } from "./decision-item.js";
 
@@ -23,8 +24,8 @@ export function fixList(fixes, lang, emit) {
               h(
                 "div",
                 { class: "before-after" },
-                h("div", { class: "before" }, h("span", { class: "meta-label" }, t("records.before")), h("p", {}, fix.change.before ? `${fix.change.before.name}: ${fix.change.before.text}` : t("fixes.new"))),
-                h("div", { class: "after" }, h("span", { class: "meta-label" }, t("records.after")), h("p", {}, `${fix.change.after.name}: ${fix.change.after.text}`)),
+                h("div", { class: "before" }, h("span", { class: "meta-label" }, t("records.before")), h("p", {}, fix.change.before ? [`${fix.change.before.name}: `, inlineCode(fix.change.before.text)] : t("fixes.new"))),
+                h("div", { class: "after" }, h("span", { class: "meta-label" }, t("records.after")), h("p", {}, `${fix.change.after.name}: `, inlineCode(fix.change.after.text))),
               ),
               h("div", { class: "decision-meta" }, reviewControls(fix.change.review, emit)),
             )

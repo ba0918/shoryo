@@ -1,6 +1,7 @@
 // The provisional list: one row per provisional question, changed in place with the same
 // option choice the cards use, opened into a card (docs/spec/screen.md, "仮決めの一覧").
 import { Component, h } from "../dom.js";
+import { inlineCode } from "./formatted-text.js";
 import { translator } from "../strings.js";
 import {
   chainLine,
@@ -76,7 +77,7 @@ export class ProvisionalRow extends Component {
         h(
           "div",
           { class: "row-question" },
-          h("span", { class: "question-text" }, question.text),
+          h("span", { class: "question-text" }, inlineCode(question.text)),
           this.past ? h("span", { class: "badges", "data-question-marks": true }, pastMarks(question)) : null,
         ),
         this.open ? null : optionSegments(question, this.emit),

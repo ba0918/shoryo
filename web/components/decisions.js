@@ -1,6 +1,7 @@
 // 決まったこと tab: the six records and the decisions in review
 // (docs/spec/screen.md, "決まったこと"). The record lists are shared with the result.
 import { Component, h } from "../dom.js";
+import { inlineCode } from "./formatted-text.js";
 import { translator } from "../strings.js";
 import { decisionItem, reviewControls } from "./decision-item.js";
 
@@ -30,7 +31,7 @@ export function recordSections(data, kinds, emit) {
           { class: "record-item" },
           h("p", { class: "record-title" }, item.text),
           h("p", {}, item.reason),
-          h("p", { class: "record-meta" }, h("span", { class: "meta-label" }, t("records.rejected-in")), item.question),
+          h("p", { class: "record-meta" }, h("span", { class: "meta-label" }, t("records.rejected-in")), inlineCode(item.question)),
         ),
       ),
     undecided: () =>
@@ -55,8 +56,8 @@ export function recordSections(data, kinds, emit) {
           h(
             "div",
             { class: "before-after" },
-            h("div", { class: "before" }, h("span", { class: "meta-label" }, t("records.before")), h("p", {}, `${item.before.name}: ${item.before.text}`)),
-            h("div", { class: "after" }, h("span", { class: "meta-label" }, t("records.after")), h("p", {}, `${item.after.name}: ${item.after.text}`)),
+            h("div", { class: "before" }, h("span", { class: "meta-label" }, t("records.before")), h("p", {}, `${item.before.name}: `, inlineCode(item.before.text))),
+            h("div", { class: "after" }, h("span", { class: "meta-label" }, t("records.after")), h("p", {}, `${item.after.name}: `, inlineCode(item.after.text))),
           ),
         ),
       ),
@@ -66,7 +67,7 @@ export function recordSections(data, kinds, emit) {
           "div",
           { class: "record-item", "data-in-review-item": item.id, "data-focus-scope": `decision-${item.id}` },
           h("p", { class: "record-title" }, item.name),
-          h("p", {}, item.text),
+          h("p", {}, inlineCode(item.text)),
           h("div", { class: "decision-meta" }, reviewControls(item.review, emit)),
         ),
       ),

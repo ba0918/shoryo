@@ -2,6 +2,7 @@
 // (docs/spec/screen.md, "地図"). The map zooms and moves inside its own area; details float
 // in a layer of their own above the page, so they are never clipped and never move the map.
 import { Component, h, focusSelector } from "../dom.js";
+import { inlineCode } from "./formatted-text.js";
 import { fitLines } from "../measure.js";
 import { PanZoom, clamp, wheelHintKey } from "../pan-zoom.js";
 import { zoomControls } from './diagram-controls.js';
@@ -209,10 +210,11 @@ export class MapTab extends Component {
   detailLines(node, t) {
     const detail = node.detail;
     return [
-      h("p", { class: "details-title" }, node.label),
-      detail.text ? h("p", {}, detail.text) : null,
+      // A question point's label is the question; the other labels and a rejection's reason stay as written.
+      h("p", { class: "details-title" }, node.kind === "question" ? inlineCode(node.label) : node.label),
+      detail.text ? h("p", {}, node.kind === "decision" ? inlineCode(detail.text) : detail.text) : null,
       detail.question && detail.question !== node.label
-        ? h("p", {}, h("span", { class: "meta-label" }, t("map.question")), " ", detail.question)
+        ? h("p", {}, h("span", { class: "meta-label" }, t("map.question")), " ", inlineCode(detail.question))
         : null,
       detail.answer ? h("p", {}, h("span", { class: "meta-label" }, t("map.answer-then")), " ", detail.answer) : null,
     ];

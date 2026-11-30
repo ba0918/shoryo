@@ -1,6 +1,7 @@
 // A decision as listed anywhere on the screen, with 見直す beside it
 // (docs/spec/screen.md, "見直す").
 import { h } from "../dom.js";
+import { inlineCode } from "./formatted-text.js";
 import { translator } from "../strings.js";
 
 /// The review controls for one decision: ask for a review, or stop asking.
@@ -46,7 +47,7 @@ export function decisionItem(item, emit) {
     "div",
     { class: "decision-item", "data-decision-item": item.id, "data-focus-scope": `decision-${item.id}` },
     h("p", { class: "decision-name" }, item.name),
-    h("p", { class: "decision-text" }, item.text),
+    h("p", { class: "decision-text" }, inlineCode(item.text)),
     item.source
       ? h(
           "p",
@@ -62,9 +63,9 @@ export function decisionItem(item, emit) {
                   title: t("decision.go-to-source"),
                   onclick: () => emit({ type: "jump", target: item.jump }),
                 },
-                item.source,
+                inlineCode(item.source),
               )
-            : h("span", {}, item.source),
+            : h("span", {}, inlineCode(item.source)),
         )
       : null,
     h(

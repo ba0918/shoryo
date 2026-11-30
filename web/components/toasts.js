@@ -1,4 +1,5 @@
 import { Component, KeyedList, h } from "../dom.js";
+import { inlineCode } from "./formatted-text.js";
 import { translator } from "../strings.js";
 
 function bell() {
@@ -11,6 +12,11 @@ function bell() {
   return svg;
 }
 
+/// An arrival's sentence, with inline code read in the question it quotes.
+function arrivalLine({ before, question, after }) {
+  return [before, question === null ? null : inlineCode(question), after];
+}
+
 class Toast extends Component {
   draw(data) {
     const hold = (kind, held) => this.emit({ type: "hold-toast", id: data.id, kind, held });
@@ -21,7 +27,7 @@ class Toast extends Component {
       onfocusin: () => hold("focus", true),
       onfocusout: event => { if (!event.currentTarget.contains(event.relatedTarget)) hold("focus", false); },
     },
-    h("p", {}, data.text),
+    h("p", {}, arrivalLine(data.text)),
     h("button", {
       type: "button", class: "btn small", "data-action": "view-arrival", "data-focus": `arrival-${data.id}`,
       onclick: () => this.emit({ type: "view-arrival", id: data.id }),
@@ -56,7 +62,7 @@ export class Arrivals extends Component {
           type: "button", "data-arrival-entry": entry.id, "data-focus": `entry-${entry.id}`,
           onclick: () => this.emit({ type: "view-arrival", id: entry.id }),
         }, h("span", { class: "arrival-type", "data-arrival-type": true }, t(`arrival.kind.${entry.kind}`)),
-        h("span", { class: "arrival-body", "data-arrival-body": true }, entry.text)))
+        h("span", { class: "arrival-body", "data-arrival-body": true }, arrivalLine(entry.text))))
         : h("p", { class: "arrival-empty" }, t("arrival.empty"))) : null);
   }
 }
