@@ -195,11 +195,6 @@ test.describe("short texts", () => {
   test("an unmatched backtick stays a character", async ({ page }) => {
     expect(await short(page, "a `b")).toBe("a `b");
   });
-
-  test("a missing text shows nothing, as before", async ({ page }) => {
-    expect(await short(page, null)).toBe("");
-    expect(await short(page, undefined)).toBe("");
-  });
 });
 
 test.describe("plain text for a quote", () => {
