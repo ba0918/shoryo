@@ -65,5 +65,6 @@ function list({ ordered, start, entries }) {
 function inline(node) {
   if ("code" in node) return h("code", { class: "inline-code" }, node.code);
   if ("bold" in node) return h("strong", {}, node.bold.map(inline));
+  if ("link" in node) return h("a", { href: node.href, target: "_blank", rel: "noopener noreferrer", class: "text-link" }, node.link.map(inline));
   return node.text;
 }

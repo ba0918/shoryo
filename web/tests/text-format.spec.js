@@ -355,6 +355,102 @@ test.describe("quotes", () => {
   });
 });
 
+/// The links `scope` shows, as [text, href] pairs.
+const links = (scope) => scope.locator("a").evaluateAll((anchors) => anchors.map((anchor) => [anchor.textContent, anchor.getAttribute("href")]));
+
+test.describe("links", () => {
+  test("[text](URL) is a link to the URL showing the text", async ({ page }) => {
+    const part = await body(page, "see [the guide](https://example.com/guide) now");
+    expect(await characters(part)).toBe("see the guide now");
+    expect(await links(part)).toEqual([["the guide", "https://example.com/guide"]]);
+  });
+
+  test("a bare URL is a link to itself, http and HTTPS in any case", async ({ page }) => {
+    const part = await body(page, "at http://example.com/a and HTTPS://example.com/b");
+    expect(await characters(part)).toBe("at http://example.com/a and HTTPS://example.com/b");
+    expect(await links(part)).toEqual([["http://example.com/a", "http://example.com/a"], ["HTTPS://example.com/b", "HTTPS://example.com/b"]]);
+  });
+
+  test("a destination other than http or https stays text whole, a URL in its text included", async ({ page }) => {
+    const source = "[x](javascript:alert(1)) [m](mailto:a@example.com) [f](file:///etc/passwd) [see https://example.com](docs/guide.md)";
+    await asWritten(await body(page, source), source);
+  });
+
+  test("an image stays text with its ! and its URL is no link", async ({ page }) => {
+    const source = "![chart](https://example.com/chart.png)";
+    await asWritten(await body(page, source), source);
+  });
+
+  test("empty link text, a [ inside the text and a space in the URL stay text", async ({ page }) => {
+    const source = "[](https://example.com) [a [b](https://example.com) [c](https://example.com \"title\")";
+    await asWritten(await body(page, source), source);
+  });
+
+  test("the link text ends at the first ] not escaped", async ({ page }) => {
+    expect(await links(await body(page, "[a\\]b](https://example.com)"))).toEqual([["a]b", "https://example.com"]]);
+  });
+
+  test("parentheses paired inside the URL stay in it", async ({ page }) => {
+    expect(await links(await body(page, "[w](https://example.com/a_(b)) after"))).toEqual([["w", "https://example.com/a_(b)"]]);
+  });
+
+  test("the link text reads inline code and bold, and a URL in it is no second link", async ({ page }) => {
+    const part = await body(page, "[**b** `c` https://example.org](https://example.com)");
+    expect(await links(part)).toEqual([["b c https://example.org", "https://example.com"]]);
+    await expect(part.locator("a strong")).toHaveText("b");
+    await expect(part.locator("a code")).toHaveText("c");
+  });
+
+  test("a bare URL ends before whitespace, a non-ASCII character, <, >, quote or backtick", async ({ page }) => {
+    const part = await body(page, "http://127.0.0.1:7721）で持ち https://example.com/a\u3000b https://example.com/c<d https://example.com/e\"f https://example.com/g`h` https://example.com/i\tj");
+    expect((await links(part)).map(([, href]) => href)).toEqual([
+      "http://127.0.0.1:7721", "https://example.com/a", "https://example.com/c", "https://example.com/e", "https://example.com/g", "https://example.com/i",
+    ]);
+    await expect(part).toContainText("）で持ち");
+  });
+
+  test("trailing punctuation and an unpaired ) are left out of a bare URL, again and again", async ({ page }) => {
+    const part = await body(page, "(see https://example.com/a_(b)). and https://example.com/x.,:;!?'*]");
+    expect((await links(part)).map(([, href]) => href)).toEqual(["https://example.com/a_(b)", "https://example.com/x"]);
+    expect(await characters(part)).toBe("(see https://example.com/a_(b)). and https://example.com/x.,:;!?'*]");
+  });
+
+  test("a URL right after an ASCII letter or digit, and https:// alone, are no links", async ({ page }) => {
+    await asWritten(await body(page, "xhttps://example.com 1http://example.com https:// http://"), "xhttps://example.com 1http://example.com https:// http://");
+  });
+
+  test("a bare URL in bold is a link in bold", async ({ page }) => {
+    const part = await body(page, "**https://example.com**");
+    expect(await characters(part)).toBe("https://example.com");
+    await expect(part.locator("strong a")).toHaveAttribute("href", "https://example.com");
+  });
+
+  test("the characters of a URL are not read as bold or escapes", async ({ page }) => {
+    const part = await body(page, "https://example.com/a**b**c\\|d");
+    expect(await links(part)).toEqual([["https://example.com/a**b**c\\|d", "https://example.com/a**b**c\\|d"]]);
+    await expect(part.locator("strong")).toHaveCount(0);
+  });
+
+  test("angle brackets around a URL stay characters and the link ends before >", async ({ page }) => {
+    const part = await body(page, "<https://example.com>");
+    expect(await characters(part)).toBe("<https://example.com>");
+    expect(await links(part)).toEqual([["https://example.com", "https://example.com"]]);
+  });
+
+  test("a URL inside inline code is no link", async ({ page }) => {
+    const part = await body(page, "`https://example.com` and `[a](https://example.com)`");
+    await expect(part.locator("a")).toHaveCount(0);
+    await expect(part.locator("code")).toHaveText(["https://example.com", "[a](https://example.com)"]);
+  });
+
+  test("links are read in table cells, list items, headings and quotes", async ({ page }) => {
+    const part = await body(page, "| [c](https://example.com/c) |\n|---|\n\n- https://example.com/i\n\n# [h](https://example.com/h)\n> https://example.com/q");
+    expect((await links(part)).map(([, href]) => href)).toEqual([
+      "https://example.com/c", "https://example.com/i", "https://example.com/h", "https://example.com/q",
+    ]);
+  });
+});
+
 test.describe("lines", () => {
   test("a single newline stays a line break", async ({ page }) => {
     await asWritten(await body(page, "one\ntwo"), "one\ntwo");
@@ -390,6 +486,11 @@ test.describe("short texts", () => {
     await asWritten(await short(page, source), source);
   });
 
+  test("headings, quotes and links stay text", async ({ page }) => {
+    const source = "# h\n> q\n[a](https://example.com) https://example.com";
+    await asWritten(await short(page, source), source);
+  });
+
   test("a backslash is not an escape", async ({ page }) => {
     const text = await short(page, "\\`a\\`");
     expect(await characters(text)).toBe("\\a\\");
@@ -405,5 +506,10 @@ test.describe("plain text for a quote", () => {
   test("format characters are left out and table cells are joined with spaces", async ({ page }) => {
     expect(await plain(page, "| 回 | 1 |\n|---|---|\n| `a` | **b** |\n- x\n2. y\n\\*z"))
       .toBe("回 1\na b\nx\ny\n*z");
+  });
+
+  test("heading and quote marks are left out, a link keeps its text and a bare URL stays the URL", async ({ page }) => {
+    expect(await plain(page, "# T\n> q\n[a](https://example.com) https://example.org \\[x\\]"))
+      .toBe("T\nq\na https://example.org [x]");
   });
 });

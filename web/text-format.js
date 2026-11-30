@@ -8,7 +8,8 @@
 // { kind: "table", head: cell[], align: (null|"left"|"right"|"center")[], rows: cell[][] },
 // { kind: "list", ordered, start, entries: ({ item: inline[] } | { blank: true })[] },
 // { kind: "heading", level, inlines: inline[] } or { kind: "quote", lines: [inline[]] }.
-// An inline is { text }, { code } or { bold: inline[] }; a cell is an inline[].
+// An inline is { text }, { code }, { bold: inline[] } or { link: inline[], href }; a cell is an
+// inline[].
 
 const BULLET = /^\s*([-*]) (.*)$/;
 const NUMBERED = /^\s*(\d{1,9})\. (.*)$/;
@@ -47,7 +48,7 @@ export function parseText(body) {
 
 /// A short text: only inline code is read, and a backslash is an ordinary character.
 export function parseShortText(text) {
-  return text === null || text === undefined ? [] : tokens(String(text), false);
+  return text === null || text === undefined ? [] : tokens(String(text));
 }
 
 /// A text part's body without its format characters, for a quote.
@@ -67,7 +68,7 @@ export function plainText(body) {
 }
 
 function plainInlines(inlines) {
-  return inlines.map(node => ("code" in node ? node.code : "bold" in node ? plainInlines(node.bold) : node.text)).join("");
+  return inlines.map(node => ("code" in node ? node.code : "bold" in node ? plainInlines(node.bold) : "link" in node ? plainInlines(node.link) : node.text)).join("");
 }
 
 /// A heading or a quote line: it is never a table row and it ends a table or a list.
@@ -165,11 +166,11 @@ function readList(lines, index) {
   return { block: { kind: "list", ordered, start: ordered ? first.number : null, entries }, next };
 }
 
-/// One line of a text part's body: inline code, bold, and backslash escapes outside code.
+/// One line of a text part's body: inline code, bold, links, and backslash escapes outside code.
 /// A `**` opens bold only when no space follows it and closes it only when no space precedes it,
 /// so the marks in `2 ** 3 ** 4` stay characters.
-function parseInline(text) {
-  const parts = tokens(text, true);
+function parseInline(text, links = true) {
+  const parts = tokens(text, { full: true, links });
   const inlines = [];
   for (let index = 0; index < parts.length; index += 1) {
     const part = parts[index];
@@ -197,9 +198,10 @@ function appendInline(inlines, part) {
   return inlines;
 }
 
-/// Text, inline code and (when `full`) the `**` marks, in order. A backtick run without a closing
-/// run of the same length stays characters.
-function tokens(text, full) {
+/// Text, inline code and, when `full`, the `**` marks and (with `links`) the links, in order. A
+/// backtick run without a closing run of the same length stays characters. A link is decided
+/// before bold and escapes, so the characters of its URL are never read as either.
+function tokens(text, { full = false, links = false } = {}) {
   const parts = [];
   let buffer = "";
   const push = () => {
@@ -208,6 +210,8 @@ function tokens(text, full) {
   };
   for (let index = 0; index < text.length;) {
     const character = text[index];
+    const bracket = links && (character === "[" || (character === "!" && text[index + 1] === "[")) ? bracketLink(text, character === "!" ? index + 1 : index) : null;
+    const bare = links && !bracket ? bareUrl(text, index) : null;
     if (full && character === "\\" && index + 1 < text.length && ESCAPABLE.includes(text[index + 1])) {
       buffer += text[index + 1];
       index += 2;
@@ -221,6 +225,20 @@ function tokens(text, full) {
         parts.push({ code: text.slice(index + length, close) });
       }
       index = close === -1 ? index + length : close + length;
+    } else if (bracket) {
+      // An image, a destination that is not http or https, or a shape that is no link: all of it
+      // as written, so nothing inside becomes a link either.
+      if (character === "[" && bracket.link) {
+        push();
+        parts.push({ link: parseInline(bracket.text, false), href: bracket.url });
+      } else {
+        buffer += text.slice(index, bracket.end);
+      }
+      index = bracket.end;
+    } else if (bare) {
+      push();
+      parts.push({ link: [{ text: bare }], href: bare });
+      index += bare.length;
     } else if (full && character === "*" && text[index + 1] === "*") {
       push();
       parts.push({ star: true, opens: !spaceOrEdge(text.charAt(index + 2)), closes: !spaceOrEdge(text.charAt(index - 1)) });
@@ -233,6 +251,51 @@ function tokens(text, full) {
   push();
   return parts;
 }
+
+const WEB_URL = /^https?:\/\/./i;
+const SCHEME = /^https?:\/\//i;
+
+/// The `[text](URL)` starting at `start`: its text, its URL, where it ends, and whether it is a
+/// link. Null when the shape is not complete (no `]`, no `(` right after it, or no closing `)`).
+function bracketLink(text, start) {
+  let close = start + 1;
+  let nested = false;
+  for (; close < text.length && text[close] !== "]"; close += 1) {
+    if (text[close] === "\\" && ESCAPABLE.includes(text[close + 1] ?? "")) close += 1;
+    else if (text[close] === "[") nested = true;
+  }
+  if (close >= text.length || text[close + 1] !== "(") return null;
+  let depth = 0;
+  let end = close + 1;
+  for (; end < text.length; end += 1) {
+    if (text[end] === "(") depth += 1;
+    else if (text[end] === ")" && --depth === 0) break;
+  }
+  if (end >= text.length) return null;
+  const label = text.slice(start + 1, close);
+  const url = text.slice(close + 2, end);
+  const link = label !== "" && !nested && !/\s/.test(url) && WEB_URL.test(url);
+  return { text: label, url, end: end + 1, link };
+}
+
+/// The bare URL starting at `index`, or null. It runs to whitespace, a character outside ASCII,
+/// `<`, `>`, `"` or a backtick; then trailing punctuation and unpaired `)` are left out.
+function bareUrl(text, index) {
+  const scheme = SCHEME.exec(text.slice(index, index + 8));
+  if (!scheme || /[A-Za-z0-9]/.test(text.charAt(index - 1))) return null;
+  let end = index + scheme[0].length;
+  while (end < text.length && /[\x21-\x7e]/.test(text[end]) && !'<>"`'.includes(text[end])) end += 1;
+  let url = text.slice(index, end);
+  for (;;) {
+    const last = url.at(-1);
+    if (".,:;!?'*]".includes(last)) url = url.slice(0, -1);
+    else if (last === ")" && count(url, ")") > count(url, "(")) url = url.slice(0, -1);
+    else break;
+  }
+  return url.length > scheme[0].length ? url : null;
+}
+
+const count = (text, character) => text.split(character).length - 1;
 
 const spaceOrEdge = (character) => character === "" || /\s/.test(character);
 
