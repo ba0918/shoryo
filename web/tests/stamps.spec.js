@@ -90,6 +90,22 @@ test.describe("on a round with questions", () => {
   });
 });
 
+test("stamping_keeps_the_scroll_position_after_resizing_a_note", async ({ shoryo, page }) => {
+  await shoryo.round({ subject: "Storage", questions: [question("q1", "Where does the data live?")] });
+  await page.setViewportSize({ width: 390, height: 720 });
+  await page.goto(shoryo.url);
+  const scope = card(page, "q1");
+  await scope.locator("[data-field=note] textarea").evaluate(el => { el.style.height = "320px"; });
+  const button = stamp(scope);
+  await button.evaluate(el => el.scrollIntoView({ block: "center" }));
+  const before = await page.evaluate(() => window.scrollY);
+  expect(before).toBeGreaterThan(0);
+
+  await button.click();
+  await expect(button).toHaveAttribute("aria-pressed", "true");
+  expect(await page.evaluate(() => window.scrollY)).toBe(before);
+});
+
 test.describe("with dated stamps", () => {
   // UTC+14: the local date differs from the UTC date for 14 hours a day.
   const zone = "Pacific/Kiritimati";

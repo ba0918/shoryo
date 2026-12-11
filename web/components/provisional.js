@@ -13,7 +13,6 @@ import {
   optionSegments,
   pastAnswer,
   pastMarks,
-  stampButton,
 } from "./question-parts.js";
 import { QuestionComponent } from "./question-component.js";
 
@@ -42,7 +41,7 @@ export class ProvisionalRow extends QuestionComponent {
         ),
         this.open ? null : optionSegments(question, this.emit),
         this.open ? null : consequence(question),
-        h("div", { class: "row-stamp" }, stampButton(question, this.emit, this.stampTime())),
+        h("div", { class: "row-stamp" }, this.stamp.el),
       ),
       this.open ? null : this.customDraft.draw(question),
       pastAnswer(question, this.emit),

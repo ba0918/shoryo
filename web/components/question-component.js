@@ -1,10 +1,24 @@
 // What a human question's card and a provisional row share: the fold, the thread of asks,
 // the stamp's time and the drafts saved before folding. Each draws its own body.
 import { Component } from "../dom.js";
-import { AnswerDrafts } from "./question-parts.js";
+import { AnswerDrafts, stampButton } from "./question-parts.js";
 import { thread } from "./thread.js";
 import { CodeParts } from "./code-part.js";
 import { DiagramParts } from "./explanation-viewport.js";
+
+class Stamp extends Component {
+  timeShown = false;
+
+  draw(data) {
+    return stampButton(data, this.emit, {
+      timeShown: this.timeShown,
+      toggleTime: () => {
+        this.timeShown = !this.timeShown;
+        this.redraw();
+      },
+    });
+  }
+}
 
 export class QuestionComponent extends Component {
   /// `past` draws a question of a past round: read only.
@@ -14,20 +28,9 @@ export class QuestionComponent extends Component {
     this.customDraft = drafts;
     this.open = false;
     this.thread = { open: null, expanded: false, follows: null };
-    this.timeShown = false;
+    this.stamp = new Stamp(emit);
     this.codeParts = new CodeParts();
     this.diagramParts = new DiagramParts(emit);
-  }
-
-  /// Whether a stamp that can no longer be pressed shows its time, and the tap that toggles it.
-  stampTime() {
-    return {
-      timeShown: this.timeShown,
-      toggleTime: () => {
-        this.timeShown = !this.timeShown;
-        this.redraw();
-      },
-    };
   }
 
   threadFor(question) {
@@ -55,7 +58,9 @@ export class QuestionComponent extends Component {
     this.redraw();
   }
 
-  update(question) {
+  update({ stamp, stampedAt, ...question }) {
+    const { id, lang, locked, past } = question;
+    this.stamp.update({ id, lang, locked, past, stamp, stampedAt });
     this.customDraft.update(question);
     return super.update(question);
   }

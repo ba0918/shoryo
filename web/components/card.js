@@ -15,7 +15,6 @@ import {
   optionList,
   pastAnswer,
   pastMarks,
-  stampButton,
 } from "./question-parts.js";
 import { QuestionComponent } from "./question-component.js";
 
@@ -65,7 +64,7 @@ export class Card extends QuestionComponent {
           consequence(question),
           noteField(question, this.customDraft),
         ),
-        h("div", { class: "card-stamp" }, stampButton(question, this.emit, this.stampTime())),
+        h("div", { class: "card-stamp" }, this.stamp.el),
       ),
       pastAnswer(question, this.emit),
       h(
