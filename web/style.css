@@ -862,11 +862,16 @@ textarea:disabled {
   min-width: 0;
 }
 
-.option {
+.option, .sent-answer-card {
   display: block;
   border: 1px solid var(--line);
   border-radius: 8px;
   padding: 0.5rem 0.75rem;
+}
+
+.sent-answer { margin: 0.25rem 0 0; }
+
+.option {
   cursor: pointer;
   background: var(--sheet);
   transition: border-color 0.12s, background 0.12s;
@@ -952,7 +957,7 @@ textarea:disabled {
   border-color: var(--line-strong);
 }
 
-.option.chosen {
+.option.chosen, .sent-answer-card {
   border-color: var(--accent);
   background: var(--accent-soft);
 }

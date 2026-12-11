@@ -257,8 +257,14 @@ export class AnswerDrafts {
   }
   draw(question) {
     if (question.method !== "custom") return null;
-    if (question.locked) return question.sentBody === null ? null : h("p", { class: "sent-answer", "data-sent-answer": true }, question.sentBody);
     const t = translator(question.lang);
+    if (question.locked) {
+      if (question.sentBody === null) return null;
+      const label = t("card.free-text");
+      return h("div", { class: "sent-answer-card", role: "group", "aria-label": label },
+        h("span", { class: "note-label" }, label),
+        h("p", { class: "sent-answer", "data-sent-answer": true }, question.sentBody));
+    }
     return h("div", { class: "note", "data-field": "free-text" },
       h("label", {}, h("span", { class: "note-label" }, t("card.free-text")), h("textarea", {
         rows: 3, value: this.value("free_text", question.free_text), disabled: question.locked,

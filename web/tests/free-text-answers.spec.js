@@ -559,7 +559,9 @@ test("sent custom bodies stay literal and read-only in history and both map cont
   await page.locator('[data-action="send"]').click();
   await confirm(page).locator('[data-action="confirm-send"]').click();
   await expect(page.locator("[data-wait-footer]")).toBeVisible();
-  await expect(q(page.locator('[data-panel="current"]')).locator("[data-sent-answer]")).toHaveText(body);
+  const answerCard = q(page.locator('[data-panel="current"]')).getByRole("group", { name: "My answer", exact: true });
+  await expect(answerCard).toHaveCSS("border-top-style", "solid");
+  await expect(answerCard.locator("[data-sent-answer]")).toHaveText(body);
   expect(await q(page.locator('[data-panel="current"]')).locator("[data-sent-answer]").textContent()).toBe(body);
   await expect(custom(q(page.locator('[data-panel="current"]')))).toHaveCount(0);
   await page.getByRole("tab", { name: "Map", exact: true }).click();
