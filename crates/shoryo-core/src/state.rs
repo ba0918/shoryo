@@ -195,6 +195,7 @@ pub struct Reply {
 /// The stored state could not be read.
 #[derive(Debug)]
 pub enum LoadError {
+    IncompleteClassification(u32),
     Classification(crate::RoundRefusal),
     Answer(crate::OperationRefusal),
     Json(serde_json::Error),
@@ -204,6 +205,9 @@ pub enum LoadError {
 impl std::fmt::Display for LoadError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
+            Self::IncompleteClassification(round) => {
+                write!(f, "round {round} lost a group or question assignment")
+            }
             Self::Classification(error) => error.fmt(f),
             Self::Answer(error) => error.fmt(f),
             Self::Json(error) => error.fmt(f),
@@ -241,8 +245,7 @@ impl Topic {
     }
 
     pub fn validate(&self) -> Result<(), LoadError> {
-        self.validate_classifications()
-            .map_err(LoadError::Classification)?;
+        self.validate_classifications()?;
         self.validate_explanations()
             .map_err(LoadError::Explanation)?;
         self.validate_answers().map_err(LoadError::Answer)

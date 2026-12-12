@@ -3,6 +3,46 @@ use serde_json::{Value, json};
 use crate::harness::{Env, Server, first_round, text};
 
 #[test]
+fn later_rounds_can_reassign_questions_but_cannot_lose_groups_or_assignments() {
+    let env = Env::new();
+    drop(recorded_topic(&env));
+    let file = env.state_file("records");
+    let mut stored: Value = serde_json::from_slice(&std::fs::read(&file).unwrap()).unwrap();
+    let groups = json!([{"id":"a","title":"A"},{"id":"b","title":"B"}]);
+    stored["rounds"][1]["groups"] = groups.clone();
+    stored["rounds"][1]["question_groups"] = json!({"q1":"b"});
+    let check_current = |topic: &Value| {
+        std::fs::write(&file, topic.to_string()).unwrap();
+        assert_eq!(
+            env.result("records", &["--current"])["question_groups"]["q1"],
+            "b"
+        );
+    };
+    check_current(&stored);
+    stored["rounds"][0]["groups"] = groups;
+    stored["rounds"][0]["question_groups"] = json!({"q1":"a"});
+    check_current(&stored);
+    for field in ["groups", "question_groups"] {
+        let mut invalid = stored.clone();
+        if field == "groups" {
+            invalid["rounds"][1]["groups"] = json!([{"id":"b","title":"B"}]);
+        } else {
+            invalid["rounds"][1].as_object_mut().unwrap().remove(field);
+        }
+        let bytes = invalid.to_string();
+        std::fs::write(&file, &bytes).unwrap();
+        assert!(
+            !env.run(&["result", "records", "--current"], "")
+                .status
+                .success(),
+            "{field}"
+        );
+        assert!(env.try_start("records", &[]).is_err(), "{field}");
+        assert_eq!(std::fs::read_to_string(&file).unwrap(), bytes);
+    }
+}
+
+#[test]
 fn invalid_stored_classification_blocks_start_and_results_without_rewriting_the_topic() {
     let env = Env::new();
     drop(recorded_topic(&env));

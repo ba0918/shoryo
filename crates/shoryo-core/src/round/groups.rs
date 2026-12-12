@@ -1,13 +1,21 @@
 use std::collections::{HashMap, HashSet};
 
-use crate::{Classification, RoundInput, RoundRefusal, Topic};
+use crate::{Classification, LoadError, RoundInput, RoundRefusal, Topic};
 
 impl Topic {
-    pub(crate) fn validate_classifications(&self) -> Result<(), RoundRefusal> {
+    pub(crate) fn validate_classifications(&self) -> Result<(), LoadError> {
         let mut questions = HashSet::new();
+        let mut previous = &Classification::default();
         for round in &self.rounds {
             questions.extend(round.questions.iter().map(|q| &q.id));
-            round.classification.validate(&questions)?;
+            let current = &round.classification;
+            current
+                .validate(&questions)
+                .map_err(LoadError::Classification)?;
+            if !current.retains(previous) {
+                return Err(LoadError::IncompleteClassification(round.number));
+            }
+            previous = current;
         }
         Ok(())
     }
@@ -63,6 +71,15 @@ impl Topic {
 }
 
 impl Classification {
+    fn retains(&self, prior: &Self) -> bool {
+        let groups: HashSet<_> = self.groups.iter().map(|group| &group.id).collect();
+        prior.groups.iter().all(|group| groups.contains(&group.id))
+            && prior
+                .question_groups
+                .keys()
+                .all(|id| self.question_groups.contains_key(id))
+    }
+
     fn validate(&self, questions: &HashSet<&crate::QuestionId>) -> Result<(), RoundRefusal> {
         let mut parents = HashMap::new();
         for group in &self.groups {
