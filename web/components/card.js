@@ -55,6 +55,10 @@ export class Card extends QuestionComponent {
       onclick: () => this.emit({ type: "chat", open }),
     }, open ? t("focus.chat") : t("focus.close"));
     const thread = this.threadFor(question);
+    const mode = (action, label) => h("button", {
+      type: "button", class: "btn chat-control", "data-action": action,
+      onclick: () => this.emit({ type: action }),
+    }, t(label));
     const content = h(
       "div",
       {
@@ -126,7 +130,12 @@ export class Card extends QuestionComponent {
       "data-past-question": this.past ? question.id : undefined, "data-landed": question.landed,
     }, content, chat ? h("section", {
       class: "chat-pane", hidden: !question.chatOpen, "aria-label": t("focus.chat"),
-    }, h("div", { class: "chat-header" }, h("strong", {}, t("focus.chat")), toggle(false)),
+    }, h("div", { class: "chat-header" },
+      h("strong", {}, t("focus.chat")),
+      h("span", { class: "reading-subject" }, inlineCode(question.text)),
+      h("div", { class: "chat-controls" },
+        mode("expand-chat", "focus.wide"), mode("restore-chat", "focus.normal"),
+        mode("fullscreen-chat", "focus.full"), mode("return-chat", "focus.return"), toggle(false))),
     thread, question.locked ? null : h("small", {}, t("focus.hint"))) : null);
   }
 }

@@ -38,7 +38,8 @@ export class QuestionComponent extends Component {
       this.thread = { ...this.thread, ...change };
       this.redraw();
     };
-    return thread(question, { ...this.thread, canAsk: !question.locked }, onLocal, this.emit, this.codeParts, this.diagramParts);
+    const presets = this.el.querySelector?.(".quick-fold")?.open;
+    return thread(question, { ...this.thread, presets, canAsk: !question.locked }, onLocal, this.emit, this.codeParts, this.diagramParts);
   }
 
   /// Opens or folds; an answer still being written is saved first, and a refused save keeps

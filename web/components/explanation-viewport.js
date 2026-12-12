@@ -15,12 +15,12 @@ export function explanationFit(box, size) {
 export class DiagramParts {
   constructor(emit) { this.emit = emit; this.items = new Map(); this.shown = new Set(); }
   begin() { this.shown.clear(); }
-  render(part, lang, identity) {
+  render(part, lang, identity, chat = false) {
     this.shown.add(identity);
     let component = this.items.get(identity);
     if (!component || JSON.stringify(component.data.part) !== JSON.stringify(part)) {
       component?.dispose();
-      component = new ExplanationViewport(this.emit);
+      component = new ExplanationViewport(this.emit, { chat });
       this.items.set(identity, component);
     }
     return component.update({ part, lang, identity }).el;
@@ -33,7 +33,14 @@ export class DiagramParts {
 }
 
 export class ExplanationViewport extends Component {
-  constructor(emit, { modal = false } = {}) { super(emit); this.modal = modal; this.fitted = modal; this.menuOpen = false; this.view = { x: 0, y: 0, k: 1 }; }
+  constructor(emit, { modal = false, chat = false } = {}) {
+    super(emit);
+    this.modal = modal;
+    this.chat = chat;
+    this.fitted = modal || chat;
+    this.menuOpen = false;
+    this.view = { x: 0, y: 0, k: 1 };
+  }
   dispose() { this.cleanup?.(); }
   draw({ part, lang, identity }) {
     this.dispose();
@@ -53,7 +60,10 @@ export class ExplanationViewport extends Component {
       onReady: result => {
         svg = result;
         size = { width: Number(result.getAttribute('width')), height: Number(result.getAttribute('height')) };
-        if (!this.modal) surface.style.height = `min(${size.height}px, 22.5rem, 50vh)`;
+        if (this.chat) {
+          surface.style.aspectRatio = `${size.width} / ${size.height}`;
+          surface.style.maxHeight = `min(${size.height + 24}px, var(--chat-diagram-height))`;
+        } else if (!this.modal) surface.style.height = `min(${size.height}px, 22.5rem, 50vh)`;
         surface.classList.remove('failed');
         transform();
         if (this.fitted) fit();
@@ -63,7 +73,18 @@ export class ExplanationViewport extends Component {
       onFailure: () => { svg = null; enlarge.hidden = true; surface.style.height = ''; surface.classList.add('failed'); zoom.cancelGesture(); },
     });
     const surface = h('div', { class: this.modal ? 'explanation-viewer-surface' : 'explanation-inline-surface', role: 'group', 'aria-label': t(this.modal ? 'part.viewer' : 'part.inline-viewport'), tabindex: '0', 'data-focus': `${this.modal ? 'viewer' : 'inline'}-${identity}`, 'data-explanation-viewer': this.modal ? identity : null }, host);
-    const zoom = new PanZoom(surface, this.view, view => { if (!fitting) this.fitted = false; this.view = view; transform(); controls?.setScale(view.k); }, { mode: this.modal ? 'canvas' : 'inline', hint: t(wheelHintKey()) });
+    const zoom = new PanZoom(surface, this.view, view => {
+      if (!fitting) this.fitted = false;
+      this.view = view;
+      transform();
+      controls?.setScale(view.k);
+    }, {
+      mode: this.modal ? 'canvas' : 'inline', hint: t(wheelHintKey()),
+      scrollTarget: this.chat ? () => surface.closest('.exchanges') : undefined,
+    });
+    if (this.chat) surface.addEventListener("click", () => {
+      if (svg && !zoom.dragged) enlarge.click();
+    });
     const actions = {
       ArrowLeft: [-40, 0], ArrowRight: [40, 0], ArrowUp: [0, -40], ArrowDown: [0, 40],
     };
@@ -90,7 +111,15 @@ export class ExplanationViewport extends Component {
     document.addEventListener('pointerdown', dismissOutside, { passive: true, signal: lifetime.signal });
     document.addEventListener('click', dismissOutside, { capture: true, passive: true, signal: lifetime.signal });
     surface.addEventListener('focus', () => closeMenu());
-    const strip = h('div', { class: 'explanation-viewer-controls' }, this.modal ? controls.el : operationButton('whole', t('part.whole'), { 'data-focus': `whole-${identity}`, onclick: whole }), moveGroup);
+    const hint = h('p', { class: 'explanation-hint', hidden: this.chat }, t('part.inline-hint'));
+    const help = this.chat ? h('button', { type: 'button', class: 'operation-button',
+      'aria-label': t('focus.help'), title: t('focus.help'), 'aria-expanded': 'false',
+      onclick: event => {
+        hint.hidden = !hint.hidden;
+        event.currentTarget.setAttribute('aria-expanded', String(!hint.hidden));
+      },
+    }, '?') : null;
+    const strip = h('div', { class: 'explanation-viewer-controls' }, this.modal || this.chat ? controls.el : operationButton('whole', t('part.whole'), { 'data-focus': `whole-${identity}`, onclick: whole }), moveGroup, help);
     const resize = new ResizeObserver(() => { if (!surface.getClientRects().length) zoom.cancelGesture(); if (this.fitted) fit(); });
     const removal = new MutationObserver(() => {
       if (!surface.isConnected) cleanup();
@@ -101,6 +130,6 @@ export class ExplanationViewport extends Component {
     this.cleanup = cleanup;
     const heading = h('header', { class: 'explanation-block-header' }, h('div', { class: 'part-metadata' }, h(this.modal ? 'h2' : 'strong', { class: this.modal ? 'dialog-title' : null }, part.title), h('span', { class: 'badge' }, t(`part.role.${part.role}`))), this.modal ? null : enlarge);
     return h(this.modal ? 'div' : 'section', { class: this.modal ? 'explanation-viewer' : 'explanation-block', 'data-part': this.modal ? null : part.type, onpointerdown: dismissOutside },
-      heading, strip, surface, this.modal ? null : h('p', { class: 'explanation-hint' }, t('part.inline-hint')));
+      heading, this.chat ? [surface, strip] : [strip, surface], this.modal ? null : hint);
   }
 }

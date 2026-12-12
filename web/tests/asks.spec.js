@@ -150,6 +150,7 @@ test("more_than_five_exchanges_collapse_the_middle_and_expand_on_click", async (
 
 test("preset_ask_button_fills_the_input_without_sending", async ({ shoryo, page }) => {
   const q2 = card(page, "q2");
+  await q2.locator(".quick-fold summary").click();
   await action(q2, "quick-ask").first().click();
 
   await expect(q2.locator("[data-field=ask]")).toHaveValue("Explain more");

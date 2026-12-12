@@ -112,7 +112,7 @@ function reply(ask, local, onLocal, t, question, emit, codeParts, diagramParts) 
         "div",
         { class: "reply", "data-reply": true },
         h("span", { class: "speaker" }, t("thread.llm")),
-        explanation(ask.reply.parts, question.lang, `${question.round}-${question.id}-ask-${ask.id}`, emit, codeParts, diagramParts),
+        explanation(ask.reply.parts, question.lang, `${question.round}-${question.id}-ask-${ask.id}`, emit, codeParts, diagramParts, !!question.number),
         local.canAsk
           ? h(
               "button",
@@ -180,9 +180,9 @@ function askBox(question, local, onLocal, emit, t) {
           ),
         )
       : null,
-    h(
-      "div",
-      { class: "quick-asks" },
+    h("details", { class: "quick-fold", open: local.presets },
+    h("summary", { "data-focus": `quick-${question.id}` }, t("focus.presets")),
+    h("div", { class: "quick-asks" },
       // A suggestion only fills the field: a mistaken press must not reach the LLM.
       QUICK_ASKS.filter((key) => key !== "thread.quick.recommendation" || question.hasRecommendation).map((key) =>
         h(
@@ -202,7 +202,7 @@ function askBox(question, local, onLocal, emit, t) {
           t(key),
         ),
       ),
-    ),
+    )),
     h(
       "div",
       { class: "free-ask" },

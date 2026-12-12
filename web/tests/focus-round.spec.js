@@ -24,8 +24,67 @@ test("presets append to the question being composed", async ({ page }) => {
   const first = card(page, "q2");
   const field = first.locator("[data-field=ask]");
   await field.fill("Why?");
+  await first.locator(".quick-fold summary").click();
   await action(first, "quick-ask").first().click();
   await expect(field).toHaveValue("Why?\nExplain more");
+});
+
+test("reading modes fit diagrams, keep manual zoom and return to a draft", async ({ page, shoryo }) => {
+  const scope = card(page, "q2");
+  const pane = scope.locator(".chat-pane");
+  await shoryo.op({ op: "ask", question: "q2", text: "How?" });
+  await shoryo.reply(1, { parts: [
+    { type: "flow", title: "Path", role: "example", nodes: [
+      { id: "start", label: "First", kind: "start", position: { x: 130, y: 100 } },
+      { id: "end", label: "Last", kind: "end", position: { x: 800, y: 100 } },
+    ], edges: [], canvas: { width: 960, height: 220 } },
+    { type: "code", role: "example", language: "pseudocode", body: "if ready:\n    notify()" },
+  ] });
+  const svg = pane.locator(".explanation-inline-surface svg");
+  await expect(svg).toBeVisible();
+  const width = async el => (await el.boundingBox()).width;
+  const initial = await width(pane);
+  await expect.poll(() => width(svg)).toBeLessThan(initial);
+  const field = pane.locator("[data-field=ask]");
+  await field.fill("Another question");
+  await action(pane, "expand-chat").click();
+  expect(await width(pane)).toBeGreaterThan(initial);
+  await expect.poll(() => width(svg)).toBeGreaterThan(initial);
+  await pane.getByRole("button", { name: "Zoom in", exact: true }).click();
+  const zoomed = await width(svg);
+  await action(pane, "fullscreen-chat").click();
+  await expect(scope.locator(".options")).toBeHidden();
+  await expect.poll(() => width(svg)).toBeCloseTo(zoomed);
+  await action(pane, "enlarge-code").click();
+  await expect(page.getByRole("dialog").locator("pre")).toHaveText("if ready:\n    notify()");
+  await page.keyboard.press("Escape");
+  await expect(scope.locator(".options")).toBeHidden();
+  await page.keyboard.press("Escape");
+  await expect(scope.locator(".options")).toBeVisible();
+  await expect(field).toHaveValue("Another question");
+  expect(await width(pane)).toBeGreaterThan(initial);
+});
+
+test("one finger over a chat diagram scrolls the conversation without opening the diagram", async ({ page, shoryo, context }) => {
+  const pane = card(page, "q2").locator(".chat-pane");
+  await shoryo.op({ op: "ask", question: "q2", text: "Example?" });
+  await shoryo.reply(1, { parts: [
+    { type: "flow", title: "Steps", role: "example", nodes: [{ id: "a", kind: "process", label: "Work" }], edges: [] },
+    { type: "text", body: "Details\n".repeat(80) },
+  ] });
+  const surface = pane.locator(".explanation-inline-surface");
+  await expect(surface.locator("svg")).toBeVisible();
+  const log = pane.locator(".exchanges");
+  await log.evaluate(el => { el.scrollTop = 0; });
+  const box = await surface.boundingBox();
+  const cdp = await context.newCDPSession(page);
+  const touch = (type, y) => cdp.send("Input.dispatchTouchEvent", { type,
+    touchPoints: y ? [{ x: box.x + 50, y: box.y + y }] : [] });
+  await touch("touchStart", 70);
+  await touch("touchMove", 20);
+  await touch("touchEnd");
+  await expect.poll(() => log.evaluate(el => el.scrollTop)).toBeGreaterThan(30);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
 });
 
 test("chat is alongside the options and closing it widens the answer", async ({ page }) => {

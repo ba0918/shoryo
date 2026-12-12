@@ -10,11 +10,11 @@ export class CodeParts {
 
   begin() { this.shown.clear(); }
 
-  render(part, lang, identity) {
+  render(part, lang, identity, emit) {
     this.shown.add(identity);
     let component = this.items.get(identity);
     if (!component || JSON.stringify(component.data.part) !== JSON.stringify(part)) {
-      component = new CodePart();
+      component = new CodePart(emit);
       this.items.set(identity, component);
     }
     return component.update({ part, lang, identity }).el;
@@ -25,9 +25,9 @@ export class CodeParts {
   }
 }
 
-class CodePart extends Component {
-  constructor() {
-    super();
+export class CodePart extends Component {
+  constructor(emit) {
+    super(emit);
     this.feedback = null;
     this.manual = false;
   }
@@ -69,7 +69,10 @@ class CodePart extends Component {
           h("span", { class: "badge" }, t(`part.role.${part.role}`))),
         h("div", { class: "code-controls" },
           h("button", { type: "button", class: "operation-button", "aria-label": t("part.copy-code"), title: t("part.copy-code"), "data-focus": `copy-code-${identity}`, onclick: () => this.copy() }, operationIcon(this.feedback === "part.copied" ? "success" : "copy")),
-          select)),
+          select,
+          this.emit ? h("button", { type: "button", class: "operation-button", "aria-label": t("focus.code"),
+            title: t("focus.code"), "data-action": "enlarge-code", "data-focus": `enlarge-${identity}`,
+            onclick: () => this.emit({ type: "show-part", part, identity }) }, operationIcon("enlarge")) : null)),
       pre, h("span", { class: "code-feedback", role: "status", "aria-live": "polite" }, this.feedback ? t(this.feedback) : ""));
   }
 }

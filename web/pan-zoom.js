@@ -18,12 +18,13 @@ export const wheelHintKey = () => /Mac/.test(navigator.userAgentData?.platform ?
 /// view; `commit` is "now" when a gesture or a button has ended on it, "idle" while the wheel
 /// turns, and undefined during a drag or a pinch.
 export class PanZoom {
-  constructor(wrap, view, onView, { mode = "canvas", hint = "" } = {}) {
+  constructor(wrap, view, onView, { mode = "canvas", hint = "", scrollTarget = () => document.scrollingElement } = {}) {
     this.wrap = wrap;
     this.view = { ...view };
     this.onView = onView;
     this.mode = mode;
     this.hint = hint;
+    this.scrollTarget = scrollTarget;
     /// A drag or pinch is going on.
     this.panning = false;
     /// The press that is ending moved the drawing, so its click is not a selection.
@@ -68,6 +69,7 @@ export class PanZoom {
     const listen = (name, handler, options = {}) => wrap.addEventListener(name, handler, { ...options, signal: lifetime.signal });
     const pointers = new Map();
     let gesture = null;
+    let touchDistance = 0;
     const local = (event) => {
       const box = wrap.getBoundingClientRect();
       return { x: event.clientX - box.left, y: event.clientY - box.top };
@@ -103,6 +105,7 @@ export class PanZoom {
       pointers.set(event.pointerId, this.mode === "inline" && event.pointerType === "touch" ? { x: event.clientX, y: event.clientY } : local(event));
       if (this.mode === "inline" && event.pointerType === "touch") wrap.setPointerCapture(event.pointerId);
       this.dragged = false;
+      touchDistance = 0;
       gesture = { view: { ...this.view }, start: [...pointers.values()].map((p) => ({ ...p })) };
     });
     listen("pointermove", (event) => {
@@ -111,7 +114,10 @@ export class PanZoom {
       pointers.set(event.pointerId, inlineTouch ? { x: event.clientX, y: event.clientY } : local(event));
       const now = [...pointers.values()];
       if (inlineTouch && now.length === 1) {
-        document.scrollingElement.scrollBy(0, gesture.start[0].y - now[0].y);
+        const dy = gesture.start[0].y - now[0].y;
+        touchDistance += Math.abs(dy);
+        if (touchDistance > DRAG_PX) this.dragged = true;
+        this.scrollTarget().scrollBy(0, dy);
         gesture = { view: { ...this.view }, start: now.map(p => ({ ...p })) };
         return;
       }

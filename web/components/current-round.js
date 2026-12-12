@@ -34,7 +34,7 @@ class QuestionIndex extends Component {
         h("div", { class: "index-caption" }, h("strong", {}, subject), h("span", {}, progress)),
         h("progress", { max: entries.length || 1, value: done, "aria-label": progress }),
         entries.map(({ id, text, approved, provisional }, i) => h("button", {
-          class: approved ? "approved" : "", "data-select-question": id,
+          class: approved ? "approved" : "", "data-select-question": id, title: text,
           "aria-current": String(id === selected), "data-focus": `pick-${id}`,
           onclick: () => {
             if (this.open) { this.open = false; this.redraw(); }
@@ -95,6 +95,27 @@ class SendBar extends Component {
 }
 
 export class CurrentRound {
+  resizeChat(action) {
+    const pane = this.el.querySelector(".focus-entry:not([hidden]) .chat-pane:not([hidden])");
+    if (!pane) return;
+    const history = pane.querySelector(".exchanges");
+    // Reflow changes line breaks and diagram heights. Anchor on the part being read.
+    const top = history?.getBoundingClientRect().top;
+    const anchor = history && [...history.querySelectorAll(".asked, [data-part]")].find(el => el.offsetHeight && el.getBoundingClientRect().bottom > top);
+    const offset = anchor && (top - anchor.getBoundingClientRect().top) / anchor.offsetHeight;
+    const atEnd = history && history.scrollTop > 0 && history.scrollHeight - history.scrollTop - history.clientHeight < 4;
+    const [mode, enabled, target] = {
+      "expand-chat": ["wide-chat", true, "restore-chat"],
+      "restore-chat": ["wide-chat", false, "expand-chat"],
+      "fullscreen-chat": ["reading-chat", true, "return-chat"],
+      "return-chat": ["reading-chat", false, "fullscreen-chat"],
+    }[action];
+    this.el.classList.toggle(mode, enabled);
+    pane.querySelector(`[data-action="${target}"]`).focus({ preventScroll: true });
+    if (atEnd) history.scrollTop = history.scrollHeight;
+    else if (anchor) history.scrollTop += anchor.getBoundingClientRect().top - history.getBoundingClientRect().top + offset * anchor.offsetHeight;
+  }
+
   hasDirty() {
     return [...this.cards.items.values()].some(component => component.customDraft.dirty.size > 0);
   }

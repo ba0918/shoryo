@@ -43,7 +43,7 @@ test("next follows the original question order including provisional answers", a
 
 test("card_starts_folded_and_opens_to_premise_and_option_details", async ({ page }) => {
   const q2 = card(page, "q2");
-  await expect(q2.getByText("Where does the data live?")).toBeVisible();
+  await expect(q2.getByRole("heading", { name: "Where does the data live?" })).toBeVisible();
   await expect(mark(q2, "human")).toBeVisible();
   await expect(q2.getByText("Later questions rest on q2.")).toBeVisible();
   await expect(q2.locator("[data-chain]")).toContainText("Person reads cards");
@@ -93,7 +93,7 @@ test("chain_shows_short_names_and_opens_full_text", async ({ page }) => {
 test("provisional_answers_use_the_same_controls_as_other_questions", async ({ page }) => {
   await page.locator('[data-select-question="q3"]').click();
   const q3 = card(page, "q3");
-  await expect(q3.getByText("What is the file called?")).toBeVisible();
+  await expect(q3.getByRole("heading", { name: "What is the file called?" })).toBeVisible();
   await q3.getByRole("radio", { name: /q3 no/ }).check();
   await expect(q3.locator("[data-consequence]")).toHaveText("With q3 no, the topic goes this way.");
   await expect(q3.locator("[data-field=ask]")).toBeVisible();

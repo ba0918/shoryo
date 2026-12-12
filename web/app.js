@@ -6,6 +6,7 @@ import { h, focusSelector } from "./dom.js";
 import { knows, translator } from "./strings.js";
 import { CurrentRound } from "./components/current-round.js";
 import { DialogLayer } from "./components/dialog.js";
+import { CodePart } from "./components/code-part.js";
 import { Header, Tabs } from "./components/header.js";
 import { DecisionsTab } from "./components/decisions.js";
 import { DEFAULT_VIEW, MapTab } from "./components/map.js";
@@ -72,6 +73,7 @@ let pendingExplanationFocus = null;
 
 const emit = (event) => handle(event);
 wideScreen.addEventListener("change", event => {
+  if (current.el.classList.contains("reading-chat")) return;
   ui.chatOpen = event.matches;
   render();
 });
@@ -86,6 +88,12 @@ const decisions = new DecisionsTab(emit);
 const ended = h("p", { class: "ended", "data-ended": true, hidden: true });
 const map = new MapTab(emit);
 const dialogs = new DialogLayer(emit, {
+  part: ({ part, identity, lang }) => ({
+    label: part.title ?? part.language,
+    attrs: { "data-reading-part": part.type },
+    body: part.type === "code" ? new CodePart().update({ part, lang, identity: `dialog-${identity}` }).el
+      : [h("h2", {}, part.title), h("span", { class: "badge" }, translator(lang)(`part.role.${part.role}`)), diagramView(part.source, lang, "canvas")],
+  }),
   explanation: data => ({ label: data.part.title, attrs: { "data-explanation-dialog": data.identity }, body: null }),
   "confirm-send": confirmSend,
   "confirm-link": confirmLink,
@@ -146,6 +154,9 @@ function render() {
   ended.textContent = t("screen.ended");
   const round = currentRoundData(shown, ui.landed);
   current.update(round, lang, ui.selected, ui.chatOpen);
+  if (ui.tab !== "current" || !current.el.querySelector(".focus-entry:not([hidden]) .chat-pane:not([hidden])")) {
+    current.el.classList.remove("reading-chat", "wide-chat");
+  }
   updateWaitFooter();
   past.update(pastRoundsData(shown, ui.pastRound, ui.landed));
   map.update({ ...mapData(shown, ui.mapRange, ui.mapSelected, ui.mapRoot), view: ui.mapView ?? DEFAULT_VIEW, visible: ui.tab === "map" });
@@ -300,6 +311,7 @@ function focusKey(element) {
 
 function dialogData(shown) {
   const dialog = ui.dialog;
+  if (dialog?.kind === "part") return { kind: "part", data: { ...dialog, lang: shown.lang }, lang: shown.lang };
   if (dialog?.kind === "explanation") return { kind: "explanation", data: { part: dialog.part, identity: dialog.identity, lang: shown.lang }, lang: shown.lang };
   if (dialog?.kind === "decision") {
     const detail = decisionDetail(shown, dialog.decision);
@@ -615,6 +627,11 @@ function handle(event) {
       ui.tab = event.tab;
       ui.landed = null;
       break;
+    case "expand-chat":
+    case "restore-chat":
+    case "fullscreen-chat":
+    case "return-chat":
+      return current.resizeChat(event.type);
     case "chat":
       return toggleChat(event.open);
     case "question-path":
@@ -674,6 +691,9 @@ function handle(event) {
     case "show-finished-picture":
       ui.dialog = { kind: "finished-picture" };
       break;
+    case "show-part":
+      ui.dialog = { kind: "part", part: event.part, identity: event.identity };
+      break;
     case "show-explanation":
       ui.dialog = { kind: "explanation", identity: event.identity, part: event.part };
       break;
@@ -718,7 +738,9 @@ function handle(event) {
 
 // Escape closes the open dialog, the way its close button does.
 document.addEventListener("keydown", (event) => {
-  if (event.key === "Escape" && ui.dialog) handle({ type: "close-dialog" });
+  if (event.key !== "Escape" || event.isComposing || event.defaultPrevented) return;
+  if (ui.dialog) handle({ type: "close-dialog" });
+  else if (current.el.classList.contains("reading-chat")) current.resizeChat("return-chat");
 });
 
 loadConfig();
