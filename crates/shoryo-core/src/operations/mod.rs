@@ -6,15 +6,15 @@ mod answers;
 mod editing;
 mod interactions;
 mod refusal;
+mod reviews;
+mod submission;
 
 use std::collections::HashSet;
 
 use serde::{Deserialize, Serialize};
 
 use crate::ids::{AskId, DecisionId, EventId, QuestionId};
-use crate::state::{
-    AnswerMethod, Class, InReview, Question, Round, SentAs, Stamp, Timestamp, Topic,
-};
+use crate::state::{AnswerMethod, Class, Question, Round, Stamp, Timestamp, Topic};
 
 pub use refusal::OperationRefusal;
 
@@ -151,13 +151,6 @@ impl Topic {
         }
     }
 
-    pub fn is_in_review(&self, decision: &DecisionId) -> bool {
-        self.records
-            .in_review
-            .iter()
-            .any(|mark| &mark.decision == decision)
-    }
-
     /// The questions of the unsent current round that have no stamp, in their order.
     pub fn unstamped(&self) -> Vec<QuestionId> {
         self.current_round()
@@ -249,80 +242,6 @@ impl Topic {
             return Err(OperationRefusal::RoundSubmitted);
         }
         Ok(round)
-    }
-
-    fn request_review(&mut self, decision: DecisionId) -> Result<(), OperationRefusal> {
-        if self.current_round().is_some_and(|round| round.submitted) {
-            return Err(OperationRefusal::ReviewWhileRoundSent);
-        }
-        if self.find_decision(&decision).is_none() {
-            return Err(OperationRefusal::UnknownDecision { decision });
-        }
-        if self.is_in_review(&decision) {
-            return Ok(());
-        }
-        let since_round = self.current_round().map_or(0, |round| round.number);
-        let event = self.allocate_event_id()?;
-        self.records.in_review.push(InReview {
-            decision: decision.clone(),
-            since_round,
-        });
-        self.push_event(event, EventKind::ReviewRequested { decision });
-        Ok(())
-    }
-
-    fn stop_review(&mut self, decision: DecisionId) -> Result<(), OperationRefusal> {
-        if !self.is_in_review(&decision) {
-            return Err(OperationRefusal::NotInReview { decision });
-        }
-        let event = self.allocate_event_id()?;
-        self.records
-            .in_review
-            .retain(|mark| mark.decision != decision);
-        self.push_event(event, EventKind::ReviewStopped { decision });
-        Ok(())
-    }
-
-    fn submit(
-        &mut self,
-        made_on: u32,
-        expected: Option<&[SentAnswer]>,
-        now: Timestamp,
-    ) -> Result<(), OperationRefusal> {
-        if self
-            .current_round()
-            .is_some_and(|round| round.number != made_on)
-        {
-            return Err(OperationRefusal::NotCurrentRound { round: made_on });
-        }
-        let answers = self.open_round()?.sent_answers()?;
-        if let Some(expected) = expected {
-            for answer in expected {
-                answer.validate()?;
-            }
-            if expected != answers {
-                return Err(OperationRefusal::AnswersChanged);
-            }
-        }
-        let event = self.allocate_event_id()?;
-        let sent_as = if self.records.in_review.is_empty() {
-            SentAs::Proceeded
-        } else {
-            SentAs::ReviewRequested
-        };
-        let round = self.open_round()?;
-        round.submitted = true;
-        round.sent_at = Some(now);
-        round.sent_as = round.questions.is_empty().then_some(sent_as);
-        let number = round.number;
-        self.push_event(
-            event,
-            EventKind::Submitted {
-                round: number,
-                answers,
-            },
-        );
-        Ok(())
     }
 
     fn push_event(&mut self, id: EventId, kind: EventKind) {
