@@ -66,6 +66,7 @@ test("card_starts_folded_and_opens_to_premise_and_option_details", async ({ page
 
 test("recommended_option_is_preselected", async ({ page }) => {
   await expect(card(page, "q2").getByRole("radio", { name: /One JSON file/ })).toBeChecked();
+  await page.locator("[data-select-question=q4]").click();
   await expect(card(page, "q4").getByRole("radio", { name: /q4 yes/ })).toBeChecked();
 });
 
@@ -126,6 +127,8 @@ test("send_locks_the_round", async ({ page }) => {
 
 test("note_typed_is_kept_when_the_page_is_reopened_without_leaving_the_field", async ({ shoryo, page }) => {
   const note = card(page, "q2").locator("[data-field=note] textarea");
+  await expect(note).toBeHidden();
+  await card(page, "q2").locator(".note-fold summary").click();
   await note.fill("Only while testing.");
   await expect.poll(async () => (await storedTopic(shoryo)).rounds.at(-1).questions.find(question => question.id === "q2").answer.note).toBe("Only while testing.");
 

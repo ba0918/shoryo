@@ -43,6 +43,8 @@ test("keyboard_alone_answers_stamps_asks_reviews_and_sends", async ({ shoryo, pa
   await keyboardTo(page, '[data-arrival-entry]');
   await page.keyboard.press("Enter");
   await expect(card(page, "q2").getByText("Keyboard reply")).toBeInViewport();
+  await keyboardTo(page, '[data-select-question=q4]');
+  await page.keyboard.press("Enter");
   await keyboardTo(page, '[data-card=q4] [data-action=stamp]');
   await page.keyboard.press("Enter");
   await expect(page.locator('[data-panel=current] [data-action=send]')).toBeEnabled();
@@ -173,6 +175,7 @@ test("provisional_row_keeps_keyboard_focus_on_its_toggle_when_opened_and_folded"
 });
 
 test("reply_during_note_editing_does_not_overwrite_the_completed_note_with_older_text", async ({ shoryo, page, request }) => {
+  await card(page, "q2").locator(".note-fold summary").click();
   await shoryo.op({ op: "ask", question: "q2", text: "Explain this answer" });
   const ask = (await shoryo.wait()).find(event => event.kind === "ask").ask;
   await expect(card(page, "q2").locator("[data-mark=writing]")).toBeVisible();
@@ -241,6 +244,7 @@ test("choosing_a_tab_keeps_focus_on_the_retained_tab_control", async ({ page }) 
 });
 
 test("a_note_edit_back_to_earlier_text_is_saved_after_another_tab_changes_the_note", async ({ shoryo, page, context, request }) => {
+  await card(page, "q2").locator(".note-fold summary").click();
   await shoryo.op({ op: "ask", question: "q2", text: "Explain this answer" });
   const ask = (await shoryo.wait()).find(event => event.kind === "ask").ask;
   await expect(card(page, "q2").locator("[data-mark=writing]")).toBeVisible();

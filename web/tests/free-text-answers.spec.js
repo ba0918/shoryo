@@ -114,7 +114,9 @@ test("a note being composed when another client submits shows only the actual se
   await setup(shoryo, page);
   await shoryo.op({ op: "note", question: "q1", text: "base" });
   const field = q(page).locator('[data-field="note"] textarea');
-  await expect(field).toHaveValue("base"); await field.focus();
+  await expect(field).toHaveValue("base");
+  if (!await field.isVisible()) await q(page).locator(".note-fold summary").click();
+  await field.focus();
   await field.evaluate(el => el.setSelectionRange(4, 4));
   const cdp = await context.newCDPSession(page);
   await cdp.send("Input.imeSetComposition", { text: "にほん", selectionStart: 3, selectionEnd: 3 });
@@ -261,6 +263,7 @@ test("a failed focused note is recoverable but is never displayed as another cli
   await page.route("**/api/op", async route => {
     if (route.request().postDataJSON().op === "note") await route.abort("failed"); else await route.continue();
   });
+  await q(page).locator(".note-fold summary").click();
   await q(page).locator('[data-field="note"] textarea').fill("not actually sent");
   await expect(page.getByRole("alert")).toBeVisible();
   await shoryo.submit();
@@ -377,6 +380,7 @@ test("a clean tab never writes its older field over a newer tab when confirming"
   await setup(shoryo, page);
   await q(page).locator('[data-action="stamp"]').click();
   const second = await context.newPage(); await second.goto(shoryo.url);
+  await q(second).locator(".note-fold summary").click();
   await q(second).locator('[data-field="note"] textarea').fill("newer note");
   await q(second).locator('[data-field="note"] textarea').blur();
   await expect.poll(async () => (await storedView(shoryo)).expected_answers[0].note).toBe("newer note");
@@ -390,6 +394,7 @@ test("a clean tab never writes its older field over a newer tab when confirming"
 test("immediate custom stamp and send use the exact body without inactive notes", async ({ shoryo, page }) => {
   await setup(shoryo, page);
   const scope = q(page);
+  await scope.locator(".note-fold summary").click();
   await scope.locator('[data-field="note"] textarea').fill("hidden note");
   await other(scope).check();
   await custom(scope).fill("  answer\ncondition  ");
@@ -518,6 +523,7 @@ test("keyboard Other selection keeps the custom field through saved SSE and clas
 test("Other is available folded and restores both drafts after radio switches", async ({ shoryo, page }) => {
   await setup(shoryo, page);
   const scope = q(page);
+  await scope.locator(".note-fold summary").click();
   await scope.locator('[data-field="note"] textarea').fill("choice note");
   await other(scope).check();
   await custom(scope).fill("  Own answer\nwith conditions  ");
@@ -553,6 +559,7 @@ test("blank custom explains refusal but deferral may be stamped", async ({ shory
 test("sent custom bodies stay literal and read-only in history and both map contexts after acknowledgment and restart", async ({ shoryo, page }) => {
   await setup(shoryo, page);
   const body = "  <img src=x onerror=alert(1)>\nsecond line  ";
+  await q(page).locator(".note-fold summary").click();
   await q(page).locator('[data-field="note"] textarea').fill("inactive note");
   await other(q(page)).check(); await custom(q(page)).fill(body);
   await q(page).locator('[data-action="stamp"]').click();
@@ -598,6 +605,7 @@ test("UI blank feedback agrees with Rust for U0085 and UFEFF", async ({ shoryo, 
 
 test("custom deferral confirmation and sent display exclude retained body and note", async ({ shoryo, page }) => {
   await setup(shoryo, page);
+  await q(page).locator(".note-fold summary").click();
   await q(page).locator('[data-field="note"] textarea').fill("inactive note");
   await other(q(page)).check(); await custom(q(page)).fill("retained custom draft");
   await q(page).getByRole("switch").focus(); await q(page).getByRole("switch").press("Space");

@@ -32,10 +32,12 @@ async function askIds(shoryo, count) {
 
 test("two_asks_pending_while_other_cards_stay_usable", async ({ shoryo, page }) => {
   await askFreely(card(page, "q2"), "Why a file?");
+  await page.locator("[data-select-question=q4]").click();
   await askFreely(card(page, "q4"), "Who else could delete it?");
 
-  await expect(mark(card(page, "q2"), "writing")).toBeVisible();
   await expect(mark(card(page, "q4"), "writing")).toBeVisible();
+  await page.locator("[data-select-question=q2]").click();
+  await expect(mark(card(page, "q2"), "writing")).toBeVisible();
   await card(page, "q2").getByRole("radio", { name: /A database/ }).check();
   await expect(card(page, "q2").locator("[data-consequence]")).toHaveText(
     "With A database, the topic goes this way.",
@@ -62,15 +64,17 @@ test("ask_sent_with_enter_shows_writing_then_the_reply", async ({ shoryo, page }
 
 test("reply_appears_under_its_card", async ({ shoryo, page }) => {
   await askFreely(card(page, "q2"), "Why a file?");
+  await page.locator("[data-select-question=q4]").click();
   await askFreely(card(page, "q4"), "Who else?");
   const [first, second] = await askIds(shoryo, 2);
 
   await shoryo.reply(first, { text: "Because a file moves with the person." });
 
+  await expect(mark(card(page, "q4"), "writing")).toBeVisible();
+  await page.locator("[data-select-question=q2]").click();
   await expect(card(page, "q2").getByText("Because a file moves with the person.")).toBeVisible();
   await expect(mark(card(page, "q2"), "writing")).toHaveCount(0);
   await expect(card(page, "q4").getByText("Because a file moves")).toHaveCount(0);
-  await expect(mark(card(page, "q4"), "writing")).toBeVisible();
   expect(second).not.toBe(first);
 });
 

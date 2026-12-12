@@ -85,6 +85,7 @@ test.beforeEach(async ({ shoryo, page }) => {
 test("past_round_shows_replies_and_diagrams_as_answered", async ({ shoryo, page }) => {
   await askAndReply(shoryo, page, "q2", "A file is easy to move.", "a = File\nb = Disk\n| a | b |\na -> b : lives on");
   await card(page, "q2").getByRole("radio", { name: /A database/ }).check();
+  await card(page, "q2").locator(".note-fold summary").click();
   await card(page, "q2").locator("[data-field=note] textarea").fill("Only while testing.");
   await card(page, "q2").locator("[data-field=note] textarea").blur();
   await expect(card(page, "q2").locator("[data-field=note] textarea")).toHaveValue("Only while testing.");

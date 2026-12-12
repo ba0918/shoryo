@@ -13,12 +13,15 @@ export const node = (page, key) => page.locator(`[data-map] [data-map-node="${ke
 
 /// Stamps every question still without a stamp, presses "Send all" and confirms.
 export async function sendAll(page) {
+  const initial = await page.evaluate(() => document.querySelector("[data-panel=current] [data-card]:not([hidden])")?.dataset.card);
   const unstamped = page.locator('[data-panel=current] [data-action=stamp][aria-pressed="false"]');
   while ((await unstamped.count()) > 0) {
     const before = await unstamped.count();
+    if (!await unstamped.first().isVisible()) await page.locator("[data-unstamped-count]").click();
     await unstamped.first().click();
     await expect(unstamped).toHaveCount(before - 1);
   }
+  if (initial && !await card(page, initial).isVisible()) await page.locator(`[data-select-question="${initial}"]`).click();
   await page.locator("[data-panel=current] [data-action=send]").click();
   await page.locator("[data-confirm-send] [data-action=confirm-send]").click();
   // The page sends after the click returns; wait until the server holds the round as sent, so

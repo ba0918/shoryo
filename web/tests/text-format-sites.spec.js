@@ -122,6 +122,7 @@ test("an unsaved draft keeps its text and reads the question it belongs to", asy
     else await route.continue();
   });
   const note = card(page, "q2").locator("[data-field=note] textarea");
+  await card(page, "q2").locator(".note-fold summary").click();
   await note.fill(kept("draft"));
   await note.blur();
   await expect(page.getByRole("alert")).toBeVisible();

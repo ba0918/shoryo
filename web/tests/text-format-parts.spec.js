@@ -133,10 +133,11 @@ test.describe("tables fit the card", () => {
       await shoryo.op({ op: "ask", question: "q1", text: "Explain" });
       await shoryo.reply(1, { text: tables.seven });
       const scope = card(page, "q1");
+      if (width === 360) await action(scope, "open-chat").click();
       await expect(scope.locator("[data-reply] table")).toBeVisible();
       const measured = await scope.evaluate((cardElement) => {
-        const cardBox = cardElement.getBoundingClientRect();
         return [...cardElement.querySelectorAll("[data-part=text] table")].map((table) => {
+          const cardBox = table.closest(".chat-pane, .card").getBoundingClientRect();
           const box = table.getBoundingClientRect();
           const part = table.closest("[data-part=text]");
           return {

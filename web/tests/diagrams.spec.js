@@ -151,6 +151,7 @@ test("result_record_update_keeps_focus_on_the_retained_picture_node", async ({ s
 
 test("reply_diagram_is_sized_to_its_content", async ({ shoryo, page }) => {
   await page.setViewportSize({ width: 390, height: 800 });
+  await action(card(page, "q2"), "open-chat").click();
   const svg = await replyWith(shoryo, page, "a = File\nb = Disk\nc = Backup\n| a | b | c |\na -> b : lives on\nb -> c : copied to");
 
   const reply = await card(page, "q2").locator("[data-reply]").boundingBox();

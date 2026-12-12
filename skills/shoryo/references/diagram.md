@@ -18,6 +18,9 @@ One item per line. Blank lines are ignored.
 - A node sits in the first cell that names it. A declared node that no row names goes in an
   extra row under the grid.
 - A node named in a row but never declared is drawn with its id as the label.
+- In `finished_picture`, use the current question's id for a slot and the decision's id for a
+  settled node when there is a direct match. This lets the reader open that question or decision
+  from the picture. Update the grid and edges when changing an id.
 - Two edges between the same two nodes in opposite directions are drawn side by side, not on
   top of each other. Their labels go on opposite sides.
 - Keep labels short: a node shows about 11 Japanese or about 18 Latin characters per line, 3

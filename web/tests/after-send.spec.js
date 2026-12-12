@@ -159,7 +159,10 @@ test("new_round_clears_end_wait_after_proceeding", async ({ shoryo, page }) => {
 test("confirmation_is_not_submission_and_footer_is_readable_at_the_viewport_bottom_in_both_themes", async ({ shoryo, page }) => {
   await twoRounds(shoryo);
   await page.goto(shoryo.url);
-  for (const id of ["q2", "q4"]) await action(card(page, id), "stamp").click();
+  for (const id of ["q2", "q4"]) {
+    await page.locator(`[data-select-question="${id}"]`).click();
+    await action(card(page, id), "stamp").click();
+  }
   await action(page, "send").click();
   await expect(page.locator('[data-confirm-send]')).toBeVisible();
   await expect(notice(page)).not.toBeVisible();

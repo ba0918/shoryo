@@ -115,6 +115,7 @@ export function currentRoundData(view, landed = null) {
   return {
     lang: view.lang,
     result: result ? resultData(view, locked) : null,
+    subject: round.subject,
     human: questions.filter((q) => q.cls === "human").map((q) => q.data),
     provisional: questions.filter((q) => q.cls === "provisional").map((q) => q.data),
     send: {

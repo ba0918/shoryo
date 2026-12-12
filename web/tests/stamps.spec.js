@@ -34,6 +34,7 @@ test.describe("on a round with questions", () => {
     await stamp(card(page, "q2")).click();
     await expect(action(page, "send")).toBeDisabled();
 
+    await page.locator("[data-select-question=q4]").click();
     await stamp(card(page, "q4")).click();
 
     await expect(action(page, "send")).toBeEnabled();
@@ -48,7 +49,8 @@ test.describe("on a round with questions", () => {
     await count.click();
 
     await expect(card(page, "q4")).toHaveAttribute("data-landed", "");
-    await expect(stamp(card(page, "q4"))).toBeInViewport();
+    await expect(card(page, "q4").getByRole("heading").first()).toBeInViewport();
+    await expect(card(page, "q4").getByRole("heading").first()).toBeFocused();
   });
 
   test("provisional_row_arrives_pre_approved_and_can_be_sent_back", async ({ page }) => {
@@ -66,9 +68,11 @@ test.describe("on a round with questions", () => {
 
   test("send_all_opens_a_confirmation_listing_each_answer_and_its_stamp", async ({ shoryo, page }) => {
     await card(page, "q2").getByRole("radio", { name: /A database/ }).check();
+    await card(page, "q2").locator(".note-fold summary").click();
     await card(page, "q2").locator("[data-field=note] textarea").fill("Only while testing.");
     await card(page, "q2").locator("[data-field=note] textarea").blur();
     await stamp(card(page, "q2")).click();
+    await page.locator("[data-select-question=q4]").click();
     await stamp(card(page, "q4")).click();
 
     await action(page, "send").click();
@@ -95,6 +99,7 @@ test("stamping_keeps_the_scroll_position_after_resizing_a_note", async ({ shoryo
   await page.setViewportSize({ width: 390, height: 720 });
   await page.goto(shoryo.url);
   const scope = card(page, "q1");
+  await scope.locator(".note-fold summary").click();
   await scope.locator("[data-field=note] textarea").evaluate(el => { el.style.height = "320px"; });
   const button = stamp(scope);
   await button.evaluate(el => el.scrollIntoView({ block: "center" }));
@@ -135,7 +140,7 @@ test.describe("with dated stamps", () => {
     await expect(stampTime(q2)).toHaveText(shown.time);
     await page.mouse.move(0, 0);
     await expect(stampTime(q2)).toBeHidden();
-    await card(current(page), "q2").locator("[data-field=note] textarea").focus();
+    await card(current(page), "q2").getByRole("switch").focus();
     await page.keyboard.press("Tab");
     await expect(q2).toBeFocused();
     await expect(stampTime(q2)).toBeVisible();

@@ -243,11 +243,13 @@ test("reply_after_sending_lands_in_its_past_round", async ({ shoryo, page }) => 
 });
 
 async function positionPendingReply(page, id, { submitted = true, exposed = false } = {}) {
+  if (!submitted) await page.locator("[data-select-question=q4]").click();
   await page.setViewportSize({ width: 900, height: 500 });
   const panel = submitted ? "past" : "current";
   const pending = page.locator(`[data-panel=${panel}] [data-ask="${id}"] [data-mark=writing]`);
   await expect(pending).toBeAttached();
   await pending.evaluate((element, { submitted, exposed }) => {
+    if (!submitted) return;
     const edge = submitted ? document.querySelector('[data-wait-footer]').getBoundingClientRect().top : innerHeight;
     window.scrollBy(0, element.getBoundingClientRect().top - (edge + (exposed ? -16 : 2)));
   }, { submitted, exposed });
@@ -278,7 +280,7 @@ test("late_reply_fully_covered_by_the_wait_footer_is_announced_and_counted", asy
 });
 
 for (const submitted of [true, false]) {
-  test(`partly_exposed_reply_is_seen_${submitted ? "above_the_wait_footer" : "at_viewport_bottom_without_a_footer"}`, async ({ shoryo, page }) => {
+  test(`partly_exposed_reply_is_seen_${submitted ? "above_the_wait_footer" : "inside_scrollable_chat"}`, async ({ shoryo, page }) => {
     const id = await ask(shoryo, page, "Explain near the bottom", "q4");
     if (submitted) {
       await shoryo.submit();
@@ -288,13 +290,20 @@ for (const submitted of [true, false]) {
       await expect(page.locator('[data-wait-footer]')).toHaveCount(0);
     }
     await positionPendingReply(page, id, { submitted, exposed: true });
-    await shoryo.reply(id, { text: "Partly exposed reply" });
+    await shoryo.reply(id, { text: "Partly exposed reply ".repeat(submitted ? 1 : 30) });
     const reply = page.locator(`[data-panel=${submitted ? "past" : "current"}] [data-ask="${id}"] [data-reply]`);
     await expect(reply).toBeAttached();
     const box = await reply.boundingBox();
-    const edge = submitted ? (await page.locator('[data-wait-footer]').boundingBox()).y : page.viewportSize().height;
-    expect(box.y).toBeLessThan(edge);
-    expect(box.y + box.height).toBeGreaterThan(edge);
+    if (submitted) {
+      const edge = (await page.locator('[data-wait-footer]').boundingBox()).y;
+      expect(box.y).toBeLessThan(edge);
+      expect(box.y + box.height).toBeGreaterThan(edge);
+    } else {
+      const clip = await reply.evaluate(el => el.closest(".exchanges").getBoundingClientRect().toJSON());
+      expect(box.height).toBeGreaterThan(clip.height);
+      expect(box.y).toBeLessThan(clip.bottom);
+      expect(box.y + box.height).toBeGreaterThan(clip.top);
+    }
     await page.clock.runFor(100);
     await expect(toast(page)).toHaveCount(0);
     await expect(badge(page)).toHaveCount(0);

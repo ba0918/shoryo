@@ -34,6 +34,7 @@ export function thread(question, local, onLocal, emit, codeParts, diagramParts) 
         )
       : null,
     open && asks.length > 0 ? exchanges(asks, local, onLocal, t, question, emit, codeParts, diagramParts) : null,
+    !asks.length && question.number && !question.locked ? h("p", { class: "chat-empty" }, t("focus.empty")) : null,
     question.locked ? null : askBox(question, local, onLocal, emit, t),
   );
 }
@@ -193,7 +194,7 @@ function askBox(question, local, onLocal, emit, t) {
             "data-focus": `quick-ask-${question.id}-${key}`,
             onclick: (event) => {
               const input = event.currentTarget.closest(".ask-box").querySelector("textarea");
-              input.value = t(key);
+              input.value += (input.value ? "\n" : "") + t(key);
               input.focus();
               input.setSelectionRange(input.value.length, input.value.length);
             },

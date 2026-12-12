@@ -13,9 +13,23 @@ const FIT_MAX_ZOOM = 1;
 const MAX_HEIGHT = "80vh";
 const PREFERRED_MIN_HEIGHT = 260;
 
-export function diagramView(text, lang, mode = "page") {
+export function diagramView(text, lang, mode = "page", links = [], emit) {
   const t = translator(lang);
   const { defs, content, size } = drawDiagram(text);
+  // Long labels already use click and Enter to expand. Their destinations stay in the list.
+  for (const node of content.querySelectorAll(".node:not(.cut)")) {
+    const link = links.find(item => item.id === node.dataset.node && item.slot === node.classList.contains("slot"));
+    if (!link) continue;
+    node.setAttribute("role", "button");
+    node.setAttribute("tabindex", "0");
+    node.setAttribute("aria-label", link.text);
+    node.addEventListener("click", () => emit(link.event));
+    node.addEventListener("keydown", event => {
+      if (event.key !== "Enter" && event.key !== " ") return;
+      event.preventDefault();
+      emit(link.event);
+    });
+  }
   const moved = document.createElementNS(SVG, "g");
   moved.append(content);
   const svg = document.createElementNS(SVG, "svg");

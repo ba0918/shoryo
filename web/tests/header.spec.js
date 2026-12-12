@@ -19,7 +19,7 @@ test.describe("with a readable config", () => {
 
     await expect(tab(page, "current")).toHaveText("今のラウンド");
     await expect(tab(page, "map")).toHaveText("地図");
-    await expect(action(page, "send")).toHaveText("まとめて送る");
+    await expect(action(page, "send")).toHaveText("送信内容を確認");
     await expect(card(page, "q2").getByRole("heading")).toHaveText("Where does the data live?");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(roundOne.title);
   });
@@ -27,6 +27,7 @@ test.describe("with a readable config", () => {
   test("refusal_of_an_action_is_shown_in_the_chosen_language", async ({ shoryo, page }) => {
     await banner(page).locator('[data-language="ja"]').click();
     const note = card(page, "q2").locator("[data-field=note] textarea");
+    await card(page, "q2").locator(".note-fold summary").click();
     await page.clock.install();
     await note.fill("Written while the round is sent from another tab.");
     await shoryo.submit();
@@ -47,7 +48,7 @@ test.describe("with a readable config", () => {
     const q2 = card(page, "q2");
     const pageText = () => page.locator("body").innerText();
 
-    await expect(action(q2, "thread-toggle")).toHaveText(/^LLM への質問/);
+    await expect(action(q2, "thread-toggle")).toHaveText(/^質問履歴/);
     await expect(action(q2, "follow-up")).toHaveText("この返事に続けて質問");
     const currentText = await pageText();
     await tab(page, "decisions").click();
@@ -148,6 +149,7 @@ test("back_control_is_in_the_header_and_only_when_there_is_history", async ({ sh
 });
 
 test("header_stays_fixed_while_scrolling", async ({ shoryo, page }) => {
+  await page.setViewportSize({ width: 1280, height: 420 });
   await shoryo.round({
     ...roundOne,
     questions: Array.from({ length: 8 }, (_, index) =>
@@ -159,9 +161,10 @@ test("header_stays_fixed_while_scrolling", async ({ shoryo, page }) => {
   await page.goto(shoryo.url);
   await expect(card(page, "q8")).toBeAttached();
 
+  await page.mouse.move(500, 250);
   await page.mouse.wheel(0, 4000);
 
-  await expect(card(page, "q1")).not.toBeInViewport();
+  await expect(card(page, "q1").getByRole("heading").first()).not.toBeInViewport();
   const box = await banner(page).boundingBox();
   expect(box.y).toBe(0);
   await expect(page.getByRole("heading", { level: 1 })).toBeInViewport();

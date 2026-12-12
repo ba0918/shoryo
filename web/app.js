@@ -35,8 +35,11 @@ const TABS = [{ id: "current" }, { id: "past" }, { id: "map" }, { id: "decisions
 /// What the screen shows until the config is read, and when it cannot be.
 const DEFAULT_CONFIG = { language: "en", theme: "system", unreadable: false };
 
+const wideScreen = matchMedia("(min-width: 821px)");
 const ui = {
   tab: "current",
+  selected: null,
+  chatOpen: wideScreen.matches,
   dialog: null,
   error: null,
   pastRound: null,
@@ -68,6 +71,10 @@ let dialogOpener = null;
 let pendingExplanationFocus = null;
 
 const emit = (event) => handle(event);
+wideScreen.addEventListener("change", event => {
+  ui.chatOpen = event.matches;
+  render();
+});
 
 const header = new Header(emit);
 const toasts = new Toasts(emit);
@@ -82,14 +89,17 @@ const dialogs = new DialogLayer(emit, {
   explanation: data => ({ label: data.part.title, attrs: { "data-explanation-dialog": data.identity }, body: null }),
   "confirm-send": confirmSend,
   "confirm-link": confirmLink,
-  "finished-picture": ({ picture, lang }) => {
+  "finished-picture": ({ picture, links, lang }) => {
     const t = translator(lang);
     return {
       label: t("header.finished-picture"),
       attrs: { "data-finished-picture": true },
       body: [
         h("h2", { class: "dialog-title" }, t("header.finished-picture")),
-        picture ? diagramView(picture, lang, "canvas") : h("p", { class: "empty" }, t("dialog.no-picture")),
+        picture ? diagramView(picture, lang, "canvas", links, emit) : h("p", { class: "empty" }, t("dialog.no-picture")),
+        links.length ? h("details", { class: "picture-links" },
+          h("summary", {}, t("focus.related")),
+          links.map(link => h("button", { class: "btn", onclick: () => emit(link.event) }, link.text))) : null,
       ],
     };
   },
@@ -134,7 +144,8 @@ function render() {
   for (const [id, panel] of Object.entries(panels)) panel.hidden = id !== ui.tab;
   ended.hidden = !view.topic.ended;
   ended.textContent = t("screen.ended");
-  current.update(currentRoundData(shown, ui.landed), lang);
+  const round = currentRoundData(shown, ui.landed);
+  current.update(round, lang, ui.selected, ui.chatOpen);
   updateWaitFooter();
   past.update(pastRoundsData(shown, ui.pastRound, ui.landed));
   map.update({ ...mapData(shown, ui.mapRange, ui.mapSelected, ui.mapRoot), view: ui.mapView ?? DEFAULT_VIEW, visible: ui.tab === "map" });
@@ -186,6 +197,8 @@ function arrivalVisible(arrival) {
   const element = arrivalElement(arrival);
   if (!element) return false;
   const box = element.getBoundingClientRect();
+  const clip = element.closest(".chat-pane .exchanges")?.getBoundingClientRect();
+  if (clip && (box.bottom <= clip.top || box.top >= clip.bottom)) return false;
   const footer = waitFooter.el.getBoundingClientRect();
   const bottom = footer.height > 0 ? Math.min(innerHeight, footer.top) : innerHeight;
   return box.height > 0 && box.width > 0 && box.bottom > header.el.getBoundingClientRect().bottom && box.top < bottom && box.right > 0 && box.left < innerWidth;
@@ -227,6 +240,10 @@ function viewArrival(id) {
   ui.tab = round?.submitted ? "past" : "current";
   if (ui.tab === "past") ui.pastRound = arrival.round;
   ui.landed = arrival.question ?? null;
+  if (ui.tab === "current" && ui.landed) {
+    selectHuman(ui.landed);
+    if (arrival.kind === "reply") ui.chatOpen = true;
+  }
   render();
   if (arrival.kind === "reply") (ui.tab === "past" ? past : current).revealReply(arrival.question);
   const element = arrivalElement(arrival) ?? panels[ui.tab].querySelector("[data-result], [data-past-round]");
@@ -297,7 +314,15 @@ function dialogData(shown) {
   }
   if (dialog?.kind === "confirm-link") return { kind: "confirm-link", data: { url: dialog.url, lang: shown.lang }, lang: shown.lang };
   if (dialog?.kind === "finished-picture") {
-    return { kind: "finished-picture", data: { picture: view.topic.finished_picture, lang: shown.lang }, lang: shown.lang };
+    const links = [
+      ...(view.topic.rounds.at(-1)?.questions ?? []).map(q => ({
+        id: q.id, slot: true, text: q.text, event: { type: "jump", target: { tab: "current", round: null, question: q.id } },
+      })),
+      ...view.topic.records.decisions.map(d => ({
+        id: d.id, slot: false, text: decisionDetail(shown, d.id).name, event: { type: "show-decision", decision: d.id },
+      })),
+    ];
+    return { kind: "finished-picture", data: { picture: view.topic.finished_picture, links, lang: shown.lang }, lang: shown.lang };
   }
   return null;
 }
@@ -398,7 +423,9 @@ async function answerOperation(op) {
       const question = view.topic.rounds.at(-1)?.questions.find(q => q.id === op.question);
       op = { ...op, stamped: question?.answer.stamp == null };
     }
-    return enqueue(op);
+    const saved = await enqueue(op);
+    if (saved && op.op === "swap_class") handle({ type: "select-question", question: op.question });
+    return saved;
   }, op.op === "stamp");
 }
 
@@ -446,6 +473,8 @@ function accept(next) {
   if (!view || next.version >= view.version) {
     pendingArrivals.push(...arrivalsBetween(view, next));
     view = next;
+    const human = next.topic.rounds.at(-1)?.questions.filter(q => q.class === "human") ?? [];
+    if (!human.some(q => q.id === ui.selected)) ui.selected = human[0]?.id ?? null;
     // A place whose card went with its round can no longer be returned to.
     ui.history = ui.history.filter((place) => placeReachable(view, place));
   }
@@ -491,6 +520,8 @@ function anchorElement(anchor) {
 function remember() {
   ui.history.push({
     tab: ui.tab,
+    selected: ui.selected,
+    chatOpen: ui.chatOpen,
     pastRound: ui.pastRound,
     mapRange: ui.mapRange,
     mapSelected: ui.mapSelected,
@@ -505,10 +536,49 @@ function goBack() {
   const place = ui.history.pop();
   if (!place) return;
   const { anchor, currentRound: _round, ...shown } = place;
-  Object.assign(ui, shown, { landed: null });
+  const { selected, ...rest } = shown;
+  Object.assign(ui, rest, { landed: null });
+  selectHuman(selected);
   render();
   const element = anchor ? anchorElement(anchor) : null;
   if (element) window.scrollBy(0, element.getBoundingClientRect().top - anchor.offset);
+}
+
+function selectHuman(id) {
+  if (view.topic.rounds.at(-1)?.questions.some(q => q.class === "human" && q.id === id)) ui.selected = id;
+}
+
+function focusQuestion(id) {
+  if (!id) return;
+  const element = anchorElement({ kind: "question", key: id });
+  const heading = element?.querySelector(".question-text");
+  if (!heading) return;
+  heading.tabIndex = -1;
+  heading.focus({ preventScroll: true });
+  window.scrollBy(0, element.getBoundingClientRect().top - header.el.getBoundingClientRect().bottom - 12);
+}
+
+function toggleChat(open) {
+  ui.chatOpen = open;
+  render();
+  const active = panels.current.querySelector(".focus-entry:not([hidden])");
+  if (!open) {
+    active.querySelector("[data-action=open-chat]")?.focus({ preventScroll: true });
+    return;
+  }
+  const target = active.querySelector("[data-field=ask]") ?? active.querySelector(".chat-header button");
+  target?.focus({ preventScroll: true });
+  if (wideScreen.matches) return;
+
+  // The bottom sheet covers part of the viewport, which scrollIntoView cannot see.
+  const selected = active.querySelector(".option.chosen") ?? active.querySelector(".option, .sent-answer-card");
+  if (!selected) return;
+  const top = header.el.getBoundingClientRect().bottom;
+  const bottom = active.querySelector(".chat-pane").getBoundingClientRect().top;
+  const box = selected.getBoundingClientRect();
+  if (box.top < top || box.bottom > bottom) {
+    window.scrollBy(0, box.top - top - Math.max(8, (bottom - top - box.height) / 2));
+  }
 }
 
 function handle(event) {
@@ -547,6 +617,24 @@ function handle(event) {
       ui.tab = event.tab;
       ui.landed = null;
       break;
+    case "chat":
+      return toggleChat(event.open);
+    case "question-path":
+      remember();
+      ui.tab = "map";
+      ui.mapRange = "path";
+      ui.mapRoot = ui.mapSelected = `q:${event.question}`;
+      ui.mapView = null;
+      render();
+      panels.map.querySelector(`[data-map-node="${CSS.escape(ui.mapRoot)}"]`)?.focus();
+      return;
+    case "select-question":
+      ui.landed = null;
+      ui.dialog = null;
+      selectHuman(event.question);
+      render();
+      focusQuestion(event.question);
+      return;
     case "map-range":
       if (event.range === ui.mapRange) return;
       ui.mapRange = event.range;
@@ -571,9 +659,10 @@ function handle(event) {
       ui.tab = event.target.tab;
       if (event.target.round !== null) ui.pastRound = event.target.round;
       ui.landed = event.target.question;
+      if (ui.tab === "current") selectHuman(ui.landed);
       ui.dialog = null;
       render();
-      document.querySelector("[data-landed]")?.scrollIntoView({ block: "center" });
+      focusQuestion(ui.landed);
       return;
     case "back":
       goBack();
@@ -601,10 +690,9 @@ function handle(event) {
       remember();
       ui.tab = "current";
       ui.landed = view.unstamped[0] ?? null;
+      selectHuman(ui.landed);
       render();
-      (document.querySelector("[data-landed] [data-action=stamp]") ?? document.querySelector("[data-landed]"))?.scrollIntoView({
-        block: "center",
-      });
+      focusQuestion(ui.landed);
       return;
     case "confirm-review":
       ui.dialog = { kind: "confirm-review", decision: event.decision, resultWording: event.resultWording };

@@ -46,6 +46,7 @@ test.beforeEach(async ({ shoryo, page }) => {
 
 test("an observed recommendation is chosen and shows what it rests on while folded", async ({ page }) => {
   const q1 = card(page, "q1");
+  await page.locator("[data-select-question=q1]").click();
   await expect(q1.getByRole("radio", { name: /q1 yes/ })).toBeChecked();
   await expect(mark(q1, "basis-observed")).toHaveText("Observed");
   await expect(q1.locator("[data-basis-note]")).toHaveText("Read in the project's README.");
@@ -61,6 +62,7 @@ test("a provisional question resting on inference, made human, is marked with no
 });
 
 test("a question without a recommendation says why and how to verify, with nothing chosen", async ({ page }) => {
+  await page.locator("[data-select-question=q3]").click();
   const q3 = card(page, "q3");
   await expect(mark(q3, "no-recommendation")).toHaveText("No recommendation");
   await expect(q3.locator("[data-no-recommendation]")).toContainText(noRecommendation.reason);
@@ -72,6 +74,7 @@ test("a question without a recommendation says why and how to verify, with nothi
 });
 
 test("stamping with nothing chosen is refused with the reason, and choosing allows it", async ({ page }) => {
+  await page.locator("[data-select-question=q3]").click();
   const q3 = card(page, "q3");
   await action(q3, "stamp").click();
   await expect(page.getByRole("alert")).toContainText("Choose an option before approving (q3).");
@@ -85,6 +88,7 @@ test("stamping with nothing chosen is refused with the reason, and choosing allo
 });
 
 test("deferring a question with nothing chosen drops the hint and allows the stamp", async ({ page }) => {
+  await page.locator("[data-select-question=q3]").click();
   const q3 = card(page, "q3");
   await q3.getByRole("switch").focus();
   await q3.getByRole("switch").press("Space");
@@ -136,6 +140,7 @@ test("an opened provisional row shows what its recommendation rests on", async (
 
 test("a past round shows no recommendation, or the recommendation with its basis", async ({ shoryo, page }) => {
   await card(page, "q2").getByRole("radio", { name: /q2 no/ }).check();
+  await page.locator("[data-select-question=q3]").click();
   await card(page, "q3").getByRole("radio", { name: /Any speed/ }).check();
   await sendAll(page);
   await shoryo.round({ subject: "Next", questions: [question("q5", "Anything else?")] });
@@ -150,9 +155,10 @@ test("a past round shows no recommendation, or the recommendation with its basis
 
 test("the marks are in Japanese when the screen is", async ({ page }) => {
   await page.getByRole("banner").locator("[data-language=ja]").click();
-  await expect(mark(card(page, "q1"), "basis-observed")).toHaveText("確認済み");
+  await expect(mark(card(page, "q1"), "basis-observed")).toHaveText("AI が根拠を確認済み");
   await expect(mark(card(page, "q2"), "basis-inference")).toHaveText("推論のみ");
   await expect(mark(card(page, "q3"), "no-recommendation")).toHaveText("推奨なし");
+  await page.locator("[data-select-question=q3]").click();
   await action(card(page, "q3"), "stamp").click();
   await expect(page.getByRole("alert")).toContainText("選択肢を選んでから判子を押してね（q3）。");
 });

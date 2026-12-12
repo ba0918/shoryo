@@ -9,6 +9,44 @@ import { Fixes } from "./fixes.js";
 import { ResultView } from "./result.js";
 import { AnswerDrafts } from "./question-parts.js";
 
+class QuestionIndex extends Component {
+  redraw() {
+    const offset = this.el.scrollTop ?? 0;
+    super.redraw();
+    this.el.scrollTop = offset;
+    const active = this.el.querySelector("[aria-current=true]");
+    if (active && active.offsetHeight && this.el.clientHeight) {
+      const bounds = this.el.getBoundingClientRect();
+      const box = active.getBoundingClientRect();
+      if (box.bottom > bounds.bottom) this.el.scrollTop += box.bottom - bounds.bottom;
+      else if (box.top < bounds.top) this.el.scrollTop -= bounds.top - box.top;
+    }
+  }
+
+  draw({ entries, lang, subject, selected, locked }) {
+    const t = translator(lang);
+    const done = entries.filter(entry => entry.approved).length;
+    const progress = t("focus.progress", { done, total: entries.length });
+    return h("div", { class: "question-index", hidden: !entries.length },
+      h("button", { class: "index-title", "aria-expanded": String(!!this.open),
+        onclick: () => { this.open = !this.open; this.redraw(); }, "data-focus": "index-title",
+      }, h("strong", {}, subject), h("span", {}, progress)),
+      h("div", { class: "index-items" },
+        h("div", { class: "index-caption" }, h("strong", {}, subject), h("span", {}, progress)),
+        h("progress", { max: entries.length || 1, value: done, "aria-label": progress }),
+        entries.map(({ id, text, approved, provisional }, i) => h("button", {
+          class: approved ? "approved" : "", "data-select-question": id,
+          "aria-current": String(id === selected), "data-focus": `pick-${id}`,
+          onclick: () => {
+            if (this.open) { this.open = false; this.redraw(); }
+            this.emit({ type: "select-question", question: id });
+          },
+        }, h("span", {}, approved ? "✓" : i + 1), h("span", {},
+          provisional ? h("small", { class: "badge" }, t("provisional.title")) : null, inlineCode(text)))),
+        locked ? null : h("p", {}, t("focus.instructions"))));
+  }
+}
+
 const MAX_ROUND_DRAIN_PASSES = 3;
 
 class RecoverableDrafts extends Component {
@@ -82,6 +120,8 @@ export class CurrentRound {
     };
     this.empty = h("p", { class: "empty" });
     this.cardBox = h("div", { class: "cards" });
+    this.index = new QuestionIndex(emit);
+    this.workspace = h("div", { class: "workspace" }, this.index.el, this.cardBox);
     this.rowBox = h("div", { class: "provisional-rows" });
     this.list = h(
       "section",
@@ -100,11 +140,11 @@ export class CurrentRound {
     this.cards = new KeyedList(this.cardBox, id => new Card(emit, { drafts: draftsFor(id) }));
     this.rows = new KeyedList(this.rowBox, id => new ProvisionalRow(emit, { drafts: draftsFor(id) }));
     this.recovery = new RecoverableDrafts(emit);
-    this.el = h("div", { class: "current-round" }, this.empty, this.fixes.el, this.result.el, this.cardBox, this.list, this.send.el, this.recovery.el);
+    this.el = h("div", { class: "current-round" }, this.empty, this.fixes.el, this.result.el, this.workspace, this.list, this.send.el, this.recovery.el);
   }
 
   /// `round` is null before the first round; `lang` is the screen's language.
-  update(round, lang) {
+  update(round, lang, selected, chatOpen) {
     const t = translator(lang);
     this.empty.textContent = t("current.waiting");
     this.listTitle.textContent = t("provisional.title");
@@ -113,7 +153,19 @@ export class CurrentRound {
     this.list.hidden = round === null || round.provisional.length === 0;
     this.fixes.update({ fixes: round?.fixes ?? [], lang });
     this.result.update(round?.result ?? null);
-    this.cards.update((round?.human ?? []).map((q) => ({ key: q.id, data: q })));
+    const human = round?.human ?? [];
+    const entries = [...human, ...(round?.provisional ?? [])].map((q, i) => ({
+      id: q.id, text: q.text, approved: q.stamp !== null, provisional: i >= human.length,
+    }));
+    this.workspace.hidden = human.length === 0;
+    this.index.update({ entries, lang, subject: round?.subject, selected, locked: round?.send.locked });
+    this.cards.update(human.map((q, i) => ({
+      key: q.id,
+      data: {
+        ...q, active: selected === q.id, chatOpen: selected === q.id && chatOpen, number: i + 1, total: entries.length,
+        next: selected === q.id && !q.locked && entries.find(e => !e.approved && e.id !== q.id)?.id,
+      },
+    })));
     this.rows.update((round?.provisional ?? []).map((q) => ({ key: q.id, data: q })));
     const active = new Set([...(round?.human ?? []), ...(round?.provisional ?? [])].map(q => q.id));
     for (const [id, drafts] of this.drafts) {

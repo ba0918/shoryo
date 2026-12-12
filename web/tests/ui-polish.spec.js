@@ -178,6 +178,7 @@ for (const location of ['background', 'option', 'reply', 'provisional']) {
     await expect(surface).toBeFocused(); await expect(svg).toHaveCSS('transform', initial);
     await page.locator('[data-language="ja"]').click();
     await expect(svg).toHaveCSS('transform', initial);
+    if (location !== 'provisional') await row.locator('.note-fold summary').click();
     const note = row.locator('[data-field=note] textarea'); await note.fill('note'); await note.press('0');
     expect(await note.inputValue()).toBe('note0');
     await expect.poll(async () => {

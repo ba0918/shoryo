@@ -180,15 +180,17 @@ export function details(question, emit, codeParts, diagramParts) {
 
 /// The note sent with the answer, labelled as such, under the answer. A past question shows
 /// it only when it was sent with one.
-export function noteField(question, drafts) {
+export function noteField(question, drafts, expanded) {
   if (question.method === "custom") return null;
   if (question.past && question.note === "") return null;
   const t = translator(question.lang);
-  return h(
+  const fold = question.number !== undefined;
+  const label = h(
     "label",
     { class: "note", "data-field": "note" },
-    h("span", { class: "note-label" }, t("card.note")),
+    fold ? null : h("span", { class: "note-label" }, t("card.note")),
     h("textarea", {
+      "aria-label": t("card.note"),
       rows: 1,
       value: question.locked ? question.note : drafts.value("note", question.note),
       disabled: question.locked,
@@ -198,6 +200,9 @@ export function noteField(question, drafts) {
       onchange: () => drafts.save(),
     }),
   );
+  if (!fold) return label;
+  return h("details", { class: "note-fold", open: expanded ?? !!drafts.value("note", question.note) },
+    h("summary", { "data-focus": `note-toggle-${question.id}` }, t("card.note")), label);
 }
 
 function otherOption(question, emit, display) {

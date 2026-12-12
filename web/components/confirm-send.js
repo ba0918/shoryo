@@ -21,6 +21,10 @@ export function confirmSend(data, emit) {
                 "li",
                 { class: "confirm-item", "data-confirm-question": question.id },
                 h("p", { class: "confirm-question" }, inlineCode(question.text)),
+                h("button", {
+                  class: "link edit-answer", "data-action": "edit-answer",
+                  onclick: () => emit({ type: "select-question", question: question.id }),
+                }, t("focus.edit")),
                 h(
                   "p",
                   { class: "confirm-answer" },
