@@ -11,7 +11,7 @@ between receiving and handling loses nothing.
 
 | `kind` | Fields | Meaning |
 |---|---|---|
-| `ask` | `ask`, `round`, `question`, `text`, `follows` | The person asked about a question. Reply with `shoryo reply <topic> <ask>`. `follows` is the ask whose reply this one continues, or `null`. |
+| `ask` | `ask`, `round`, `question`, `text`, `follows`, optional `images` | The person asked about a question. Reply with `shoryo reply <topic> <ask>`. `follows` is the ask whose reply this one continues, or `null`. |
 | `submitted` | `round`, `answers` | The person sent the whole round. Each answer: `question`, `class` (as sent), `choice` (option index from 0, or `null` for custom/deferral), optional `free_text` (custom body), `note`, `deferred`, `stamp` (判子: `"person"` when the person stamped it, `"pre_approved"` for a choice left pre-approved, 代決). Interpret these together as below. `answers` is empty for a result round. |
 | `review_requested` | `decision` | The person wants this decision asked again (見直す). Arrives only while the current round is open, never between sending it and the next round (or ending after proceeding with the result). |
 | `review_stopped` | `decision` | The person withdrew that request. May arrive after the next round, until you send that decision's review conclusion. |
@@ -59,6 +59,31 @@ Clear custom text updates the records directly. If "keep it local" conflicts wit
 cloud-sync decision, ask which policy supersedes the other. If "export regularly" lacks a
 required schedule, ask for that schedule; do not invent one or substitute an existing option.
 Old pending choice and deferred events omit `free_text` and retain their original meaning.
+
+## Attached screenshots
+
+`wait` and `result <topic> --ask ID` give the same `images` array in attachment order.
+An ask without attachments omits it. An image-only ask has empty `text`. Example event:
+
+```json
+{"id":7,"kind":"ask","ask":3,"round":2,"question":"q4","follows":null,
+ "text":"Compare the date selector in A with B ③.",
+ "images":[
+   {"label":"A","path":"/data/topic/images/batch/A.png","annotations":[]},
+   {"label":"B","path":"/data/topic/images/batch/B-marked.png","original_path":"/data/topic/images/batch/B.png",
+    "annotations":[{"number":1,"kind":"pin","comment":""},{"number":3,"kind":"arrow","comment":"Make the period larger"}]}
+ ]}
+```
+
+Open each absolute `path` in the server's environment. Without annotations it is the
+original. Otherwise it shows the numbers and shapes. Match each `label` and `number` to
+the screenshot, including gaps and empty comments. A `pin` marks a point, a `rect` a
+region, and an `arrow` points from its number to the target. Open `original_path` only
+when needed, for example to read text under a number. Comments are separate from `text`.
+
+If only A opens, answer only what A establishes. For example: “A shows the date selector
+above the chart. I couldn't open B, so I can't confirm the target of B ③ or compare
+the two sizes. Please reattach B.” Do not infer the comparison from B's comment.
 
 ## A reply
 
@@ -124,7 +149,7 @@ workflow can read when a selective result is insufficient:
 | `rounds[].sent_at` | The server's UTC time when the round was sent; `null` before sending. A pre-approved stamp uses this date on the screen. |
 | `rounds[].sent_as` | For a sent result round: `"proceeded"` or `"review_requested"`, according to whether any decision was in review when sent. `null` for other rounds and before sending. |
 | `rounds[].finished_picture`, `rounds[].records` | The picture and the `not_building`, `undecided`, `delegated`, `rejected` lists as they stood after this round was applied; an omitted field keeps its preceding value. Past results use these snapshots and the decisions' history as of that round, not today's records. |
-| `rounds[].asks[]` | `id`, `question`, `text`, `follows`, `state` (`status`: `waiting`, `replied` with `parts`, or `no_reply`). |
+| `rounds[].asks[]` | `id`, `question`, `text`, `follows`, optional `images`, `state` (`status`: `waiting`, `replied` with `parts`, or `no_reply`). |
 | `records.decisions[]` | `id`, `origin` (`{"question": id}` or `{"fix_round": n}`), `history[]` of `{round, content: {name, text}}`, oldest first; the last entry is the current content. |
 | `records.not_building`, `undecided`, `delegated`, `rejected` | As sent. |
 | `records.revisions[]` | 改めたこと: `decision`, `round`, `before`, `after`. |

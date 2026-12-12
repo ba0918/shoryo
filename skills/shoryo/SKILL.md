@@ -186,6 +186,10 @@ formats are in `references/events-and-replies.md`.
 
 ## Replying to an ask
 
+When an ask has `images`, follow “Attached screenshots” in `references/events-and-replies.md`
+before replying. Open each `path`. Name any unreadable image by label and defer comparisons
+that require it, even when the comment seems to describe it fully.
+
 Answer the ask about its question with `shoryo reply <topic> <ask id>` using ordered parts from
 `references/explanations.md`; choose the smallest representation that clarifies the answer. Never rewrite the
 question in a round already sent: if the question was badly put, offer the rephrasing inside the
