@@ -32,8 +32,9 @@ export function imageStage(t, add) {
     if (!loaded) return;
     const w = stage.clientWidth, h = stage.clientHeight;
     const ratio = image.naturalWidth / image.naturalHeight;
-    const width = Math.max(1, Math.min(w - 40, (h - 40)*ratio, 1200)) * factor;
-    const height = width / ratio;
+    const fitWidth = Math.min(w - 40, (h - 40)*ratio, 1200);
+    const width = Math.max(1, fitWidth) * factor;
+    const height = Math.max(1, fitWidth / ratio) * factor;
     dx = clamp(dx, -(w+width)/2+32, (w+width)/2-32);
     dy = clamp(dy, -(h+height)/2+32, (h+height)/2-32);
     const left = (w-width)/2 + dx, top = (h-height)/2 + dy;

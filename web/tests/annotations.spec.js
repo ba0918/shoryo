@@ -223,6 +223,23 @@ test("an immediate reload cannot replay a stale comment over another tab's saved
   await expect(page.locator("#note")).toHaveValue("newer edit");
 });
 
+for (const [width,height] of [[1,8192],[8192,1]]) {
+  test(`the full ${width} by ${height} image fits inside the editor`, async ({page}) => {
+    await attach(page,await file(page,"png",width,height));
+    await preview(page,"A").click();
+    const canvas = page.locator("#screen");
+    await expect(canvas).toHaveJSProperty("width",width);
+    const image = await canvas.boundingBox();
+    const stage = await page.locator("#stage").boundingBox();
+    expect(image.width).toBeGreaterThan(0);
+    expect(image.height).toBeGreaterThan(0);
+    expect(image.x).toBeGreaterThanOrEqual(stage.x);
+    expect(image.y).toBeGreaterThanOrEqual(stage.y);
+    expect(image.x + image.width).toBeLessThanOrEqual(stage.x + stage.width);
+    expect(image.y + image.height).toBeLessThanOrEqual(stage.y + stage.height);
+  });
+}
+
 test("zoom anchors the pointer and sends a mark at the same source pixel after panning", async ({ page }) => {
   const source = await file(page);
   await attach(page,source);
