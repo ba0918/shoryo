@@ -886,7 +886,6 @@ function handle(event) {
 document.addEventListener("keydown", (event) => {
   if (event.key !== "Escape" || event.isComposing || event.defaultPrevented) return;
   if (ui.dialog) handle({ type: "close-dialog" });
-  else if (ui.tab === "map" && map.details) handle({ type: "select-node", key: null });
   else if (current.el.classList.contains("reading-chat")) current.resizeChat("return-chat");
 });
 

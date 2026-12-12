@@ -126,6 +126,8 @@ test("the current question shortcut opens history or stays disabled; narrow deta
   await expect(page.locator("[data-map] :focus")).toHaveCount(0);
   await expect(action(panel(page), "show-path")).toHaveAttribute("aria-pressed", "true");
   await page.keyboard.press("Escape");
+  await expect(panel(page)).toBeVisible();
+  await action(panel(page), "close-details").press("Enter");
   await expect(panel(page)).toBeHidden();
   await expect(node(page, "q:one")).toBeFocused();
   await shoryo.submit();
