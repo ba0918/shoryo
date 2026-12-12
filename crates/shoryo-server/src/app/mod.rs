@@ -121,7 +121,7 @@ fn parse<T: serde::de::DeserializeOwned>(body: &str) -> Result<T, ApiError> {
         .map_err(|error| ApiError::new(StatusCode::UNPROCESSABLE_ENTITY, error))
 }
 
-fn ok(body: serde_json::Value) -> ApiResult {
+fn ok(body: impl Serialize) -> ApiResult {
     Ok(axum::Json(body).into_response())
 }
 

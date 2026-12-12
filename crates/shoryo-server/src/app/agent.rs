@@ -4,9 +4,9 @@ use std::time::Duration;
 use axum::extract::State;
 use axum::http::{StatusCode, header};
 use axum::response::{IntoResponse, Response};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use serde_json::json;
-use shoryo_core::{AskId, EventId, Reply, RoundInput};
+use shoryo_core::{AskId, Event, EventId, Reply, RoundInput};
 
 use super::{ApiError, ApiResult, Shared, ok, parse};
 
@@ -26,21 +26,25 @@ struct WaitRequest {
     timeout: Option<u64>,
 }
 
+#[derive(Serialize)]
+struct WaitResponse<'a> {
+    events: &'a [Event],
+}
+
+fn wait_deadline(seconds: u64) -> Result<tokio::time::Instant, ApiError> {
+    tokio::time::Instant::now()
+        .checked_add(Duration::from_secs(seconds))
+        .ok_or_else(|| {
+            ApiError::new(
+                StatusCode::UNPROCESSABLE_ENTITY,
+                "the wait timeout is too large to represent",
+            )
+        })
+}
+
 pub(super) async fn wait(State(shared): State<Arc<Shared>>, body: String) -> ApiResult {
     let request: WaitRequest = parse(&body)?;
-    let deadline = match request.timeout {
-        Some(seconds) => Some(
-            tokio::time::Instant::now()
-                .checked_add(Duration::from_secs(seconds))
-                .ok_or_else(|| {
-                    ApiError::new(
-                        StatusCode::UNPROCESSABLE_ENTITY,
-                        "the wait timeout is too large to represent",
-                    )
-                })?,
-        ),
-        None => None,
-    };
+    let deadline = request.timeout.map(wait_deadline).transpose()?;
     let _in_progress = shared.wait_started();
     if !request.ack.is_empty() {
         shared.change(|state| {
@@ -51,6 +55,13 @@ pub(super) async fn wait(State(shared): State<Arc<Shared>>, body: String) -> Api
     }
     let mut version = shared.version.subscribe();
     let mut shutdown = shared.shutdown.subscribe();
+    let timed_out = async {
+        match deadline {
+            Some(deadline) => tokio::time::sleep_until(deadline).await,
+            None => std::future::pending().await,
+        }
+    };
+    tokio::pin!(timed_out);
     loop {
         version.borrow_and_update();
         {
@@ -61,18 +72,12 @@ pub(super) async fn wait(State(shared): State<Arc<Shared>>, body: String) -> Api
                 .map_err(|error| ApiError::new(StatusCode::CONFLICT, error))?;
             let pending = state.topic.pending_events();
             if !pending.is_empty() {
-                return ok(json!({ "events": pending }));
+                return ok(WaitResponse { events: pending });
             }
         }
-        let timed_out = async {
-            match deadline {
-                Some(deadline) => tokio::time::sleep_until(deadline).await,
-                None => std::future::pending().await,
-            }
-        };
         tokio::select! {
             _ = version.changed() => {}
-            () = timed_out => return ok(json!({ "events": [] })),
+            () = &mut timed_out => return ok(WaitResponse { events: &[] }),
             _ = shutdown.wait_for(|stop| *stop) => {
                 return Err(ApiError::new(StatusCode::SERVICE_UNAVAILABLE, "the server is stopping"));
             }
