@@ -55,28 +55,46 @@ fn group_changes_survive_restart_without_rewriting_previous_rounds() {
         choose_where_nothing_is_chosen(&server);
         server.submit();
     };
-    send(&rounds[0]);
-    let first = env.result("groups", &["--round", "1"]);
-    assert_eq!(first["question_groups"]["q1"], "storage");
-    send(&rounds[1]);
-    let current = env.result("groups", &["--current"]);
-    assert_eq!(
-        current["question_groups"],
-        json!({"q1":"format","q2":"retention","q3":"retention","q5":"storage"})
-    );
-    assert_eq!(
-        current["groups"],
-        json!([
-            {"id":"storage","title":"Storage"},
-            {"id":"retention","title":"Retention and deletion","parent":"storage"},
-            {"id":"format","title":"File format","parent":"storage"}
-        ])
-    );
+    let mut definitions = json!({});
+    let mut assignments = json!({});
+    let mut check_round = |body: &str, args: &[&str]| {
+        let input: Value = serde_json::from_str(body).unwrap();
+        for group in input["groups"].as_array().unwrap() {
+            definitions[group["id"].as_str().unwrap()] = group.clone();
+        }
+        for question in input["questions"].as_array().unwrap() {
+            if let Some(group) = question.get("group") {
+                assignments[question["id"].as_str().unwrap()] = group.clone();
+            }
+        }
+        if let Some(changes) = input["question_groups"].as_object() {
+            assignments.as_object_mut().unwrap().extend(changes.clone());
+        }
+        send(body);
+        let result = env.result("groups", args);
+        let actual = result["groups"].as_array().unwrap();
+        let expected = definitions.as_object().unwrap();
+        assert_eq!(actual.len(), expected.len());
+        for (id, group) in expected {
+            assert_eq!(actual.iter().find(|g| g["id"] == *id), Some(group));
+        }
+        assert_eq!(result["question_groups"], assignments);
+        result
+    };
+    let first = check_round(&rounds[0], &["--round", "1"]);
+    let current = check_round(&rounds[1], &["--current"]);
+    let child = definitions
+        .as_object()
+        .unwrap()
+        .values()
+        .find(|g| g.get("parent").is_some())
+        .unwrap();
+    let question = assignments.as_object().unwrap().keys().next().unwrap();
     let file = env.state_file("groups");
     let before = std::fs::read(&file).unwrap();
     for change in [
-        json!({"groups":[{"id":"storage","title":"New","parent":"format"}]}),
-        json!({"question_groups":{"q1":"missing"}}),
+        json!({"groups":[{"id":child["parent"],"title":"New","parent":child["id"]}]}),
+        json!({"question_groups":{(question):"missing"}}),
     ] {
         let mut input = change;
         input["subject"] = json!("Invalid");
