@@ -13,7 +13,7 @@ mod state;
 mod views;
 
 pub use explanation::{Part, Role};
-pub use explanation_validation::{ExplanationError, ExplanationRule};
+pub use explanation_validation::{EXPLANATION_BUDGET_BYTES, ExplanationError, ExplanationRule};
 pub use ids::{AskId, DecisionId, EventId, IdExhaustion, QuestionId};
 pub use operations::{Event, EventKind, Operation, OperationRefusal, SentAnswer};
 pub use result::{ResultReadError, ResultSelection};

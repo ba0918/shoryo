@@ -9,6 +9,9 @@ use serde::Serialize;
 use crate::explanation::{Canvas, Message, Part, Point};
 use crate::state::Choice;
 
+/// Maximum decoded explanation bytes per round or reply.
+pub const EXPLANATION_BUDGET_BYTES: usize = 524_288;
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct ExplanationError {
     pub path: String,
@@ -194,7 +197,12 @@ fn validate_parts(parts: &[Part], path: &str, minimum: usize, budget: &mut usize
         let value = serde_json::to_value(part)
             .expect("parts contain only serializable strings, integers and lists");
         *budget += string_bytes(&value);
-        bound("explanation UTF-8 bytes", *budget, 0, 524_288)?;
+        bound(
+            "explanation UTF-8 bytes",
+            *budget,
+            0,
+            EXPLANATION_BUDGET_BYTES,
+        )?;
     }
     Ok(())
 }

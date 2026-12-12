@@ -60,7 +60,7 @@ pub fn router(shared: Arc<Shared>, secret: &str) -> Router {
 
 // The decoded budget alone is too small for six-byte JSON escapes. Keep transport bounded
 // while allowing that expansion plus 1 MiB for structure and unrelated round metadata.
-const EXPLANATION_REQUEST_BYTES: usize = 6 * 524_288 + 1_048_576;
+const EXPLANATION_REQUEST_BYTES: usize = 6 * shoryo_core::EXPLANATION_BUDGET_BYTES + 1_048_576;
 
 fn asset(path: &str) -> Response {
     match shoryo_webview::file(path) {
