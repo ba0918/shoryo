@@ -8,11 +8,10 @@ export function imageDialog(data, emit) {
   const tag = h("small", { class: "tag" });
   const header = h("header", {}, h("strong", {}, title), tag);
   const nav = h("nav");
-  const footer = h("footer");
   const area = imageStage(t, mark => add(mark));
   const { stage, bubble, board, canvas } = area;
   const space = h("div", { id: "space" }, stage);
-  const body = h("section", { id: "editor" }, header, nav, area.error, space, footer);
+  const body = h("section", { id: "editor" }, header, nav, area.error, space);
   const dialog = { label: title, attrs: { "data-images": true }, body, dispose: area.dispose };
   const button = (id, label, onclick, cls) => h("button", { id, onclick, class: cls }, label);
   const close = () => emit({ type: "close-dialog" });
@@ -22,7 +21,7 @@ export function imageDialog(data, emit) {
     const next = button("next-image", t("image.next"), () => { index++; display(); });
     const toggle = button("toggle-marks", t("image.toggle"), () => { show = !show; display(); });
     nav.append(prev, next, ...area.controls, toggle);
-    footer.append(button("cancel", t("dialog.close"), close, "push"));
+    header.append(button("cancel", [h("span", { "aria-hidden": "true" }, "× "), t("dialog.close")], close, "push"));
     function display() {
       const image = data.images[index];
       tag.textContent = t("image.name", image);
@@ -62,6 +61,8 @@ export function imageDialog(data, emit) {
   const rail = h("aside", { id: "rail" }, h("strong", {}, t("image.list")), list, fixed);
   space.append(rail);
   const summary = h("small");
+  const footer = h("footer");
+  body.append(footer);
   footer.append(summary, button("cancel", t("thread.cancel"), close, "push"),
     button("done", t("image.done"), () => emit({ type: "finish-image", id }), "primary"));
   const warning = h("small", { role: "status", hidden: true }, t("image.unavailable"));

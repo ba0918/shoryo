@@ -350,6 +350,14 @@ test("keyboard drawing, undo and moving; read-only history stays within the ask"
     await expect(page.locator("#zoom")).toHaveText(zoom);
     await page.locator("#prev-image").click();
     await expect(page.locator("#prev-image")).toBeDisabled();
+    const close = page.locator("#cancel");
+    const bounds = await close.boundingBox();
+    const viewer = await page.locator("#editor").boundingBox();
+    expect(bounds.y + bounds.height).toBeLessThan((await page.locator("#editor nav").boundingBox()).y);
+    expect(bounds.x).toBeGreaterThan(viewer.x + viewer.width / 2);
+    await close.click();
+    await expect(opener).toBeFocused();
+    await opener.click();
     await page.keyboard.press("Escape");
     await expect(opener).toBeFocused();
   }
