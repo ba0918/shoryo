@@ -12,7 +12,7 @@ const QUICK_ASKS = ["thread.quick.more", "thread.quick.diagram", "thread.quick.r
 
 /// The heading, the exchanges and the ask box. `local` is the card's own state: `open` (null
 /// until the person opens or closes the thread), `expanded` (the elided middle shown) and
-/// `follows` (the ask a follow-up continues). `onLocal` changes it; `emit` sends asks upwards.
+/// `presets`. `onLocal` changes it; `emit` sends asks and draft changes upwards.
 export function thread(question, local, onLocal, emit, codeParts, diagramParts) {
   const t = translator(question.lang);
   const asks = question.asks;
@@ -118,10 +118,10 @@ function reply(ask, local, onLocal, t, question, emit, codeParts, diagramParts) 
         local.canAsk
           ? h(
               "button",
-            { type: "button", class: "link small", "data-action": "follow-up", "data-focus": `follow-up-${ask.id}`, onclick: () => {
-              emit({ type: "ask-change", id: question.id, changes: { follows: ask.id } });
-              onLocal({ open: true });
-            } },
+              { type: "button", class: "link small", "data-action": "follow-up", "data-focus": `follow-up-${ask.id}`, onclick: () => {
+                emit({ type: "ask-change", id: question.id, changes: { follows: ask.id } });
+                onLocal({ open: true });
+              } },
               t("thread.follow-up"),
             )
           : null,
@@ -143,7 +143,7 @@ function sendIcon() {
 }
 
 function askBox(question, local, onLocal, emit, t) {
-  const { id, askDraft: draft } = question;
+  const { id, askDraft: draft = { text: "", images: [] } } = question;
   const following = question.asks.find((ask) => ask.id === draft.follows);
   const send = async () => {
     if (await emit({ type: "send-ask", id })) onLocal({ open: true });

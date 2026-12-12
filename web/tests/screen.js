@@ -13,6 +13,8 @@ export const node = (page, key) => page.locator(`[data-map] [data-map-node="${ke
 
 /// Stamps every question still without a stamp, presses "Send all" and confirms.
 export async function sendAll(page) {
+  // The load event can precede the first live view and local draft restoration.
+  await page.locator('[data-panel=current] [data-action=send]').waitFor();
   const initial = await page.evaluate(() => document.querySelector("[data-panel=current] [data-card]:not([hidden])")?.dataset.card);
   const unstamped = page.locator('[data-panel=current] [data-action=stamp][aria-pressed="false"]');
   let switched = false;

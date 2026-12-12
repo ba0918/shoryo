@@ -455,10 +455,11 @@ async function sendAsk(id) {
   render();
   const sent = await questionOperation({ op: "ask", question: id, text, follows, images });
   owner.busy.delete(id);
-  if (!sent) {
+  if (!sent && images.length) {
     const t = translator(ui.config.language);
     const reason = ui.error?.text ?? t(ui.error?.key ?? "image.failed", ui.error?.vars);
-    owner.errors.set(id, `${images.map(i => i.label).join(", ") || id}: ${reason}`);
+    owner.errors.set(id, `${images.map(i => i.label).join(", ")}: ${reason}`);
+    ui.error = null;
   }
   render();
   return sent;
@@ -833,7 +834,7 @@ document.addEventListener("keydown", (event) => {
   else if (current.el.classList.contains("reading-chat")) current.resizeChat("return-chat");
 });
 
-await loadConfig();
+const configured = loadConfig();
 const stream = new EventSource("./api/events");
 let receiving = Promise.resolve();
 stream.addEventListener("view", (message) => {
@@ -842,7 +843,7 @@ stream.addEventListener("view", (message) => {
     const round = next.topic.rounds.at(-1);
     if (round && !round.submitted && round.number !== drafts?.round) {
       const owner = new AskDrafts(next.topic, round, render);
-      await owner.restore();
+      await Promise.all([configured, owner.restore()]);
       drafts = owner;
       for (const [id, draft] of owner.records) {
         if (!draft.edit) continue;

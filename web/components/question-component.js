@@ -27,7 +27,7 @@ export class QuestionComponent extends Component {
     this.past = past;
     this.customDraft = drafts;
     this.open = false;
-    this.thread = { open: null, expanded: false, follows: null };
+    this.thread = { open: null, expanded: false };
     this.stamp = new Stamp(emit);
     this.codeParts = new CodeParts();
     this.diagramParts = new DiagramParts(emit);
