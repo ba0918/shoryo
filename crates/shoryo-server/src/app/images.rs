@@ -298,6 +298,27 @@ mod tests {
     }
 
     #[test]
+    fn inset_pins_still_point_to_each_corner() {
+        let image = decode("png", &png(1200, 600)).unwrap();
+        let original = image.to_rgba8();
+        let pins = [(0., 0.), (1., 0.), (0., 1.), (1., 1.)].map(|(x, y)| Mark {
+            kind: MarkKind::Pin,
+            number: 3,
+            comment: String::new(),
+            x,
+            y,
+            end_x: None,
+            end_y: None,
+        });
+        let marked = composite::draw(image, &pins).unwrap();
+        for x in [0, 1199] {
+            for y in [0, 599] {
+                assert_ne!(marked.get_pixel(x, y), original.get_pixel(x, y));
+            }
+        }
+    }
+
+    #[test]
     fn a_pin_at_the_right_edge_shows_the_whole_number() {
         let image = decode("png", &png(1200, 600)).unwrap();
         let pin = |x| Mark {

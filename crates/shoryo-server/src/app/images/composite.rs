@@ -8,6 +8,11 @@ pub(super) fn draw(image: DynamicImage, marks: &[Mark]) -> Option<RgbaImage> {
     let mut layer = Pixmap::new(w, h)?;
     let (w, h) = (w as f32, h as f32);
     let scale = (w.min(h * 2.) / 1200.).max(0.35);
+    let radius = 21. * scale;
+    let inset = |position: f32, size: f32| {
+        let margin = radius.min(size / 2.);
+        (position * size).clamp(margin, size - margin)
+    };
     let mut red = Paint::default();
     red.set_color_rgba8(213, 52, 57, 255);
     let stroke = Stroke {
@@ -18,7 +23,14 @@ pub(super) fn draw(image: DynamicImage, marks: &[Mark]) -> Option<RgbaImage> {
         let (x, y) = (mark.x * w, mark.y * h);
         let mut path = PathBuilder::new();
         match mark.kind {
-            MarkKind::Pin => continue,
+            MarkKind::Pin => {
+                let (cx, cy) = (inset(mark.x, w), inset(mark.y, h));
+                if (cx - x).hypot(cy - y) <= radius {
+                    continue;
+                }
+                path.move_to(x, y);
+                path.line_to(cx, cy);
+            }
             MarkKind::Rect | MarkKind::Arrow => {
                 let (ex, ey) = (mark.end_x? * w, mark.end_y? * h);
                 path.move_to(x, y);
@@ -42,11 +54,6 @@ pub(super) fn draw(image: DynamicImage, marks: &[Mark]) -> Option<RgbaImage> {
         }
     }
     for mark in marks {
-        let radius = 21. * scale;
-        let inset = |position: f32, size: f32| {
-            let margin = radius.min(size / 2.);
-            (position * size).clamp(margin, size - margin)
-        };
         let (x, y) = (inset(mark.x, w), inset(mark.y, h));
         layer.fill_path(
             &PathBuilder::from_circle(x, y, radius)?,
