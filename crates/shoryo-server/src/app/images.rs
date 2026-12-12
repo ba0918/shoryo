@@ -301,9 +301,10 @@ mod tests {
     fn inset_pins_still_point_to_each_corner() {
         let image = decode("png", &png(1200, 600)).unwrap();
         let original = image.to_rgba8();
-        let pins = [(0., 0.), (1., 0.), (0., 1.), (1., 1.)].map(|(x, y)| Mark {
+        let corners = [(1, 0., 0.), (2, 1., 0.), (3, 0., 1.), (4, 1., 1.)];
+        let pins = corners.map(|(number, x, y)| Mark {
             kind: MarkKind::Pin,
-            number: 3,
+            number,
             comment: String::new(),
             x,
             y,
