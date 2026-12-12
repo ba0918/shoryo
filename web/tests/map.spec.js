@@ -1,6 +1,7 @@
 // The map, the finished picture, and moving around without losing one's place
 // (docs/spec/screen.md, "地図", "完成図", "画面の構成").
 import { expect, test } from "./fixtures.js";
+import { translator } from "../strings.js";
 import { decision, question, twoRounds } from "./rounds.js";
 import { action, mark, node, reviewAndConfirm, tab } from "./screen.js";
 
@@ -66,7 +67,12 @@ test("back_from_past_round_restores_expansion_history_selection_and_zoom", async
   await node(page, "d:d2").click();
   await action(page, "show-path").click();
   await action(page, "map-zoom-in").click();
-  const position = await page.locator(".map-content").getAttribute("transform");
+  const placement = async () => {
+    const area = await page.locator("[data-map]").boundingBox();
+    const { x, y, width, height } = await node(page, "d:d2").boundingBox();
+    return { x: x - area.x, y: y - area.y, width, height };
+  };
+  const position = await placement();
   await action(page, "jump").click();
   await expect(page.locator("[data-panel=past]")).toBeVisible();
 
@@ -74,7 +80,7 @@ test("back_from_past_round_restores_expansion_history_selection_and_zoom", async
 
   await expect(page.locator("[data-panel=map]")).toBeVisible();
   await expect(action(page, "show-path")).toHaveAttribute("aria-pressed", "true");
-  await expect(page.locator(".map-content")).toHaveAttribute("transform", position);
+  expect(await placement()).toEqual(position);
   await expect(node(page, "q:q5")).toBeVisible();
   await expect(node(page, "d:d2")).toHaveAttribute("data-selected", "");
 });
@@ -115,10 +121,11 @@ test("history highlights only prerequisites", async ({ page }) => {
   await action(page, "show-path").click();
 
   await expect(node(page, "d:d2")).toBeVisible();
-  await expect(node(page, "d:d1")).toHaveAttribute("data-relation", "path");
+  const premise = translator("en")("map.related-path");
+  await expect(node(page, "d:d1")).toContainText(premise);
   await expect(page.locator("[data-map-selection] [data-link]")).toHaveCount(1);
-  await expect(node(page, "d:d3")).not.toHaveAttribute("data-relation", "path");
-  await expect(node(page, "q:q5")).not.toHaveAttribute("data-relation", "path");
+  await expect(node(page, "d:d3")).not.toContainText(premise);
+  await expect(node(page, "q:q5")).not.toContainText(premise);
 });
 
 test("review_marks_appear_on_dependents", async ({ shoryo, page }) => {

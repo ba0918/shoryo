@@ -1,6 +1,9 @@
 import { expect, test } from "./fixtures.js";
 import { decision, question } from "./rounds.js";
 import { action, node, tab } from "./screen.js";
+import { translator } from "../strings.js";
+
+const en = translator("en");
 
 const q = (id, group, premises = []) => ({ ...question(id, `${id}?`, { premises }), group });
 const panel = (page) => page.locator("[data-map-selection]");
@@ -50,11 +53,11 @@ async function sample(shoryo, page) {
 test("only unclassified items use round groups; expansion is independent of scope", async ({ shoryo, page }) => {
   await sample(shoryo, page);
   await expect(page.locator("[data-map-node]")).toHaveCount(4);
-  await expect(node(page, "g:a")).toContainText("1 subissue");
-  await expect(node(page, "g:a")).toContainText("3 decisions");
-  await expect(node(page, "g:a")).toContainText("In discussion");
-  await expect(node(page, "round:1")).toContainText("0 subissues · 1 decision");
-  await expect(node(page, "round:1")).not.toContainText("1 decisions");
+  await expect(node(page, "g:a")).toContainText(en("map.group"));
+  await expect(node(page, "g:a")).toContainText(en("map.decisions", { count: 3 }));
+  await expect(node(page, "g:a")).toContainText(en("map.live"));
+  await expect(node(page, "round:1")).toContainText(en("map.groups", { count: 0 }));
+  await expect(node(page, "round:1")).toContainText(en("map.decision"));
   await expect(node(page, "round:1")).toContainText("First");
   await toggle(page, "g:a").click();
   await toggle(page, "g:c").click();
@@ -75,7 +78,7 @@ test("only unclassified items use round groups; expansion is independent of scop
   await page.locator("[data-crumb='root']").click();
   await node(page, "g:d").click();
   await expect(panel(page)).toContainText("Offline only");
-  await expect(node(page, "g:d")).toContainText("0 decisions");
+  await expect(node(page, "g:d")).toContainText(en("map.decisions", { count: 0 }));
   await node(page, "g:a").click();
   await expect(panel(page)).toContainText("Opaque");
   await link(page, "d:x").click();
@@ -90,7 +93,7 @@ test("directional counts use pairs but trace and impact use distinct reachable i
   await action(panel(page), "impact").click();
   await expect(panel(page).locator("[data-link]")).toHaveCount(1);
   await expect(link(page, "d:j")).toContainText("Access");
-  await expect(node(page, "g:b")).toHaveAttribute("data-relation", "impact");
+  await expect(node(page, "g:b")).toContainText(en("map.related-impact"));
   await link(page, "d:j").click();
   await action(panel(page), "show-path").click();
   await expect(panel(page).locator("[data-link]")).toHaveCount(2);
@@ -107,7 +110,7 @@ test("directional counts use pairs but trace and impact use distinct reachable i
   await expect(link(page, "d:y")).toContainText("Format");
   await expect(link(page, "d:x")).toHaveCount(1);
   await action(panel(page), "impact").click();
-  await expect(panel(page)).toContainText("No dependents");
+  await expect(panel(page)).toContainText(en("map.empty-impact"));
 });
 
 test("the current question shortcut opens history or stays disabled; narrow details close by keyboard", async ({ shoryo, page }) => {
@@ -117,8 +120,10 @@ test("the current question shortcut opens history or stays disabled; narrow deta
   await page.setViewportSize({ width: 390, height: 740 });
   await page.locator('[data-language="ja"]').click();
   await action(page, "map-now").click();
-  await expect(panel(page)).toContainText("前提はありません");
-  await expect(page.locator("[data-map]")).toHaveAttribute("inert", "");
+  await expect(panel(page)).toContainText(translator("ja")("map.empty-path"));
+  await action(panel(page), "close-details").focus();
+  await page.keyboard.press("Shift+Tab");
+  await expect(page.locator("[data-map] :focus")).toHaveCount(0);
   await expect(action(panel(page), "show-path")).toHaveAttribute("aria-pressed", "true");
   await page.keyboard.press("Escape");
   await expect(panel(page)).toBeHidden();

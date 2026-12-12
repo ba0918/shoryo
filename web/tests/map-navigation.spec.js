@@ -1,5 +1,6 @@
 // The map's labels, details, zoom and pan (docs/spec/screen.md, "地図").
 import { test, expect } from "./fixtures.js";
+import { translator } from "../strings.js";
 import { decision, question, twoRounds } from "./rounds.js";
 import { action, inside, intersects, node, tab } from "./screen.js";
 
@@ -120,7 +121,7 @@ test.describe("with a mouse", () => {
   test("cards_and_edge_counts_do_not_overlap_at_default_zoom", async ({ page }) => {
     await node(page, "d:d2").click();
     await action(details(page), "show-path").click();
-    await expect(node(page, "d:d3")).not.toHaveAttribute("data-relation","path");
+    await expect(node(page, "d:d3")).not.toContainText(translator("en")("map.related-path"));
 
     const boxes = [];
     for (const shape of await page.locator("[data-map] .map-node rect, [data-map] .edge-label").all()) {

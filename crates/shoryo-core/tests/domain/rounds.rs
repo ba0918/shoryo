@@ -19,32 +19,43 @@ fn inconsistent_group_updates_leave_the_whole_topic_untouched() {
     let mut topic = topic_with_submitted_round();
     let mut q = question("new", &[]);
     q["group"] = json!("missing");
+    let group = |id: &str| shoryo_core::GroupId(id.into());
     for (mut bad, reason) in [
-        (json!({"groups":[{"id":" ","title":"A"}]}), "blank"),
-        (json!({"groups":[{"id":"a","title":" "}]}), "blank"),
+        (
+            json!({"groups":[{"id":" ","title":"A"}]}),
+            RoundRefusal::BlankGroup,
+        ),
+        (
+            json!({"groups":[{"id":"a","title":" "}]}),
+            RoundRefusal::BlankGroup,
+        ),
         (
             json!({"groups":[{"id":"a","title":"A"},{"id":"a","title":"B"}]}),
-            "duplicate",
+            RoundRefusal::DuplicateGroup(group("a")),
         ),
         (
             json!({"groups":[{"id":"a","title":"A","parent":"a"}]}),
-            "cycle",
+            RoundRefusal::GroupCycle(group("a")),
         ),
         (
             json!({"groups":[{"id":"a","title":"A","parent":"x"}]}),
-            "unknown",
+            RoundRefusal::UnknownGroup(group("x")),
         ),
-        (json!({"questions":[q]}), "unknown"),
+        (
+            json!({"questions":[q]}),
+            RoundRefusal::UnknownGroup(group("missing")),
+        ),
         (
             json!({"groups":[{"id":"a","title":"A"}],"questions":[question("new",&[])],"question_groups":{"new":"a"}}),
-            "past question",
+            RoundRefusal::UnknownPastQuestion(QuestionId::new("new")),
         ),
     ] {
         bad["subject"] = json!("Update");
         bad["title"] = json!("Replaced");
         let before = topic.clone();
         let error = topic.apply_round(round(bad)).unwrap_err();
-        assert!(error.to_string().contains(reason), "{error}");
+        assert_eq!(error, reason);
+        assert!(!error.to_string().trim().is_empty());
         assert_eq!(topic, before);
     }
 }
