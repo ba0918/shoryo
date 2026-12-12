@@ -297,21 +297,24 @@ test("sending answers discards unsent asks only after success",async ({page,cont
   expect(events.some(e=>e.kind==="ask")).toBe(false);
 });
 
-test("when storage is unavailable editing still works and warns about reload", async ({page}) => {
-  await field(page).waitFor();
-  const url = page.url();
-  await page.goto(`${url}style.css`);
-  await page.evaluate(() => new Promise((resolve, reject) => {
-    const request = indexedDB.open("shoryo-asks", 2);
-    request.onsuccess = () => { request.result.close(); resolve(); };
-    request.onerror = reject;
-  }));
-  await page.goto(url);
+test("running out of storage while editing warns without losing the selected comment", async ({page,context}) => {
+  const browser = await context.newCDPSession(page);
+  await browser.send("Storage.overrideQuotaForOrigin", { origin: new URL(page.url()).origin, quotaSize: 128 * 1024 });
   await field(page).fill("in memory");
   await attach(page);
   await preview(page,"A").click();
-  await expect(page.getByRole("dialog")).toContainText("reload");
+  await draw(page,"point",.5,.5);
+  const warning = page.getByRole("dialog").getByRole("status");
+  await expect(warning).not.toBeVisible();
+  const comment = "still editing ".repeat(30000);
+  await page.locator("#note").fill(comment);
+  await expect(warning).toBeVisible();
+  await expect(page.locator("#note")).toBeFocused();
+  await expect(page.locator("#note")).toHaveValue(comment);
+  await page.keyboard.type("more");
+  await expect(page.locator("#note")).toHaveValue(comment + "more");
   await page.locator("#cancel").click();
+  await expect(page.locator(".ask-box:visible").getByRole("status")).toBeVisible();
   await expect(field(page)).toHaveValue("in memory");
   await expect(preview(page,"A")).toBeVisible();
 });

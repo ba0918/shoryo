@@ -56,10 +56,12 @@ export class DialogLayer extends Component {
   draw(dialog) {
     this.disposeBody?.();
     this.disposeBody = null;
+    this.updateStorage = null;
     if (dialog?.kind !== 'explanation') { this.viewer?.dispose(); this.viewer = null; this.viewerIdentity = null; }
     if (!dialog) return h("div", { class: "dialog-layer", hidden: true });
-    const { label, attrs, body, dispose } = this.bodies[dialog.kind](dialog.data, this.emit);
+    const { label, attrs, body, dispose, updateStorage } = this.bodies[dialog.kind](dialog.data, this.emit);
     this.disposeBody = dispose;
+    this.updateStorage = updateStorage;
     let content = body;
     if (dialog.kind === 'explanation') {
       const identity = JSON.stringify([dialog.data.identity, dialog.data.part]);

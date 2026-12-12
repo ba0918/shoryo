@@ -64,7 +64,9 @@ export function imageDialog(data, emit) {
   const summary = h("small");
   footer.append(summary, button("cancel", t("thread.cancel"), close, "push"),
     button("done", t("image.done"), () => emit({ type: "finish-image", id }), "primary"));
-  if (data.unavailable) header.append(t("image.unavailable"));
+  const warning = h("small", { role: "status", hidden: true }, t("image.unavailable"));
+  header.append(warning);
+  dialog.updateStorage = unavailable => { warning.hidden = !unavailable; };
   const num = h("span", { id: "num" });
   const note = h("textarea", { rows: 2, id: "note", placeholder: t("image.placeholder"), "aria-label": t("image.comment") });
   const remove = button("remove", "", () => {

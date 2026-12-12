@@ -176,6 +176,7 @@ function render() {
   error.textContent = ui.error ? (ui.error.text ?? t(ui.error.key, ui.error.vars)) : "";
   const dialog = dialogData(shown);
   dialogs.update(dialog);
+  dialogs.updateStorage?.(drafts.unavailable);
   holdFocusInDialog(dialog !== null);
   if (!dialog && explanationFocus && !explanationFocus.element.isConnected) restoreExplanationFocus(explanationFocus);
   toasts.update(ui.toasts.map(id => {
@@ -469,7 +470,7 @@ function openEditor(id, edit) {
   const image = drafts.records.get(id).images.find(i => i.label === edit.label);
   drafts.edit(id, edit, drafts.mode);
   ui.dialog = { kind: "image", data: { id, images: [image], edit: structuredClone(edit), mode: drafts.mode,
-    lang: ui.config.language, unavailable: drafts.unavailable } };
+    lang: ui.config.language } };
 }
 
 let actions = Promise.resolve(true);
