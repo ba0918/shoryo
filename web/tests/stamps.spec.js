@@ -8,7 +8,6 @@ import {
   mark,
   reviewAndConfirm,
   reviewConfirmation,
-  row,
   sendAll,
   shownIn,
   stampDate,
@@ -53,8 +52,9 @@ test.describe("on a round with questions", () => {
     await expect(card(page, "q4").getByRole("heading").first()).toBeFocused();
   });
 
-  test("provisional_row_arrives_pre_approved_and_can_be_sent_back", async ({ page }) => {
-    const q3 = row(page, "q3");
+  test("provisional_question_arrives_pre_approved_and_can_be_sent_back", async ({ page }) => {
+    await page.locator('[data-select-question="q3"]').click();
+    const q3 = card(page, "q3");
     await expect(stamp(q3)).toHaveAttribute("data-stamp", "pre_approved");
 
     await stamp(q3).click();
@@ -147,7 +147,7 @@ test.describe("with dated stamps", () => {
   });
 
   test("pre_approved_stamp_has_no_date_until_sent_and_then_the_sent_date", async ({ shoryo, page }) => {
-    const q3 = stamp(row(current(page), "q3"));
+    const q3 = stamp(card(current(page), "q3"));
     await expect(q3).toHaveAttribute("data-stamp", "pre_approved");
     await expect(stampDate(q3)).toHaveCount(0);
 
@@ -155,6 +155,7 @@ test.describe("with dated stamps", () => {
 
     const shown = shownIn((await storedTopic(shoryo)).rounds[1].sent_at, zone);
     await expect(stampDate(q3)).toHaveText(shown.date);
+    await page.locator('[data-select-question="q3"]').click();
     await q3.hover();
     await expect(stampTime(q3)).toHaveText(shown.time);
   });

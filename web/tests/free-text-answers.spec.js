@@ -61,11 +61,15 @@ test("an intervening question preserves a preceding answer refusal for its depen
       await route.fulfill({ status: 409, contentType: "application/json", body: JSON.stringify({ error: "choice refused" }) });
     } else await route.continue();
   });
+  await page.locator('[data-select-question="q2"]').click();
   await q(page, "q2").getByRole("radio").nth(1).check(); await started;
+  await page.locator('[data-select-question="q1"]').click();
   const text = "Question independent of the refused choice";
   await q(page).locator('[data-field="ask"]').fill(text);
   await q(page).locator('[data-action="ask"]').click();
+  await page.locator('[data-select-question="q2"]').click();
   await q(page, "q2").locator('[data-action="stamp"]').click(); release();
+  await page.locator('[data-select-question="q1"]').click();
   await expect(q(page).getByText(text, { exact: true })).toBeVisible();
   const laterText = "Another question after the pending actions";
   await q(page).locator('[data-field="ask"]').fill(laterText);
@@ -80,6 +84,7 @@ for (const locked of [false, true]) {
       await setup(shoryo, page);
       await shoryo.op({ op: "answer_method", question: id, method: "custom" });
       await shoryo.op({ op: "free_text", question: id, text: "actual saved answer" });
+      await page.locator(`[data-select-question="${id}"]`).click();
       const scope = q(page.locator('[data-panel="current"]'), id);
       await page.route("**/api/op", async route => {
         if (route.request().postDataJSON().op === "free_text") await route.fulfill({ status: 409, contentType: "application/json", body: JSON.stringify({ error: "draft save refused" }) });
@@ -151,7 +156,7 @@ test("a replacement editor after real IME class migration displays the latest bo
   await cdp.send("Input.imeSetComposition", { text: "にほん", selectionStart: 3, selectionEnd: 3 });
   await expect.poll(async () => (await storedView(shoryo)).topic.rounds[0].questions[0].answer.free_text).toBe("baseにほん");
   await shoryo.op({ op: "swap_class", question: "q1" });
-  await expect(page.locator('[data-provisional-row="q1"]')).toBeVisible();
+  await expect(page.locator('[data-card="q1"] [data-mark=provisional]')).toBeVisible();
   await q(page).locator('[data-action="open"]').click();
   await expect(field).toHaveValue("baseにほん"); await field.focus();
   await shoryo.op({ op: "free_text", question: "q1", text: "remote answer" });
@@ -217,7 +222,8 @@ test("restamping includes a reedit made while another question's save is held", 
   await setup(shoryo, page); await other(q(page)).check();
   await custom(q(page)).fill("first"); await custom(q(page)).blur();
   await expect.poll(async () => (await storedView(shoryo)).topic.rounds[0].questions[0].answer.free_text).toBe("first");
-  await q(page, "q2").locator('[data-action="open"]').click();
+  await page.locator('[data-select-question="q2"]').click();
+  await q(page, "q2").locator(".note-fold summary").click();
   const { held, started, began, release } = holdPoint();
   await page.route("**/api/op", async route => {
     const op = route.request().postDataJSON();
@@ -225,6 +231,7 @@ test("restamping includes a reedit made while another question's save is held", 
     await route.continue();
   });
   await q(page, "q2").locator('[data-field="note"] textarea').fill("held note");
+  await page.locator('[data-select-question="q1"]').click();
   await q(page).locator('[data-action="stamp"]').click(); await started;
   await custom(q(page)).fill("latest while waiting");
   release();
@@ -245,6 +252,7 @@ for (const refused of [false, true]) {
       }
       await route.continue();
     });
+    await page.locator('[data-select-question="q2"]').click();
     const scope = q(page, "q2");
     await scope.getByRole("radio").nth(1).check(); await started;
     await scope.locator('[data-action="stamp"]').click(); release();
@@ -294,7 +302,7 @@ for (const initiallyRequested of [false, true]) {
   });
 }
 
-test("a failed custom save survives another tab moving its question between regions", async ({ shoryo, page, context }) => {
+test("a failed custom save survives another tab making the question provisional", async ({ shoryo, page, context }) => {
   await setup(shoryo, page);
   await other(q(page)).check();
   const second = await context.newPage(); await second.goto(shoryo.url);
@@ -305,7 +313,7 @@ test("a failed custom save survives another tab moving its question between regi
   await custom(q(page)).fill("recover across regions"); await custom(q(page)).blur();
   await expect(page.getByRole("alert")).toBeVisible();
   await q(second).locator('[data-action="swap"]').click();
-  await expect(page.locator('[data-provisional-row="q1"]')).toBeVisible();
+  await expect(page.locator('[data-card="q1"] [data-mark=provisional]')).toBeVisible();
   await expect(custom(q(page))).toHaveValue("recover across regions");
   await page.unroute("**/api/op");
   await q(page).locator('[data-action="stamp"]').click();
@@ -513,7 +521,7 @@ test("keyboard Other selection keeps the custom field through saved SSE and clas
   await custom(q(page)).focus(); await custom(q(page)).pressSequentially("keyboard body");
   await q(page).locator('[data-action="swap"]').focus();
   await q(page).locator('[data-action="swap"]').press("Enter");
-  await expect(page.locator('[data-provisional-row="q1"]')).toBeVisible();
+  await expect(page.locator('[data-card="q1"] [data-mark=provisional]')).toBeVisible();
   await expect(custom(q(page))).toHaveValue("keyboard body");
   await expect(q(page).locator('[data-action="stamp"]')).toHaveAttribute("data-stamp", "none");
   await q(page).locator('[data-action="stamp"]').focus(); await q(page).locator('[data-action="stamp"]').press("Enter");
@@ -533,6 +541,7 @@ test("Other is available folded and restores both drafts after radio switches", 
   await expect(scope.locator('[data-field="note"] textarea')).toHaveValue("choice note");
   await other(scope).check();
   await expect(custom(scope)).toHaveValue("  Own answer\nwith conditions  ");
+  await page.locator('[data-select-question="q2"]').click();
   const row = q(page, "q2");
   await other(row).check();
   await expect(custom(row)).toBeVisible();

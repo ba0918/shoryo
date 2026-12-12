@@ -99,7 +99,6 @@ const en = {
   "stamp.pre_approved": "Pre-approved",
 
   "provisional.title": "Provisional answers",
-  "provisional.hint": "Questions you moved here are sent with their recommendation pre-approved (in topics from earlier versions, the LLM pre-approved them). Change or send back any row that looks wrong.",
   "provisional.open": "Open as a card",
   "provisional.fold": "Fold back into a row",
   "provisional.decide-myself": "Decide myself",
@@ -113,7 +112,7 @@ const en = {
   "focus.empty": "Ask about the options or the recommendation.",
   "focus.path": "View path on map",
   "focus.edit": "Edit",
-  "focus.next": "Next unapproved question",
+  "focus.next": "Next question",
   "focus.instructions": "Approve each answer, then send them together.",
   "focus.related": "Questions and decisions",
   "focus.changed": "Answer changed. Approve again before sending.",
@@ -336,10 +335,9 @@ const ja = {
   "stamp.pre_approved": "代決",
 
   "provisional.title": "仮決め",
-  "provisional.hint": "ここに移した問いは、推奨に先に判子が押された状態（代決）で送られます（前の版の議題では LLM が押したもの）。気になる行は選び直すか、差し戻してください。",
   "provisional.open": "カードで見る",
   "provisional.fold": "行に戻す",
-  "provisional.decide-myself": "人が決める問いにする",
+  "provisional.decide-myself": "自分で決める",
 
   "send.all": "送信内容を確認",
   "focus.progress": "{done} / {total} 確認済み",
@@ -350,7 +348,7 @@ const ja = {
   "focus.empty": "選択肢の違いや推奨の理由を質問できます。",
   "focus.path": "地図で経緯を見る",
   "focus.edit": "修正",
-  "focus.next": "未確認の問いへ",
+  "focus.next": "次の問いへ",
   "focus.instructions": "各回答に判子を押したら、最後にまとめて送ります。",
   "focus.related": "問いと決まったこと",
   "focus.changed": "回答が変わりました。もう一度判子を押してください。",

@@ -241,7 +241,7 @@ function viewArrival(id) {
   if (ui.tab === "past") ui.pastRound = arrival.round;
   ui.landed = arrival.question ?? null;
   if (ui.tab === "current" && ui.landed) {
-    selectHuman(ui.landed);
+    selectQuestion(ui.landed);
     if (arrival.kind === "reply") ui.chatOpen = true;
   }
   render();
@@ -423,9 +423,7 @@ async function answerOperation(op) {
       const question = view.topic.rounds.at(-1)?.questions.find(q => q.id === op.question);
       op = { ...op, stamped: question?.answer.stamp == null };
     }
-    const saved = await enqueue(op);
-    if (saved && op.op === "swap_class") handle({ type: "select-question", question: op.question });
-    return saved;
+    return enqueue(op);
   }, op.op === "stamp");
 }
 
@@ -473,8 +471,8 @@ function accept(next) {
   if (!view || next.version >= view.version) {
     pendingArrivals.push(...arrivalsBetween(view, next));
     view = next;
-    const human = next.topic.rounds.at(-1)?.questions.filter(q => q.class === "human") ?? [];
-    if (!human.some(q => q.id === ui.selected)) ui.selected = human[0]?.id ?? null;
+    const questions = next.topic.rounds.at(-1)?.questions ?? [];
+    if (!questions.some(q => q.id === ui.selected)) ui.selected = questions[0]?.id ?? null;
     // A place whose card went with its round can no longer be returned to.
     ui.history = ui.history.filter((place) => placeReachable(view, place));
   }
@@ -538,14 +536,14 @@ function goBack() {
   const { anchor, currentRound: _round, ...shown } = place;
   const { selected, ...rest } = shown;
   Object.assign(ui, rest, { landed: null });
-  selectHuman(selected);
+  selectQuestion(selected);
   render();
   const element = anchor ? anchorElement(anchor) : null;
   if (element) window.scrollBy(0, element.getBoundingClientRect().top - anchor.offset);
 }
 
-function selectHuman(id) {
-  if (view.topic.rounds.at(-1)?.questions.some(q => q.class === "human" && q.id === id)) ui.selected = id;
+function selectQuestion(id) {
+  if (view.topic.rounds.at(-1)?.questions.some(q => q.id === id)) ui.selected = id;
 }
 
 function focusQuestion(id) {
@@ -631,7 +629,7 @@ function handle(event) {
     case "select-question":
       ui.landed = null;
       ui.dialog = null;
-      selectHuman(event.question);
+      selectQuestion(event.question);
       render();
       focusQuestion(event.question);
       return;
@@ -659,7 +657,7 @@ function handle(event) {
       ui.tab = event.target.tab;
       if (event.target.round !== null) ui.pastRound = event.target.round;
       ui.landed = event.target.question;
-      if (ui.tab === "current") selectHuman(ui.landed);
+      if (ui.tab === "current") selectQuestion(ui.landed);
       ui.dialog = null;
       render();
       focusQuestion(ui.landed);
@@ -690,7 +688,7 @@ function handle(event) {
       remember();
       ui.tab = "current";
       ui.landed = view.unstamped[0] ?? null;
-      selectHuman(ui.landed);
+      selectQuestion(ui.landed);
       render();
       focusQuestion(ui.landed);
       return;

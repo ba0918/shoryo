@@ -2,7 +2,7 @@
 // (docs/spec/text-format.md, "対象", "抜き出しと短い表示").
 import { test, expect } from "./fixtures.js";
 import { option, question, roundWithSwaps } from "./rounds.js";
-import { action, card, decisionsPanel, pastRound, row, sendAll, tab } from "./screen.js";
+import { action, card, decisionsPanel, pastRound, sendAll, tab } from "./screen.js";
 
 /// A short text whose `tag` is inline code and whose bold marks and URL stay characters.
 const read = (tag) => `Pick \`${tag}\` **${tag}** https://example.com/${tag}`;
@@ -87,10 +87,11 @@ test("cards and provisional rows read inline code in the question, the consequen
   await keepsText(premise.locator("dt"), "n1");
   await keepsText(card(page, "q4").locator("[data-no-recommendation]"), "nr");
   await keepsText(card(page, "q4").locator("[data-no-recommendation]"), "nv");
-  const q3 = row(page, "q3");
+  await page.locator('[data-select-question="q3"]').click();
+  const q3 = card(page, "q3");
   await readsCode(q3.locator(".question-text"), "q3");
   await readsCode(q3.locator("[data-consequence]"), "c3");
-  await keepsText(q3.locator(".segment").first(), "o3");
+  await keepsText(q3.locator(".option-text").first(), "o3");
 });
 
 test("the send confirmation reads the question and keeps the answer", async ({ shoryo, page }) => {

@@ -2,7 +2,7 @@
 // (docs/spec/screen.md, "質問", "図"). The agent's replies come from the reply command.
 import { test, expect } from "./fixtures.js";
 import { twoRounds } from "./rounds.js";
-import { action, card, intersects, mark, row } from "./screen.js";
+import { action, card, intersects, mark } from "./screen.js";
 
 test.beforeEach(async ({ shoryo, page }) => {
   await twoRounds(shoryo);
@@ -42,8 +42,9 @@ test("two_asks_pending_while_other_cards_stay_usable", async ({ shoryo, page }) 
   await expect(card(page, "q2").locator("[data-consequence]")).toHaveText(
     "With A database, the topic goes this way.",
   );
-  await row(page, "q3").getByRole("radio", { name: /q3 no/ }).check();
-  await expect(row(page, "q3").locator("[data-consequence]")).toHaveText(
+  await page.locator('[data-select-question="q3"]').click();
+  await card(page, "q3").getByRole("radio", { name: /q3 no/ }).check();
+  await expect(card(page, "q3").locator("[data-consequence]")).toHaveText(
     "With q3 no, the topic goes this way.",
   );
   await askIds(shoryo, 2);

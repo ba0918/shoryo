@@ -1,10 +1,9 @@
-// The current round's tab: the cards, the provisional list and sending, in that order
+// The current round's tab: the question index, the selected card and sending, in that order
 // (docs/spec/screen.md, "並び").
 import { Component, KeyedList, h } from "../dom.js";
 import { inlineCode } from "./formatted-text.js";
 import { translator } from "../strings.js";
 import { Card } from "./card.js";
-import { ProvisionalRow } from "./provisional.js";
 import { Fixes } from "./fixes.js";
 import { ResultView } from "./result.js";
 import { AnswerDrafts } from "./question-parts.js";
@@ -97,11 +96,11 @@ class SendBar extends Component {
 
 export class CurrentRound {
   hasDirty() {
-    return [...this.cards.items.values(), ...this.rows.items.values()].some(component => component.customDraft.dirty.size > 0);
+    return [...this.cards.items.values()].some(component => component.customDraft.dirty.size > 0);
   }
   async flush() {
     for (let pass = 0; pass < MAX_ROUND_DRAIN_PASSES; pass++) {
-      for (const component of [...this.cards.items.values(), ...this.rows.items.values()]) {
+      for (const component of [...this.cards.items.values()]) {
         if (!await component.customDraft.save()) return false;
       }
       if (!this.hasDirty()) return true;
@@ -109,7 +108,7 @@ export class CurrentRound {
     return false;
   }
   revealReply(question) {
-    (this.cards.items.get(question) ?? this.rows.items.get(question))?.revealReply();
+    this.cards.items.get(question)?.revealReply();
   }
 
   constructor(emit) {
@@ -122,52 +121,35 @@ export class CurrentRound {
     this.cardBox = h("div", { class: "cards" });
     this.index = new QuestionIndex(emit);
     this.workspace = h("div", { class: "workspace" }, this.index.el, this.cardBox);
-    this.rowBox = h("div", { class: "provisional-rows" });
-    this.list = h(
-      "section",
-      { class: "provisional-list", "data-provisional-list": true },
-      h(
-        "header",
-        { class: "list-head" },
-        (this.listTitle = h("h2")),
-        (this.listHint = h("p", { class: "list-hint" })),
-      ),
-      this.rowBox,
-    );
     this.send = new SendBar(emit);
     this.result = new ResultView(emit);
     this.fixes = new Fixes(emit);
     this.cards = new KeyedList(this.cardBox, id => new Card(emit, { drafts: draftsFor(id) }));
-    this.rows = new KeyedList(this.rowBox, id => new ProvisionalRow(emit, { drafts: draftsFor(id) }));
     this.recovery = new RecoverableDrafts(emit);
-    this.el = h("div", { class: "current-round" }, this.empty, this.fixes.el, this.result.el, this.workspace, this.list, this.send.el, this.recovery.el);
+    this.el = h("div", { class: "current-round" }, this.empty, this.fixes.el, this.result.el, this.workspace, this.send.el, this.recovery.el);
   }
 
   /// `round` is null before the first round; `lang` is the screen's language.
   update(round, lang, selected, chatOpen) {
     const t = translator(lang);
     this.empty.textContent = t("current.waiting");
-    this.listTitle.textContent = t("provisional.title");
-    this.listHint.textContent = t("provisional.hint");
     this.empty.hidden = round !== null;
-    this.list.hidden = round === null || round.provisional.length === 0;
     this.fixes.update({ fixes: round?.fixes ?? [], lang });
     this.result.update(round?.result ?? null);
-    const human = round?.human ?? [];
-    const entries = [...human, ...(round?.provisional ?? [])].map((q, i) => ({
-      id: q.id, text: q.text, approved: q.stamp !== null, provisional: i >= human.length,
+    const questions = round?.questions ?? [];
+    const entries = questions.map(q => ({
+      id: q.id, text: q.text, approved: q.stamp !== null, provisional: q.provisional,
     }));
-    this.workspace.hidden = human.length === 0;
+    this.workspace.hidden = !questions.length;
     this.index.update({ entries, lang, subject: round?.subject, selected, locked: round?.send.locked });
-    this.cards.update(human.map((q, i) => ({
+    this.cards.update(questions.map((q, i) => ({
       key: q.id,
       data: {
         ...q, active: selected === q.id, chatOpen: selected === q.id && chatOpen, number: i + 1, total: entries.length,
-        next: selected === q.id && !q.locked && entries.find(e => !e.approved && e.id !== q.id)?.id,
+        next: selected === q.id && !q.locked && questions[i + 1]?.id,
       },
     })));
-    this.rows.update((round?.provisional ?? []).map((q) => ({ key: q.id, data: q })));
-    const active = new Set([...(round?.human ?? []), ...(round?.provisional ?? [])].map(q => q.id));
+    const active = new Set(questions.map(q => q.id));
     for (const [id, drafts] of this.drafts) {
       if (!active.has(id)) {
         drafts.retire();

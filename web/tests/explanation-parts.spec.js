@@ -145,7 +145,7 @@ test("provisional_code_fallback_and_focus_survive_live_reply_and_language_change
   q.background = [parts[1]];
   await roundWithSwaps(shoryo, { subject: "Provisional", questions: [q] });
   await page.goto(shoryo.url);
-  const scope = page.locator('[data-provisional-row="q1"]');
+  const scope = page.locator('[data-card="q1"]');
   await action(scope, "open").click();
   await page.evaluate(() => Object.defineProperty(navigator, "clipboard", { configurable: true, value: undefined }));
   const code = scope.locator(".context [data-part=code]");

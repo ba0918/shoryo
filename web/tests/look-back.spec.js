@@ -396,7 +396,7 @@ test("ended_topic_blocks_all_input", async ({ shoryo, page }) => {
   await expect(page.locator("[data-ended]")).toBeVisible();
   await expect(action(page, "send")).not.toBeVisible();
   await expect(card(page, "q2").locator("[data-field=ask]")).toHaveCount(0);
-  await expect(action(card(page, "q2"), "swap")).toBeDisabled();
+  await expect(action(card(page, "q2"), "swap")).toHaveCount(0);
   await tab(page, "decisions").click();
   await expect(action(page.locator("[data-panel=decisions]"), "review")).toHaveCount(0);
 });

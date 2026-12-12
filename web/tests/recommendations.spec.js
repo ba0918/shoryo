@@ -2,7 +2,7 @@
 // "たたんだカード", "答え欄の初期値", "判子", "仮決めの一覧", "過去のラウンド").
 import { test, expect } from "./fixtures.js";
 import { option, question, roundOne } from "./rounds.js";
-import { action, card, mark, row, sendAll, storedView } from "./screen.js";
+import { action, card, mark, sendAll, storedView } from "./screen.js";
 
 const inference = { kind: "inference", note: "Reasoned from how similar tools store data." };
 const noRecommendation = {
@@ -40,8 +40,9 @@ test.beforeEach(async ({ shoryo, page }) => {
     }
   });
   await page.goto(shoryo.url);
-  await action(row(page, "q2"), "swap").click();
-  await expect(card(page, "q2")).toBeVisible();
+  await page.locator('[data-select-question="q2"]').click();
+  await action(card(page, "q2"), "swap").click();
+  await expect(mark(card(page, "q2"), "human")).toBeVisible();
 });
 
 test("an observed recommendation is chosen and shows what it rests on while folded", async ({ page }) => {
@@ -107,22 +108,24 @@ test("a question without a recommendation offers neither the swap nor the quick 
 
 test("making the inference-only question provisional again chooses and pre-approves the recommendation", async ({ page }) => {
   await action(card(page, "q2"), "swap").click();
-  const q2 = row(page, "q2");
+  const q2 = card(page, "q2");
   await expect(q2.getByRole("radio", { name: /q2 yes/ })).toBeChecked();
   await expect(action(q2, "stamp")).toHaveAttribute("data-stamp", "pre_approved");
 });
 
-test("an option the person chose on a provisional row stays chosen and unstamped when made human", async ({ page }) => {
-  await row(page, "q4").getByRole("radio", { name: /q4 no/ }).check();
-  await action(row(page, "q4"), "swap").click();
+test("an option the person chose on a provisional question stays chosen and unstamped when made human", async ({ page }) => {
+  await page.locator('[data-select-question="q4"]').click();
+  await card(page, "q4").getByRole("radio", { name: /q4 no/ }).check();
+  await action(card(page, "q4"), "swap").click();
   const q4 = card(page, "q4");
   await expect(q4.getByRole("radio", { name: /q4 no/ })).toBeChecked();
   await expect(action(q4, "stamp")).toHaveAttribute("data-stamp", "none");
 });
 
-test("a provisional row without a basis, made human, has nothing chosen", async ({ page }) => {
-  await expect(row(page, "q6").getByRole("radio", { name: /q6 yes/ })).toBeChecked();
-  await action(row(page, "q6"), "swap").click();
+test("a provisional question without a basis, made human, has nothing chosen", async ({ page }) => {
+  await page.locator('[data-select-question="q6"]').click();
+  await expect(card(page, "q6").getByRole("radio", { name: /q6 yes/ })).toBeChecked();
+  await action(card(page, "q6"), "swap").click();
   const q6 = card(page, "q6");
   await expect(mark(q6, "recommended")).toBeVisible();
   await expect(q6.locator("[data-basis-note]")).toHaveCount(0);
@@ -130,8 +133,9 @@ test("a provisional row without a basis, made human, has nothing chosen", async 
   await expect(action(q6, "stamp")).toHaveAttribute("data-stamp", "none");
 });
 
-test("an opened provisional row shows what its recommendation rests on", async ({ page }) => {
-  const q4 = row(page, "q4");
+test("a provisional question shows what its recommendation rests on", async ({ page }) => {
+  await page.locator('[data-select-question="q4"]').click();
+  const q4 = card(page, "q4");
   await expect(q4.getByRole("radio", { name: /q4 yes/ })).toBeChecked();
   await action(q4, "open").click();
   await expect(mark(q4, "basis-inference")).toBeVisible();
@@ -170,7 +174,7 @@ test("a question stored before bases existed is drawn recommended and chosen, wi
     const { Card } = await import("./components/card.js");
     const legacy = view.topic.rounds[0].questions[0];
     delete legacy.recommendation_basis;
-    const data = currentRoundData({ ...view, lang: "en" }).human.find((q) => q.id === "q1");
+    const data = currentRoundData({ ...view, lang: "en" }).questions.find((q) => q.id === "q1");
     const component = new Card(() => {});
     component.update(data);
     const el = component.el;

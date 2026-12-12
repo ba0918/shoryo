@@ -62,18 +62,26 @@ export class Card extends QuestionComponent {
       },
       this.past ? null : h("div", { class: "question-meta" },
         t("focus.question", { number: question.number, total: question.total }),
+        h("div", { class: "badges", "data-question-marks": true },
+          question.provisional
+            ? h("span", { class: "badge", "data-mark": "provisional" }, t("provisional.title"))
+            : h("span", { class: "badge human", "data-mark": "human" }, t("card.human")),
+          question.swappable && !question.locked ? h("button", {
+            type: "button", class: "link", "data-action": "swap", "data-focus": `swap-${question.id}`,
+            onclick: () => this.emit({ type: "op", op: { op: "swap_class", question: question.id } }),
+          }, t(question.provisional ? "provisional.decide-myself" : "card.make-provisional")) : null),
         chat && !question.chatOpen ? toggle(true) : null),
       h(
         "header",
         { class: "card-head" },
         h("h3", { class: "question-text", tabindex: -1 }, inlineCode(question.text)),
-        h(
+        this.past ? h(
           "div",
           { class: "badges", "data-question-marks": true },
           h("span", { class: "badge human", "data-mark": "human" }, t("card.human")),
-          this.past ? deferSwitch(question, this.emit) : null,
+          deferSwitch(question, this.emit),
           pastMarks(question),
-        ),
+        ) : null,
       ),
       h("p", { class: "why-now" }, h("span", { class: "why-now-label" }, t("card.why-now")), question.why_now),
       this.past ? chainLine(question, this.emit) : question.chains.length ? h("div", { class: "trace" },
@@ -108,28 +116,7 @@ export class Card extends QuestionComponent {
           }, t("focus.next"), " →") : null),
       ),
       pastAnswer(question, this.emit),
-      h(
-        "footer",
-        { class: "card-foot" },
-        this.past ? thread : null,
-        h(
-          "div",
-          { class: "card-links" },
-          this.past || !question.swappable
-            ? null
-            : h(
-                "button",
-                {
-                  type: "button",
-                  class: "btn quiet small",
-                  "data-action": "swap",
-                  disabled: question.locked,
-                  onclick: () => this.emit({ type: "op", op: { op: "swap_class", question: question.id } }),
-                },
-                t("card.make-provisional"),
-              ),
-        ),
-      ),
+      this.past ? h("footer", { class: "card-foot" }, thread) : null,
     );
     this.codeParts.end();
     this.diagramParts.end();

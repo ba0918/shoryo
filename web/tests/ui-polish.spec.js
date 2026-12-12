@@ -166,7 +166,7 @@ for (const location of ['background', 'option', 'reply', 'provisional']) {
     const q = question('q1', 'Choose a path?', { cls: location === 'provisional' ? 'provisional' : 'human' });
     q.background = [shortFlow]; q.options[0].description = [shortFlow];
     await roundWithSwaps(shoryo, { subject: 'Reading', questions: [q] }); await page.goto(shoryo.url);
-    const row = location === 'provisional' ? page.locator('[data-provisional-row=q1]') : card(page, 'q1');
+    const row = card(page, 'q1');
     await action(row, 'open').click();
     await shoryo.op({ op: 'ask', question: 'q1', text: 'First' }); await shoryo.reply(1, { parts: [shortFlow] });
     const container = location === 'option' ? row.locator('.option-description').first() : location === 'reply' ? row.locator('[data-ask="1"] [data-reply]') : row.locator('.context');
@@ -178,7 +178,7 @@ for (const location of ['background', 'option', 'reply', 'provisional']) {
     await expect(surface).toBeFocused(); await expect(svg).toHaveCSS('transform', initial);
     await page.locator('[data-language="ja"]').click();
     await expect(svg).toHaveCSS('transform', initial);
-    if (location !== 'provisional') await row.locator('.note-fold summary').click();
+    await row.locator('.note-fold summary').click();
     const note = row.locator('[data-field=note] textarea'); await note.fill('note'); await note.press('0');
     expect(await note.inputValue()).toBe('note0');
     await expect.poll(async () => {

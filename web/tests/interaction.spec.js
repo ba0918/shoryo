@@ -162,8 +162,9 @@ test("retained_map_details_controls_keep_focus_when_an_answer_changes", async ({
   await expect(stop).toBeFocused();
 });
 
-test("provisional_row_keeps_keyboard_focus_on_its_toggle_when_opened_and_folded", async ({ page }) => {
-  const selector = '[data-panel=current] [data-provisional-row=q3] [data-action=open]';
+test("provisional_question_keeps_keyboard_focus_on_its_details_toggle", async ({ page }) => {
+  await page.locator('[data-select-question="q3"]').click();
+  const selector = '[data-panel=current] [data-card=q3] [data-action=open]';
   const toggle = page.locator(selector);
   await keyboardTo(page, selector);
   await page.keyboard.press("Enter");

@@ -106,9 +106,9 @@ export function currentRoundData(view, landed = null) {
   const round = topic.rounds[topic.rounds.length - 1];
   if (!round) return null;
   const locked = round.submitted || topic.ended;
-  const questions = round.questions.map((question) => ({
-    cls: question.class,
-    data: questionData(view, round, question, locked, landed),
+  const questions = round.questions.map(question => ({
+    ...questionData(view, round, question, locked, landed),
+    provisional: question.class === "provisional",
   }));
   const result = round.questions.length === 0;
   const reviewing = topic.records.in_review.length > 0;
@@ -116,8 +116,7 @@ export function currentRoundData(view, landed = null) {
     lang: view.lang,
     result: result ? resultData(view, locked) : null,
     subject: round.subject,
-    human: questions.filter((q) => q.cls === "human").map((q) => q.data),
-    provisional: questions.filter((q) => q.cls === "provisional").map((q) => q.data),
+    questions,
     send: {
       round: round.number,
       locked,
@@ -332,8 +331,7 @@ export function shownPastRound(topic, selected) {
   return rounds.find((round) => round.number === selected) ?? rounds[rounds.length - 1] ?? null;
 }
 
-/// Every sent round, as it was answered: the same cards and provisional list as the current
-/// round, read only, with what was sent and what was decided there.
+/// Past rounds retain the read-only cards and separate provisional list.
 export function pastRoundsData(view, selected, landed = null) {
   const topic = view.topic;
   const rounds = topic.rounds.filter((round) => round.submitted);

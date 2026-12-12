@@ -4,7 +4,7 @@
 // that the screen's own text is English, not what it says.
 import { test, expect } from "./fixtures.js";
 import { roundOne, twoRounds } from "./rounds.js";
-import { action, card, mark, row, sendAll, storedTopic } from "./screen.js";
+import { action, card, mark, sendAll, storedTopic } from "./screen.js";
 
 const printableAscii = /^[\x20-\x7E]+$/;
 
@@ -33,14 +33,12 @@ test("four_tabs_with_english_fixed_text", async ({ page }) => {
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(roundOne.title);
 });
 
-test("cards_come_before_the_provisional_list_and_send", async ({ page }) => {
-  const order = await page
-    .locator("[data-panel=current]")
-    .locator("[data-card], [data-provisional-list], [data-action=send]")
-    .evaluateAll((elements) =>
-      elements.map((e) => e.dataset.card ?? (e.dataset.action === "send" ? "send" : "list")),
-    );
-  expect(order).toEqual(["q2", "q4", "list", "send"]);
+test("next follows the original question order including provisional answers", async ({ page }) => {
+  await action(card(page, "q2"), "next-question").click();
+  await expect(card(page, "q3")).toBeVisible();
+  await action(card(page, "q3"), "next-question").click();
+  await expect(card(page, "q4")).toBeVisible();
+  await expect(action(page, "send")).toBeDisabled();
 });
 
 test("card_starts_folded_and_opens_to_premise_and_option_details", async ({ page }) => {
@@ -92,36 +90,46 @@ test("chain_shows_short_names_and_opens_full_text", async ({ page }) => {
   await expect(detail).toContainText("Who reads the screen?");
 });
 
-test("provisional_row_opens_into_a_card", async ({ page }) => {
-  const q3 = row(page, "q3");
+test("provisional_answers_use_the_same_controls_as_other_questions", async ({ page }) => {
+  await page.locator('[data-select-question="q3"]').click();
+  const q3 = card(page, "q3");
   await expect(q3.getByText("What is the file called?")).toBeVisible();
   await q3.getByRole("radio", { name: /q3 no/ }).check();
   await expect(q3.locator("[data-consequence]")).toHaveText("With q3 no, the topic goes this way.");
-  await expect(q3.locator("[data-field=defer]")).toBeHidden();
+  await expect(q3.locator("[data-field=ask]")).toBeVisible();
 
-  await action(q3, "open").click();
+  await q3.locator(".note-fold summary").click();
 
   await expect(q3.locator("[data-field=defer]")).toBeVisible();
   await expect(q3.locator("[data-field=note]")).toBeVisible();
 });
 
-test("swap_moves_question_between_cards_and_list", async ({ page }) => {
-  await action(card(page, "q2"), "swap").click();
-  await expect(row(page, "q2")).toBeVisible();
-  await expect(card(page, "q2")).toHaveCount(0);
-
-  await action(row(page, "q3"), "swap").click();
-
-  await expect(card(page, "q3")).toBeVisible();
-  await expect(row(page, "q3")).toHaveCount(0);
+test("switching to provisional and back keeps the same question, place and chat draft", async ({ page }) => {
+  const scope = card(page, "q2");
+  const draft = scope.locator("[data-field=ask]");
+  await draft.fill("Why this choice?");
+  await page.evaluate(() => window.scrollTo(0, 0));
+  const heading = scope.getByRole("heading").first();
+  const y = (await heading.boundingBox()).y;
+  await action(scope, "swap").click();
+  await expect(action(scope, "stamp")).toHaveAttribute("data-stamp", "pre_approved");
+  await expect(draft).toHaveValue("Why this choice?");
+  expect((await heading.boundingBox()).y).toBeCloseTo(y);
+  await expect(action(scope, "next-question")).toBeVisible();
+  await action(scope, "swap").click();
+  await expect(action(scope, "stamp")).toHaveAttribute("data-stamp", "none");
+  await expect(draft).toHaveValue("Why this choice?");
+  expect((await heading.boundingBox()).y).toBeCloseTo(y);
 });
 
 test("send_locks_the_round", async ({ page }) => {
   await sendAll(page);
 
   await expect(page.locator("[data-wait-footer]")).toBeVisible();
+  await page.locator('[data-select-question="q2"]').click();
   await expect(card(page, "q2").getByRole("radio", { name: /A database/ })).toBeDisabled();
-  await expect(row(page, "q3").getByRole("radio", { name: /q3 no/ })).toBeDisabled();
+  await page.locator('[data-select-question="q3"]').click();
+  await expect(card(page, "q3").getByRole("radio", { name: /q3 no/ })).toBeDisabled();
   await expect(action(page, "send")).not.toBeVisible();
 });
 

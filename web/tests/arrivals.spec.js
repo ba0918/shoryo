@@ -314,7 +314,7 @@ test("late_reply_partly_exposed_below_the_header_is_seen", async ({ shoryo, page
   const id = await ask(shoryo, page, "Explain near the header", "q4");
   await shoryo.submit();
   await tab(page, "past").click();
-  await page.setViewportSize({ width: 900, height: 500 });
+  await page.setViewportSize({ width: 900, height: 400 });
   const pending = page.locator(`[data-panel=past] [data-ask="${id}"] [data-mark=writing]`);
   await expect(pending).toBeAttached();
   await pending.evaluate(element => {
@@ -424,14 +424,14 @@ test("reply_below_the_viewport_shows_a_toast_and_back_restores_the_scroll_anchor
   expect((await card(page, "q2").boundingBox()).y).toBeCloseTo(before.y);
 });
 
-test("view_opens_a_provisional_row_and_its_closed_thread", async ({ shoryo, page }) => {
+test("view_selects_the_provisional_question_and_shows_its_reply", async ({ shoryo, page }) => {
   await shoryo.op({ op: "ask", question: "q3", text: "Explain" });
   const id = (await shoryo.wait()).filter(e => e.kind === "ask").at(-1).ask;
   await tab(page, "decisions").click();
   await shoryo.reply(id, { text: "Provisional reply" });
   await expect(toast(page)).toHaveCount(1);
   await action(toast(page), "view-arrival").click();
-  await expect(page.locator(`[data-panel=current] [data-provisional-row=q3] [data-ask="${id}"] [data-reply]`)).toBeInViewport();
+  await expect(page.locator(`[data-panel=current] [data-card=q3] [data-ask="${id}"] [data-reply]`)).toBeInViewport();
 });
 
 test("notification_list_keeps_the_last_ten_arrivals_only_until_reload", async ({ shoryo, page }) => {
