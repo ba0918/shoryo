@@ -137,57 +137,33 @@ pub fn selected_result(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::io::{Read, Write};
-    use std::net::TcpListener;
 
-    fn responding(status: &str, body: &str) -> (Client, std::thread::JoinHandle<()>) {
-        let listener = TcpListener::bind("127.0.0.1:0").expect("a test listener can bind");
-        let address = listener.local_addr().expect("the listener has an address");
-        let response = format!(
-            "HTTP/1.1 {status}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
-            body.len()
-        );
-        let server = std::thread::spawn(move || {
-            let (mut stream, _) = listener.accept().expect("the client connects");
-            let mut request = [0; 1024];
-            assert!(stream.read(&mut request).expect("the request arrives") > 0);
-            stream
-                .write_all(response.as_bytes())
-                .expect("the response is written");
-        });
-        let client = Client {
-            agent: agent(),
-            endpoint: Endpoint {
-                host: address.ip(),
-                port: address.port(),
-                secret: "test-secret".into(),
-                url: "http://example.invalid/".into(),
-                started_at: None,
-                version: None,
-                repository: None,
-            },
-        };
-        (client, server)
+    fn response(status: u16, body: &str) -> ureq::http::Response<ureq::Body> {
+        ureq::http::Response::builder()
+            .status(status)
+            .body(ureq::Body::builder().data(body))
+            .unwrap()
     }
 
     #[test]
     fn failed_result_requests_return_the_servers_reason_instead_of_successful_data() {
-        let (client, server) = responding(
-            "500 Internal Server Error",
-            r#"{"error":"The state cannot be read"}"#,
-        );
+        let error = response(500, r#"{"error":"The state cannot be read"}"#);
         assert_eq!(
-            client.get_text("result"),
+            text_answer(Ok(error)),
             Err("The state cannot be read".into())
         );
-        server.join().unwrap();
+    }
+
+    #[test]
+    fn non_json_errors_keep_the_http_status_and_body() {
+        let error = text_answer(Ok(response(503, "Unavailable"))).unwrap_err();
+        assert!(error.contains("503"));
+        assert!(error.contains("Unavailable"));
     }
 
     #[test]
     fn successful_results_preserve_the_exact_response_text() {
         let body = "{\n  \"title\": \"Keep whitespace\"\n}\n";
-        let (client, server) = responding("200 OK", body);
-        assert_eq!(client.get_text("result").unwrap(), body);
-        server.join().unwrap();
+        assert_eq!(text_answer(Ok(response(200, body))).unwrap(), body);
     }
 }
