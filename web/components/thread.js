@@ -118,7 +118,7 @@ function reply(ask, local, onLocal, t, question, emit, codeParts, diagramParts) 
         local.canAsk
           ? h(
               "button",
-              { type: "button", class: "link small", "data-action": "follow-up", "data-focus": `follow-up-${ask.id}`, onclick: () => {
+              { type: "button", disabled: question.askDraft?.busy, class: "link small", "data-action": "follow-up", "data-focus": `follow-up-${ask.id}`, onclick: () => {
                 emit({ type: "ask-change", id: question.id, changes: { follows: ask.id } });
                 onLocal({ open: true });
               } },
@@ -188,7 +188,7 @@ function askBox(question, local, onLocal, emit, t) {
           h("span", { class: "following-text" }, following.excerpt ?? following.text),
           h(
             "button",
-            { type: "button", class: "link small", "data-action": "cancel-follow-up", "data-focus": `cancel-follow-up-${question.id}`, onclick: () => {
+            { type: "button", disabled: draft.busy, class: "link small", "data-action": "cancel-follow-up", "data-focus": `cancel-follow-up-${question.id}`, onclick: () => {
               emit({ type: "ask-change", id, changes: { follows: null } });
               onLocal({ open: true });
             } },
@@ -206,6 +206,7 @@ function askBox(question, local, onLocal, emit, t) {
           {
             type: "button",
             class: "chip",
+            disabled: draft.busy,
             "data-action": "quick-ask",
             "data-focus": `quick-ask-${question.id}-${key}`,
             onclick: (event) => {

@@ -1,5 +1,5 @@
 import { test, expect } from "./fixtures.js";
-import { twoRounds } from "./rounds.js";
+import { question, twoRounds } from "./rounds.js";
 import { action, card, storedTopic, tab } from "./screen.js";
 
 async function file(page, format = "png", width = 600, height = 360) {
@@ -267,12 +267,97 @@ test("a failed attachment or send preserves the draft only on its question",asyn
   expect((await shoryo.wait()).filter(e=>e.kind==="ask")).toHaveLength(1);
 });
 
+async function stampAll(shoryo) {
+  for (const question of (await storedTopic(shoryo)).rounds.at(-1).questions)
+    await shoryo.op({op:"stamp",question:question.id,stamped:true});
+}
+
+test("a pending answer submission blocks new drafts and a failed send restores editing", async ({page,shoryo}) => {
+  await stampAll(shoryo);
+  await field(page).fill("confirmed");
+  await action(page,"send").click();
+  const held = new Promise(resolve => page.route("**/api/op", route => resolve(route)));
+  await action(page,"confirm-send").click();
+  const request = await held;
+  try {
+    expect(await field(page).isEditable()).toBe(false);
+  } finally {
+    await request.abort();
+  }
+  await expect(field(page)).toBeEditable();
+  await expect(field(page)).toHaveValue("confirmed");
+});
+
+test("answer confirmation reads another tab's draft and requires reconfirmation after changes", async ({page,context,shoryo}) => {
+  await stampAll(shoryo);
+  const writer = await context.newPage();
+  await writer.goto(shoryo.url);
+  await attach(writer);
+  await expect(preview(writer,"A")).toBeVisible();
+  await action(page,"send").click();
+  const back = page.locator("[data-return-draft=q2]");
+  await expect(back).toBeVisible();
+  await field(writer).fill("newer text");
+  await action(page,"confirm-send").click();
+  await expect(page.getByRole("alert")).toBeVisible();
+  await back.click();
+  await expect(field(page)).toHaveValue("newer text");
+  await expect(preview(page,"A")).toBeVisible();
+  expect((await storedTopic(shoryo)).rounds.at(-1).submitted).toBe(false);
+});
+
+test("a stale tab cannot overwrite a newer attachment with a text-only draft", async ({page,context,shoryo}) => {
+  const writer = await context.newPage();
+  await writer.goto(shoryo.url);
+  await field(writer).waitFor();
+  await attach(page);
+  await expect(preview(page,"A")).toBeVisible();
+  await field(writer).fill("concurrent edit");
+  await expect(writer.locator(".ask-box:visible").getByRole("status")).toBeVisible();
+  await expect(field(writer)).toHaveValue("concurrent edit");
+  await page.reload();
+  await expect(preview(page,"A")).toBeVisible();
+});
+
+test("a successful ask cannot delete another tab's newer draft", async ({page,context,shoryo}) => {
+  await field(page).fill("first");
+  const writer = await context.newPage();
+  await writer.goto(shoryo.url);
+  await expect(field(writer)).toHaveValue("first");
+  const held = new Promise(resolve => page.route("**/api/op", route => resolve(route)));
+  await field(page).press("Enter");
+  const request = await held;
+  await field(writer).fill("second");
+  await request.continue();
+  await expect(page.locator(".exchange")).toContainText("first");
+  await page.reload();
+  await expect(field(page)).toHaveValue("second");
+});
+
+test("submission in another tab retires the editor before the next round", async ({page,context,shoryo}) => {
+  await stampAll(shoryo);
+  const sender = await context.newPage();
+  await sender.goto(shoryo.url);
+  await field(sender).waitFor();
+  await attach(page);
+  await preview(page,"A").click();
+  await draw(page,"point",.5,.5);
+  await action(sender,"send").click();
+  await action(sender,"confirm-send").click();
+  await expect(field(sender)).toHaveCount(0);
+  await shoryo.round({subject:"Next",questions:[question("next","New question?")]});
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await field(page).fill("next draft");
+  await page.reload();
+  await expect(field(page)).toHaveValue("next draft");
+  await expect(preview(page,"A")).toHaveCount(0);
+});
+
 test("sending answers discards unsent asks only after success",async ({page,context,shoryo})=>{
   await field(page).fill("private draft");
   await attach(page);
   await expect(preview(page,"A")).toBeVisible();
-  for(const question of (await storedTopic(shoryo)).rounds.at(-1).questions)
-    await shoryo.op({op:"stamp",question:question.id,stamped:true});
+  await stampAll(shoryo);
   await page.locator("[data-select-question=q4]").click();
   await action(page,"send").click();
   await page.locator("[data-return-draft=q2]").click();

@@ -17,22 +17,25 @@ function database() {
   });
 }
 
-function read(db, key) {
+function read(store, key) {
   return new Promise((resolve, reject) => {
-    const request = db.transaction("drafts").objectStore("drafts").get(key);
+    const request = store.get(key);
     request.onsuccess = () => resolve(request.result);
     request.onerror = reject;
   });
 }
 
 function fresh() {
-  return { text: "", follows: null, images: [], next: 0, edit: null };
+  return { text: "", follows: null, images: [], next: 0, edit: null, revision: null };
 }
+
+const revision = draft => draft ? draft.revision ?? "legacy" : null;
 
 export class AskDrafts {
   records = new Map();
   busy = new Set();
   errors = new Map();
+  unsaved = new Set();
   mode = "near";
 
   constructor(topic, round, notify) {
@@ -45,26 +48,49 @@ export class AskDrafts {
   async restore() {
     try {
       this.db = await database();
-      this.mode = await read(this.db, "mode") ?? "near";
+      this.mode = await read(this.db.transaction("drafts").objectStore("drafts"), "mode") ?? "near";
+      await this.refresh();
+    } catch {
+      this.unavailable = true;
+    }
+  }
+
+  async refresh() {
+    if (!this.db) return;
+    try {
+      const store = this.db.transaction("drafts").objectStore("drafts");
       await Promise.all([...this.records.keys()].map(async id => {
-        const draft = await read(this.db, [this.scope, id]);
-        if (!draft) return;
-        for (const image of draft.images) image.url = URL.createObjectURL(image.file);
-        this.records.set(id, draft);
+        const before = this.records.get(id).revision;
+        const draft = await read(store, [this.scope, id]);
+        if (this.unsaved.has(id) || this.busy.has(id) || before !== this.records.get(id).revision) return;
+        if (before !== revision(draft)) this.replace(id, draft);
       }));
     } catch {
       this.unavailable = true;
     }
   }
 
-  save(id, changes) {
-    const draft = this.records.get(id);
-    Object.assign(draft, changes);
-    this.write([this.scope, id], draft);
+  replace(id, draft) {
+    for (const image of this.records.get(id).images) URL.revokeObjectURL(image.url);
+    for (const image of draft?.images ?? []) image.url = URL.createObjectURL(image.file);
+    this.records.set(id, draft ? { ...draft, revision: revision(draft) } : fresh());
+    this.errors.delete(id);
   }
 
-  write(key, value) {
+  snapshot() {
+    return new Map([...this.records].map(([id, draft]) => [id, draft.revision]));
+  }
+
+  save(id, changes) {
+    const draft = this.records.get(id);
+    const expected = draft.revision;
+    Object.assign(draft, changes, { revision: crypto.getRandomValues(new Uint32Array(4)).join("-") });
+    this.write([this.scope, id], draft, expected);
+  }
+
+  write(key, value, expected) {
     const failed = () => {
+      if (Array.isArray(key)) this.unsaved.add(key[1]);
       if (this.unavailable) return;
       this.unavailable = true;
       this.notify();
@@ -72,20 +98,31 @@ export class AskDrafts {
     try {
       const transaction = this.db.transaction("drafts", "readwrite");
       const store = transaction.objectStore("drafts");
+      let superseded = false;
+      if (key !== "mode") {
+        const request = store.get(key);
+        request.onsuccess = () => {
+          if (revision(request.result) === expected) return;
+          superseded = value === null;
+          transaction.abort();
+          if (superseded && this.records.get(key[1]).revision === null) this.replace(key[1], request.result);
+        };
+      }
+      // Queue input immediately: a reload can interrupt a read callback before it queues the write.
       if (value === null) store.delete(key);
       else store.put(value, key);
       return new Promise(resolve => {
         transaction.oncomplete = resolve;
-        transaction.onabort = () => { failed(); resolve(); };
+        transaction.onabort = () => { if (!superseded) failed(); resolve(); };
       });
     } catch { failed(); }
   }
 
-  clear(id) {
-    for (const image of this.records.get(id).images) URL.revokeObjectURL(image.url);
-    this.records.set(id, fresh());
-    this.errors.delete(id);
-    return this.write([this.scope, id], null);
+  async clear(id, expected) {
+    if (expected === null || this.records.get(id).revision !== expected) return;
+    this.replace(id);
+    this.unsaved.delete(id);
+    await this.write([this.scope, id], null, expected);
   }
 
   unsent(id) {
@@ -94,7 +131,7 @@ export class AskDrafts {
   }
 
   async attach(id, files, t) {
-    if (this.busy.has(id)) return;
+    if (this.submitting || this.busy.has(id)) return;
     const draft = this.records.get(id);
     this.errors.delete(id);
     this.busy.add(id);

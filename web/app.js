@@ -161,7 +161,7 @@ function render() {
     if (question.locked || !drafts) continue;
     const draft = drafts.records.get(question.id);
     question.askDraft = { get text() { return draft.text; }, get follows() { return draft.follows; },
-      images: draft.images, busy: drafts.busy.has(question.id),
+      images: draft.images, busy: drafts.submitting || drafts.busy.has(question.id),
       error: drafts.errors.get(question.id), unavailable: drafts.unavailable };
   }
   current.update(round, lang, ui.selected, ui.chatOpen);
@@ -412,7 +412,7 @@ async function operate(op) {
 }
 
 async function requestOperation(op) {
-  const { images, ...operation } = op;
+  const { images, cleanup, ...operation } = op;
   const body = images?.length ? { question: op.question, follows: op.follows, text: op.text,
     images: await Promise.all(images.map(upload)) } : operation;
   const response = await fetch(images?.length ? "./api/ask" : "./api/op", { method: "POST", body: JSON.stringify(body) });
@@ -422,20 +422,19 @@ async function requestOperation(op) {
     // The action may have been made on what the screen showed before a change; show the
     // current state with the reason.
     const current = await fetch("./api/view").catch(() => null);
-    if (current?.ok) accept(await current.json());
+    if (current?.ok) await accept(await current.json());
     if (op.op === "submit") {
-      ui.dialog = body.refusal?.kind === "answers_changed" && view.expected_answers !== null
-        ? frozenConfirmation() : null;
+      if (body.refusal?.kind === "answers_changed" && drafts?.round === op.round && view.expected_answers !== null) {
+        await drafts.refresh();
+        ui.dialog = frozenConfirmation();
+      }
     }
     render();
     return false;
   } else {
     ui.error = null;
-    if (op.op === "submit" && drafts?.round === op.round) {
-      await Promise.all([...drafts.records.keys()].map(id => drafts.clear(id)));
-    }
-    if (op.op === "ask") await drafts.clear(op.question);
-    accept(await response.json());
+    await cleanup?.();
+    await accept(await response.json());
   }
   render();
   return true;
@@ -444,17 +443,18 @@ async function requestOperation(op) {
 function frozenConfirmation() {
   const data = structuredClone(confirmData({ ...view, lang: ui.config.language }));
   data.unsent = view.topic.rounds.at(-1).questions.filter(q => drafts?.unsent(q.id)).map(({ id, text }) => ({ id, text }));
-  return { kind: "confirm-send", data, expected: structuredClone(view.expected_answers) };
+  return { kind: "confirm-send", data, expected: structuredClone(view.expected_answers), revisions: drafts.snapshot() };
 }
 
 async function sendAsk(id) {
   const owner = drafts;
-  if (owner.busy.has(id) || !owner.unsent(id)) return false;
-  const { text, follows, images } = owner.records.get(id);
+  if (owner.submitting || owner.busy.has(id) || !owner.unsent(id)) return false;
+  const { text, follows, images, revision } = owner.records.get(id);
   owner.busy.add(id);
   owner.errors.delete(id);
   render();
-  const sent = await questionOperation({ op: "ask", question: id, text, follows, images });
+  const sent = await questionOperation({ op: "ask", question: id, text, follows, images,
+    cleanup: () => owner.clear(id, revision) });
   owner.busy.delete(id);
   if (!sent && images.length) {
     const t = translator(ui.config.language);
@@ -468,7 +468,7 @@ async function sendAsk(id) {
 
 function openEditor(id, edit) {
   const image = drafts.records.get(id).images.find(i => i.label === edit.label);
-  drafts.edit(id, edit, drafts.mode);
+  if (drafts.records.get(id).edit !== edit) drafts.edit(id, edit, drafts.mode);
   ui.dialog = { kind: "image", data: { id, images: [image], edit: structuredClone(edit), mode: drafts.mode,
     lang: ui.config.language } };
 }
@@ -508,7 +508,10 @@ async function openConfirmation() {
   return sequenceAction(async () => {
     if (!await current.flush()) return false;
     await queue;
-    if (current.hasDirty() || view.expected_answers === null || view.topic.rounds.at(-1)?.submitted) return false;
+    const owner = drafts;
+    if (!owner || owner.submitting) return false;
+    await owner.refresh();
+    if (drafts !== owner || ui.dialog || current.hasDirty() || view.expected_answers === null || view.topic.rounds.at(-1)?.submitted) return false;
     ui.dialog = frozenConfirmation();
     render();
     return true;
@@ -520,10 +523,26 @@ async function sendConfirmed() {
   return sequenceAction(async () => {
     if (snapshot?.kind !== "confirm-send" || !await current.flush()) return false;
     await queue;
-    if (current.hasDirty()) return false;
+    const owner = drafts;
+    if (owner?.round !== snapshot.data.round || ui.dialog !== snapshot) return false;
+    await owner.refresh();
+    if (owner !== drafts || ui.dialog !== snapshot || current.hasDirty()) return false;
+    if (owner.busy.size || [...snapshot.revisions].some(([id, version]) => owner.records.get(id).revision !== version)) {
+      ui.dialog = frozenConfirmation();
+      ui.dialog.data.changed = true;
+      render();
+      return false;
+    }
+    owner.submitting = true;
     ui.dialog = null;
     render();
-    return enqueue({ op: "submit", round: snapshot.data.round, expected_answers: snapshot.expected });
+    try {
+      return await enqueue({ op: "submit", round: snapshot.data.round, expected_answers: snapshot.expected,
+        cleanup: () => Promise.all([...snapshot.revisions].map(([id, version]) => owner.clear(id, version))) });
+    } finally {
+      owner.submitting = false;
+      render();
+    }
   });
 }
 
@@ -536,12 +555,30 @@ function refusalError(body) {
 }
 
 /// Keeps the newest view: the answer to an action and the live stream may arrive in either order.
-function accept(next) {
+async function accept(next) {
+  if (view && next.version < view.version) return;
+  const round = next.topic.rounds.at(-1);
+  const restore = round && !round.submitted && round.number !== drafts?.round;
+  const owner = restore ? new AskDrafts(next.topic, round, render) : null;
+  if (owner) await Promise.all([configured, owner.restore()]);
   if (!view || next.version >= view.version) {
     pendingArrivals.push(...arrivalsBetween(view, next));
     view = next;
+    if (round?.submitted || round?.number !== drafts?.round) {
+      if (ui.dialog?.kind === "confirm-send" || ui.dialog?.data?.edit) ui.dialog = null;
+      drafts = owner;
+    }
     const questions = next.topic.rounds.at(-1)?.questions ?? [];
     if (!questions.some(q => q.id === ui.selected)) ui.selected = questions[0]?.id ?? null;
+    if (owner && drafts === owner) {
+      for (const [id, draft] of owner.records) {
+        if (!draft.edit) continue;
+        ui.selected = id;
+        ui.chatOpen = true;
+        openEditor(id, draft.edit);
+        break;
+      }
+    }
     // A place whose card went with its round can no longer be returned to.
     ui.history = ui.history.filter((place) => placeReachable(view, place));
   }
@@ -673,6 +710,7 @@ function handle(event) {
       return;
     }
     case "ask-change":
+      if (drafts.submitting || drafts.busy.has(event.id)) return;
       drafts.save(event.id, event.changes);
       return;
     case "attach":
@@ -701,6 +739,10 @@ function handle(event) {
       ui.dialog = null;
       selectQuestion(event.id);
       toggleChat(true);
+      if (drafts.records.get(event.id).edit) {
+        openEditor(event.id, drafts.records.get(event.id).edit);
+        render();
+      }
       return;
     case "op":
       return answerOperation(event.op);
@@ -840,21 +882,7 @@ const stream = new EventSource("./api/events");
 let receiving = Promise.resolve();
 stream.addEventListener("view", (message) => {
   receiving = receiving.then(async () => {
-    const next = JSON.parse(message.data);
-    const round = next.topic.rounds.at(-1);
-    if (round && !round.submitted && round.number !== drafts?.round) {
-      const owner = new AskDrafts(next.topic, round, render);
-      await Promise.all([configured, owner.restore()]);
-      drafts = owner;
-      for (const [id, draft] of owner.records) {
-        if (!draft.edit) continue;
-        ui.selected = id;
-        ui.chatOpen = true;
-        openEditor(id, draft.edit);
-        break;
-      }
-    }
-    accept(next);
+    await accept(JSON.parse(message.data));
     render();
   });
 });

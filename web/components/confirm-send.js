@@ -12,6 +12,7 @@ export function confirmSend(data, emit) {
     attrs: { "data-confirm-send": true },
     body: [
       h("h2", { class: "dialog-title" }, title),
+      data.changed ? h("p", { role: "alert" }, t("image.changed")) : null,
       data.unsent?.length ? h("section", { class: "unsent-asks" },
         h("strong", {}, t("image.unsent")),
         data.unsent.map(q => h("button", { class: "link", "data-return-draft": q.id,
