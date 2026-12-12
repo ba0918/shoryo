@@ -1,6 +1,6 @@
 //! Which topics `ps` lists, and in what order (`docs/spec/ps.md`, "出す範囲と対象", "並び順").
 
-use std::cmp::Reverse;
+use std::borrow::Cow;
 use std::path::PathBuf;
 
 use super::{Found, ListedTopic};
@@ -32,49 +32,48 @@ pub struct Selection {
 
 /// The topics of `found` in `range` that `target` asks for, and how many servers run outside
 /// the range.
-pub(super) fn choose(found: Vec<Found>, range: &Range, target: Target) -> (Vec<Found>, usize) {
-    let (inside, outside): (Vec<_>, Vec<_>) =
-        found.into_iter().partition(|topic| in_range(topic, range));
-    let chosen = inside
-        .into_iter()
-        .filter(|topic| is_target(topic, target))
-        .collect();
-    let running_outside = outside.iter().filter(|topic| topic.running).count();
-    (chosen, running_outside)
+pub(super) fn choose(mut found: Vec<Found>, range: &Range, target: Target) -> (Vec<Found>, usize) {
+    let mut running_outside = 0;
+    found.retain(|topic| {
+        if in_range(topic, range) {
+            return is_target(topic, target);
+        }
+        running_outside += usize::from(topic.running);
+        false
+    });
+    (found, running_outside)
 }
 
 /// Running topics first, each group from the newest update to the oldest, those without an
 /// update time last.
 pub(super) fn order(topics: &mut [ListedTopic]) {
-    topics.sort_by_cached_key(listing_key);
-}
-
-/// Built once per topic rather than per comparison, as it copies the strings it orders by.
-type ListingKey = (bool, bool, Reverse<Option<String>>, String, String);
-
-fn listing_key(topic: &ListedTopic) -> ListingKey {
     // Update times are compared as text: every one has the same fixed-width UTC form, in
     // which the text order is the time order.
-    (
-        topic.server.is_none(),
-        topic.updated_at.is_none(),
-        Reverse(topic.updated_at.clone()),
-        repository_name(topic),
-        topic.topic.clone(),
-    )
+    topics.sort_by(|left, right| {
+        right
+            .server
+            .is_some()
+            .cmp(&left.server.is_some())
+            .then_with(|| right.updated_at.cmp(&left.updated_at))
+            .then_with(|| repository_name(left).cmp(&repository_name(right)))
+            .then_with(|| left.topic.cmp(&right.topic))
+    });
 }
 
 /// The repository's path, or the name of its directory in the data directory when the path
 /// is unknown, so that equal times still come in one order.
-fn repository_name(topic: &ListedTopic) -> String {
-    topic.repository.clone().unwrap_or_else(|| {
-        topic
-            .repository_dir
-            .file_name()
-            .unwrap_or_default()
-            .to_string_lossy()
-            .into_owned()
-    })
+fn repository_name(topic: &ListedTopic) -> Cow<'_, str> {
+    topic
+        .repository
+        .as_deref()
+        .map(Cow::Borrowed)
+        .unwrap_or_else(|| {
+            topic
+                .repository_dir
+                .file_name()
+                .unwrap_or_default()
+                .to_string_lossy()
+        })
 }
 
 fn in_range(topic: &Found, range: &Range) -> bool {

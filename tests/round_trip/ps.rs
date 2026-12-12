@@ -24,23 +24,14 @@ fn ps_json(env: &Env, dir: &Path, flags: &[&str]) -> Vec<Value> {
     let mut args = flags.to_vec();
     args.extend_from_slice(&["--format", "json"]);
     let output = ps(env, dir, &args);
-    serde_json::from_slice::<Value>(&output.stdout)
-        .expect("ps prints JSON")
-        .as_array()
-        .expect("ps prints an array")
-        .clone()
+    serde_json::from_slice(&output.stdout).expect("ps prints a JSON array")
 }
 
 /// The topic names of `rows`, sorted.
-fn names(rows: &[Value]) -> Vec<String> {
-    let mut names: Vec<String> = rows
+fn names(rows: &[Value]) -> Vec<&str> {
+    let mut names: Vec<_> = rows
         .iter()
-        .map(|row| {
-            row["topic"]
-                .as_str()
-                .expect("each row names its topic")
-                .to_string()
-        })
+        .map(|row| row["topic"].as_str().expect("each row names its topic"))
         .collect();
     names.sort();
     names
@@ -360,10 +351,9 @@ fn a_corrupt_topic_is_listed_with_a_warning_and_the_rest_still_appear() {
     assert!(!warnings.trim().is_empty(), "no warning was printed");
 }
 
-/// Sets the modification time of `topic`'s state file to `minutes` after an hour ago.
+/// Sets the modification time of `topic`'s state file to `minutes` after the Unix epoch.
 fn updated_at_minute(env: &Env, topic: &str, minutes: u64) {
-    let time = std::time::SystemTime::now() - std::time::Duration::from_secs(3600)
-        + std::time::Duration::from_secs(60 * minutes);
+    let time = std::time::UNIX_EPOCH + std::time::Duration::from_secs(60 * minutes);
     std::fs::File::options()
         .write(true)
         .open(env.state_file(topic))
