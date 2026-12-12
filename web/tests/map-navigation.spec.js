@@ -21,6 +21,30 @@ const roundThree = {
 
 const nodeWidth = async (page, key) => (await node(page, key).locator("rect").boundingBox()).width;
 
+async function resize(page, size) {
+  await page.setViewportSize(size);
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+}
+
+test("zoom and pan survive switching to narrow layout and back", async ({ shoryo, page }) => {
+  await twoRounds(shoryo);
+  await page.goto(shoryo.url);
+  await tab(page, "map").click();
+  await action(page, "map-zoom-in").click();
+  const area = await page.locator("[data-map]").boundingBox();
+  await page.mouse.move(area.x + 90, area.y + 60);
+  await page.mouse.down();
+  await page.mouse.move(area.x + 40, area.y + 90);
+  await page.mouse.up();
+  const first = node(page, "round:1");
+  const before = await first.boundingBox();
+  const original = page.viewportSize();
+  await resize(page, { ...original, width: 600 });
+  expect((await first.boundingBox()).width).toBeCloseTo(before.width);
+  await resize(page, original);
+  await expect.poll(() => first.boundingBox()).toEqual(before);
+});
+
 test("an answer change keeps focus on the current issue in the breadcrumb", async ({ shoryo, page }) => {
   await twoRounds(shoryo);
   await page.goto(shoryo.url);
@@ -123,7 +147,7 @@ test.describe("with a mouse", () => {
   });
 
   test("focusing_a_point_outside_the_view_pans_it_into_view", async ({ page }) => {
-    await page.setViewportSize({ width: 650, height: 600 });
+    await resize(page, { width: 650, height: 600 });
     const before = await node(page, "q:q5").locator("rect").boundingBox();
     expect(inside(before, await page.locator("[data-map]").boundingBox())).toBe(false);
     await node(page, "q:q5").focus();

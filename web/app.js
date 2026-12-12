@@ -169,7 +169,7 @@ function render() {
   }
   updateWaitFooter();
   past.update(pastRoundsData(shown, ui.pastRound, ui.landed));
-  map.update({ ...mapData(shown, ui.mapState), view: ui.mapView, visible: ui.tab === "map" });
+  map.update({ ...mapData(shown, ui.mapState), view: ui.mapView, visible: ui.tab === "map", narrow: !wideScreen.matches });
   decisions.update(decisionsTabData(shown));
   error.hidden = !ui.error;
   error.textContent = ui.error ? (ui.error.text ?? t(ui.error.key, ui.error.vars)) : "";

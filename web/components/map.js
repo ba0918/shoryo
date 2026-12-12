@@ -111,10 +111,6 @@ export class MapTab extends Component {
     super(emit);
     this.hover = h("div", { class: "map-hover", "data-map-hover": true, role: "tooltip", hidden: true });
     document.body.append(this.hover);
-    this.narrow = matchMedia("(max-width: 820px)");
-    this.narrow.addEventListener("change", () => {
-      if (this.data) this.redraw();
-    });
     window.addEventListener("resize", () => {
       this.hover.hidden = true;
       if (this.data?.visible && this.centered) this.center();
@@ -175,7 +171,7 @@ export class MapTab extends Component {
         if (event.type === "click" && card.kind === "group") this.awaitSecondClick(event, card.key, unchanged);
       },
       hover: (el, card) => this.attachHover(el, card, t),
-    }, this.narrow.matches);
+    }, map.narrow);
     this.size = drawing.size;
     this.content = drawing.content;
     this.wrap = h("div", { class: "map-wrap", "data-map": true }, drawing.svg);
@@ -190,7 +186,7 @@ export class MapTab extends Component {
     });
     this.apply(view);
     this.details = inspector(map, t, this.emit);
-    this.wrap.inert = this.narrow.matches && !!this.details;
+    this.wrap.inert = map.narrow && !!this.details;
     return h(
       "div",
       { class: "map-tab" },
