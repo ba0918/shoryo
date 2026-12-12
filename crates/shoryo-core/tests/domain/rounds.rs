@@ -282,6 +282,34 @@ fn fix_that_changed_a_decision_keeps_its_before_and_after() {
 }
 
 #[test]
+fn fixes_use_the_final_content_of_each_changed_decision_in_input_order() {
+    let mut topic = topic_with_submitted_round();
+    topic
+        .apply_round(round(json!({
+            "subject":"Review", "review":true,
+            "records":{"decisions":[
+                decision("d2","q2","Draft"),
+                decision("d1","q1","One file"),
+                decision("d2","q2","Final"),
+                decision("d2","q2","Final")
+            ]},
+            "fixes":[
+                {"text":"No change","decision":"d1"},
+                {"text":"Settled format","decision":"d2"}
+            ]
+        })))
+        .unwrap();
+    assert_eq!(topic.records.decisions.len(), 2);
+    assert_eq!(topic.records.revisions.len(), 1);
+    assert_eq!(topic.records.revisions[0].before.name, "Draft");
+    let fixes = &topic.rounds[2].fixes;
+    assert!(fixes[0].change.is_none());
+    let change = fixes[1].change.as_ref().unwrap();
+    assert!(change.before.is_none());
+    assert_eq!(change.after.name, "Final");
+}
+
+#[test]
 fn unknown_field_in_a_nested_object_is_refused() {
     let mut misspelt_option = question("q1", &[]);
     misspelt_option["options"][0]["recomended"] = json!(true);

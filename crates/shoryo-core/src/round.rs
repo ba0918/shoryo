@@ -1,15 +1,14 @@
 //! A round as the agent sends it, the checks it must pass, and how it changes the topic
 //! (`docs/spec/server.md`, "ラウンドを出す").
 
-use std::fmt;
+use std::{collections::HashSet, fmt};
 
 use serde::Deserialize;
 
 use crate::ids::{DecisionId, QuestionId};
 use crate::state::{
-    Answer, Choice, Class, Decision, DecisionChange, DecisionContent, Delegated, Fix,
-    NoRecommendation, NodeRef, Origin, Question, RecommendationBasis, Rejected, ReviewConclusion,
-    Revision, Round, RoundRecords, Topic, Undecided,
+    Answer, Choice, Class, Delegated, NoRecommendation, NodeRef, Question, RecommendationBasis,
+    Rejected, ReviewConclusion, Round, RoundRecords, Topic, Undecided,
 };
 
 /// A round as the agent writes it.
@@ -110,6 +109,7 @@ impl RoundInput {
     }
 }
 
+mod records;
 mod refusal;
 mod validation;
 pub use refusal::RoundRefusal;
@@ -140,18 +140,19 @@ impl Topic {
         }
         self.ended = false;
 
-        let changed: Vec<DecisionId> = self.apply_records(number, input.records);
-        let fixes = input
-            .fixes
-            .into_iter()
-            .map(|fix| self.fix_with_change(number, fix, &changed))
-            .collect();
-        self.records.in_review.retain(|mark| {
-            !input
+        let fixes = self
+            .records
+            .apply_updates(number, input.records, input.fixes);
+        if !self.records.in_review.is_empty() && !input.review_conclusions.is_empty() {
+            let concluded: HashSet<_> = input
                 .review_conclusions
                 .iter()
-                .any(|conclusion| conclusion.decision == mark.decision)
-        });
+                .map(|conclusion| &conclusion.decision)
+                .collect();
+            self.records
+                .in_review
+                .retain(|mark| !concluded.contains(&mark.decision));
+        }
 
         self.rounds.push(Round {
             number,
@@ -174,75 +175,6 @@ impl Topic {
             sent_as: None,
         });
         Ok(number)
-    }
-
-    /// Applies the carried records and returns the decisions whose content changed.
-    fn apply_records(&mut self, number: u32, records: RecordsInput) -> Vec<DecisionId> {
-        let mut changed = Vec::new();
-        for input in records.decisions {
-            let content = DecisionContent {
-                name: input.name,
-                text: input.text,
-            };
-            match self.records.decisions.iter_mut().find(|d| d.id == input.id) {
-                Some(decision) => {
-                    if decision.current() != &content {
-                        self.records.revisions.push(Revision {
-                            decision: input.id.clone(),
-                            round: number,
-                            before: decision.current().clone(),
-                            after: content.clone(),
-                        });
-                        decision.revise(number, content);
-                        changed.push(input.id);
-                    }
-                }
-                None => {
-                    let origin = match input.decided_by {
-                        DecidedBy::Question(question) => Origin::Question(question),
-                        DecidedBy::Fix => Origin::FixRound(number),
-                    };
-                    self.records.decisions.push(Decision::new(
-                        input.id.clone(),
-                        origin,
-                        number,
-                        content,
-                    ));
-                    changed.push(input.id);
-                }
-            }
-        }
-        if let Some(list) = records.not_building {
-            self.records.not_building = list;
-        }
-        if let Some(list) = records.undecided {
-            self.records.undecided = list;
-        }
-        if let Some(list) = records.delegated {
-            self.records.delegated = list;
-        }
-        if let Some(list) = records.rejected {
-            self.records.rejected = list;
-        }
-        changed
-    }
-
-    fn fix_with_change(&self, number: u32, fix: FixInput, changed: &[DecisionId]) -> Fix {
-        let change = fix
-            .decision
-            .filter(|id| changed.contains(id))
-            .and_then(|id| {
-                let decision = self.find_decision(&id)?;
-                Some(DecisionChange {
-                    before: decision.content_as_of(number - 1).cloned(),
-                    after: decision.current().clone(),
-                    decision: id,
-                })
-            });
-        Fix {
-            text: fix.text,
-            change,
-        }
     }
 }
 
