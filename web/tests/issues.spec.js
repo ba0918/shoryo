@@ -135,6 +135,36 @@ test("the current question shortcut opens history or stays disabled; narrow deta
   await expect(action(page, "map-now")).toBeDisabled();
 });
 
+test("a new round with one question dismisses the previous question chooser", async ({ shoryo, page }) => {
+  await shoryo.round({ subject: "First", questions: [q("one"), q("two")] });
+  await page.goto(shoryo.url);
+  await tab(page, "map").click();
+  await action(page, "map-now").click();
+  await expect(link(page, "q:two")).toBeVisible();
+  await shoryo.submit();
+  await shoryo.round({ subject: "Next", questions: [q("three")] });
+  await expect(node(page, "round:2")).toBeVisible();
+  await expect(panel(page)).toBeHidden();
+  await action(page, "map-now").click();
+  await expect(node(page, "q:three")).toBeVisible();
+  await expect(action(panel(page), "show-path")).toHaveAttribute("aria-pressed", "true");
+});
+
+test("Back drops the previous chooser even when the new round has multiple questions", async ({ shoryo, page }) => {
+  await shoryo.round({ subject: "First", questions: [q("one"), q("two")] });
+  await page.goto(shoryo.url);
+  await tab(page, "map").click();
+  await action(page, "map-now").click();
+  await link(page, "q:one").click();
+  await expect(action(page, "back")).toBeVisible();
+  await shoryo.submit();
+  await shoryo.round({ subject: "Next", questions: [q("three"), q("four")] });
+  await expect(node(page, "round:2")).toBeVisible();
+  await expect(action(page, "back")).toHaveCount(0);
+  await action(page, "map-now").click();
+  await expect(link(page, "q:four")).toBeVisible();
+});
+
 test("a double click on the rightmost issue opens it even where the inspector appears", async ({ shoryo, page }) => {
   await sample(shoryo, page);
   await node(page, "round:1").dblclick();

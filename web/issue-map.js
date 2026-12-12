@@ -99,9 +99,11 @@ function bundles(nodes, scope, edges) {
 
 export function reconcileMap(view) {
   const nodes = hierarchy(view);
-  const hasQuestions = view.map.nodes.some((n) => n.kind === "question");
+  const chooserRound = view.map.nodes.filter((n) => n.kind === "question").length > 1
+    ? view.topic.rounds.at(-1).number
+    : null;
   return (state) => {
-    if (!nodes.has(state.scope) || (state.mode === "choose" && !hasQuestions)) return null;
+    if (!nodes.has(state.scope) || (state.mode === "choose" && state.chooserRound !== chooserRound)) return null;
     const visible = key => {
       const path = ancestors(nodes, key);
       const scope = path.findIndex((n) => n.key === state.scope);
@@ -131,7 +133,11 @@ export function moveMap(view, state, event) {
     case "map-link":
       return { ...initialMap, scope: hierarchy(view).get(key).parent, selected: key, mode: event.mode };
     case "map-mode":
-      return { ...state, mode: event.mode };
+      return {
+        ...state,
+        mode: event.mode,
+        chooserRound: event.mode === "choose" ? view.topic.rounds.at(-1).number : null,
+      };
     case "select-node":
       return { ...state, selected: key, mode: "detail" };
   }
