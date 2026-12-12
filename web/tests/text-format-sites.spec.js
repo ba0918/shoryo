@@ -99,7 +99,9 @@ test("the send confirmation reads the question and keeps the answer", async ({ s
   await page.goto(shoryo.url);
   await shoryo.op({ op: "choose", question: "q4", option: 0 });
   for (const id of ["q2", "q3", "q4"]) await shoryo.op({ op: "stamp", question: id, stamped: true });
+  await card(page, "q2").locator("[data-field=ask]").fill("check this");
   await action(page.locator("[data-panel=current]"), "send").click();
+  await readsCode(page.locator("[data-return-draft=q2]"), "q2");
   const item = page.locator('[data-confirm-send] [data-confirm-question="q2"]');
   await readsCode(item.locator(".confirm-question"), "q2");
   await keepsText(item.locator(".confirm-answer"), "o2");

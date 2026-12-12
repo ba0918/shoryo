@@ -15,7 +15,7 @@ export function confirmSend(data, emit) {
       data.unsent?.length ? h("section", { class: "unsent-asks" },
         h("strong", {}, t("image.unsent")),
         data.unsent.map(q => h("button", { class: "link", "data-return-draft": q.id,
-          onclick: () => emit({ type: "return-draft", id: q.id }) }, q.text))) : null,
+          onclick: () => emit({ type: "return-draft", id: q.id }) }, inlineCode(q.text)))) : null,
       data.questions.length > 0
         ? h(
             "ol",
