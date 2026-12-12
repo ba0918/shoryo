@@ -1,10 +1,9 @@
-use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex, MutexGuard};
 use tokio::time::Instant;
 
 use axum::http::StatusCode;
 use serde::Serialize;
-use shoryo_core::{ChainLink, DecisionId, Map, QuestionId, ScreenView, SentAnswer};
+use shoryo_core::ScreenView;
 use tokio::sync::watch;
 
 use super::ApiError;
@@ -115,25 +114,10 @@ impl Shared {
             let state = self.lock();
             (Arc::clone(&state.snapshot), *self.version.borrow())
         };
-        let ScreenView {
-            chains,
-            map,
-            paths,
-            unstamped,
-            pre_approved,
-            expected_answers,
-            sent_answers,
-        } = topic.topic.screen_view();
         View {
             version,
             agent,
-            map,
-            paths,
-            chains,
-            unstamped,
-            pre_approved,
-            expected_answers,
-            sent_answers,
+            screen: topic.topic.screen_view(),
             topic,
         }
     }
@@ -170,17 +154,12 @@ impl Drop for WaitInProgress {
 
 #[derive(Serialize)]
 pub(super) struct View {
-    expected_answers: Option<Vec<SentAnswer>>,
-    sent_answers: BTreeMap<u32, Vec<SentAnswer>>,
     version: u64,
     agent: AgentView,
     #[serde(serialize_with = "StoredTopic::serialize")]
     topic: Arc<StoredTopic>,
-    chains: BTreeMap<QuestionId, Vec<Vec<ChainLink>>>,
-    map: Map,
-    paths: BTreeMap<String, Vec<String>>,
-    unstamped: Vec<QuestionId>,
-    pre_approved: Vec<DecisionId>,
+    #[serde(flatten)]
+    screen: ScreenView,
 }
 
 #[cfg(test)]

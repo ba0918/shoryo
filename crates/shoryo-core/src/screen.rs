@@ -10,7 +10,7 @@ use crate::state::Topic;
 use crate::views::{ChainLink, Map};
 
 /// The derived views the page receives with each change of the topic.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
 pub struct ScreenView {
     /// 前提の行 of every question, by question.
     pub chains: BTreeMap<QuestionId, Vec<Vec<ChainLink>>>,
