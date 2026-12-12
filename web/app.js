@@ -12,7 +12,7 @@ import { CodePart } from "./components/code-part.js";
 import { Header, Tabs } from "./components/header.js";
 import { DecisionsTab } from "./components/decisions.js";
 import { MapTab } from "./components/map.js";
-import { initialMap, moveMap, mapReachability } from "./issue-map.js";
+import { initialMap, moveMap, reconcileMap } from "./issue-map.js";
 import { diagramView } from "./components/diagram-view.js";
 import { PastRounds } from "./components/past-rounds.js";
 import { Toasts } from "./components/toasts.js";
@@ -586,12 +586,15 @@ async function accept(next) {
       }
     }
     // A place whose card went with its round can no longer be returned to.
-    const reachable = mapReachability(view);
-    ui.history = ui.history.filter(place => place.tab === "map" ? reachable(place.mapState) : placeReachable(view, place));
-    if (!reachable(ui.mapState)) {
-      ui.mapState = initialMap;
-      ui.mapView = null;
-    }
+    const reconcile = reconcileMap(view);
+    ui.history = ui.history.flatMap(place => {
+      if (place.tab !== "map") return placeReachable(view, place) ? [place] : [];
+      const mapState = reconcile(place.mapState);
+      return mapState ? [{ ...place, mapState }] : [];
+    });
+    const mapState = reconcile(ui.mapState);
+    ui.mapState = mapState ?? initialMap;
+    if (!mapState) ui.mapView = null;
   }
 }
 

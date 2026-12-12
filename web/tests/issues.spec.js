@@ -171,3 +171,16 @@ test("Back skips a selection moved out of the open issue by reclassification", a
   await expect(link(page, "d:y")).toBeVisible();
   await expect(panel(page)).toContainText("Opaque");
 });
+
+test("reclassifying the last unassigned item removes its expansion from the map and Back", async ({ shoryo, page }) => {
+  await sample(shoryo, page);
+  await toggle(page, "round:1").click();
+  await expect(action(page, "collapse-all")).toBeEnabled();
+  await node(page, "g:a").click();
+  await shoryo.submit();
+  await shoryo.round({ subject: "Classified", question_groups: { old: "a" } });
+  await expect(node(page, "round:1")).toHaveCount(0);
+  await expect(action(page, "collapse-all")).toBeDisabled();
+  await action(page, "back").click();
+  await expect(action(page, "collapse-all")).toBeDisabled();
+});

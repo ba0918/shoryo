@@ -97,16 +97,19 @@ function bundles(nodes, scope, edges) {
   return [...result.values()];
 }
 
-export function mapReachability(view) {
+export function reconcileMap(view) {
   const nodes = hierarchy(view);
   const hasQuestions = view.map.nodes.some((n) => n.kind === "question");
   return (state) => {
-    if (!nodes.has(state.scope) || (state.mode === "choose" && !hasQuestions)) return false;
-    if (!state.selected) return true;
-    const path = ancestors(nodes, state.selected);
-    const scope = path.findIndex((n) => n.key === state.scope);
-    return scope >= 0 && scope < path.length - 1 &&
-      path.slice(scope + 1, -1).every((n) => state.expanded.includes(n.key));
+    if (!nodes.has(state.scope) || (state.mode === "choose" && !hasQuestions)) return null;
+    const visible = key => {
+      const path = ancestors(nodes, key);
+      const scope = path.findIndex((n) => n.key === state.scope);
+      return scope >= 0 && scope < path.length - 1 &&
+        path.slice(scope + 1, -1).every((n) => state.expanded.includes(n.key));
+    };
+    if (state.selected && !visible(state.selected)) return null;
+    return { ...state, expanded: state.expanded.filter(visible) };
   };
 }
 
