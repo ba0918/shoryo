@@ -140,6 +140,21 @@ test("a double click on the rightmost issue opens it even where the inspector ap
   await expect(panel(page)).toHaveCount(0);
 });
 
+test("double clicking an already selected issue opens it and Back returns to the selection once", async ({ shoryo, page }) => {
+  await sample(shoryo, page);
+  const issue = node(page, "g:a");
+  await issue.press("Enter");
+  await expect(panel(page)).toContainText("Storage");
+  await issue.dblclick();
+  await expect(node(page, "g:c")).toBeVisible();
+  await expect(page.getByRole("navigation")).toContainText("Storage");
+  await action(page, "back").click();
+  await expect(panel(page)).toContainText("Storage");
+  await action(page, "back").click();
+  await expect(panel(page)).toBeHidden();
+  await expect(action(page, "back")).toHaveCount(0);
+});
+
 test("Back skips a selection moved out of the open issue by reclassification", async ({ shoryo, page }) => {
   await sample(shoryo, page);
   await node(page, "g:a").click();

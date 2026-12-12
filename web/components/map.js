@@ -169,8 +169,10 @@ export class MapTab extends Component {
       dragged: () => this.zoom.dragged,
       reveal: (el) => this.zoom.reveal(el),
       select: (card, event) => {
-        this.firstClick = event.type === "click" && card.kind === "group" ? event : null;
-        this.emit({ type: "select-node", key: card.key });
+        const unchanged = card.selected && map.mode === "detail";
+        if (unchanged) this.focusDetails();
+        else this.emit({ type: "select-node", key: card.key });
+        if (event.type === "click" && card.kind === "group") this.awaitSecondClick(event, card.key, unchanged);
       },
       hover: (el, card) => this.attachHover(el, card, t),
     }, this.narrow.matches);
@@ -189,7 +191,7 @@ export class MapTab extends Component {
     this.apply(view);
     this.details = inspector(map, t, this.emit);
     this.wrap.inert = this.narrow.matches && !!this.details;
-    const tab = h(
+    return h(
       "div",
       { class: "map-tab" },
       h(
@@ -230,20 +232,18 @@ export class MapTab extends Component {
       h("div", { class: "map-body" }, this.wrap, this.details),
       h("span", { class: "map-hint" }, t("map.legend")),
     );
-    // The first click replaces the SVG and the inspector may cover the second click.
-    const first = this.firstClick;
-    this.firstClick = null;
-    if (first && map.selection) {
-      tab.addEventListener("click", (event) => {
-        if (
-          !event.detail || event.timeStamp - first.timeStamp > 500 ||
-          Math.hypot(event.clientX - first.clientX, event.clientY - first.clientY) > 5
-        ) return;
-        event.stopPropagation();
-        this.emit({ type: "map-open", key: map.selection.key, double: true });
-      }, { capture: true, once: true });
-    }
-    return tab;
+  }
+
+  awaitSecondClick(first, key, unchanged) {
+    // Selection can replace the SVG or leave it intact; the inspector can cover the second click.
+    this.el.addEventListener("click", (event) => {
+      if (
+        !event.detail || event.timeStamp - first.timeStamp > 500 ||
+        Math.hypot(event.clientX - first.clientX, event.clientY - first.clientY) > 5
+      ) return;
+      event.stopPropagation();
+      this.emit({ type: "map-open", key, alreadyRemembered: !unchanged });
+    }, { capture: true, once: true });
   }
 
   attachHover(el, node, t) {

@@ -790,7 +790,7 @@ function handle(event) {
     case "select-node": {
       const old = ui.mapState;
       const close = event.type === "select-node" && event.key === null;
-      if (!close && !event.double && event.type !== "map-mode") remember();
+      if (!close && !event.alreadyRemembered && event.type !== "map-mode") remember();
       ui.mapState = moveMap(view, old, event);
       if (["map-open","map-link","map-reset"].includes(event.type)) ui.mapView = null;
       else if (event.type !== "map-toggle") ui.mapView = map.position();
