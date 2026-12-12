@@ -474,6 +474,28 @@ test("a successful ask cannot delete another tab's newer draft", async ({page,co
   await expect(field(page)).toHaveValue("second");
 });
 
+for (const next of ["send","open another image"]) {
+  test(`after cancelling confirmation, ${next} resumes the unfinished annotation first`, async ({page,context,shoryo}) => {
+    await stampAll(shoryo);
+    const writer = await context.newPage();
+    await writer.goto(shoryo.url);
+    await attach(writer,await file(writer),await file(writer));
+    await preview(writer,"A").click();
+    await draw(writer,"point",.5,.5);
+    await writer.locator("#note").fill("unfinished");
+    await action(page,"send").click();
+    await action(page,"cancel-send").click();
+    if (next === "send") await field(page).press("Enter");
+    else await preview(page,"B").click();
+    await expect(page.locator("#note")).toHaveValue("unfinished");
+    expect((await storedTopic(shoryo)).rounds.at(-1).asks).toEqual([]);
+    await page.locator("#done").click();
+    await expect(page.locator("[data-mark-link=A-1]")).toContainText("unfinished");
+    await field(page).press("Enter");
+    await expect(page.locator(".exchange")).toContainText("unfinished");
+  });
+}
+
 test("deleting an image being edited in another tab leaves the remaining draft usable", async ({page,context,shoryo}) => {
   await stampAll(shoryo);
   const writer = await context.newPage();

@@ -450,7 +450,12 @@ function frozenConfirmation() {
 async function sendAsk(id) {
   const owner = drafts;
   if (owner.submitting || owner.busy.has(id) || !owner.unsent(id)) return false;
-  const { text, follows, images, revision } = owner.records.get(id);
+  const { text, follows, images, revision, edit } = owner.records.get(id);
+  if (edit) {
+    openEditor(id, edit);
+    render();
+    return false;
+  }
   owner.busy.add(id);
   owner.errors.delete(id);
   render();
@@ -467,9 +472,11 @@ async function sendAsk(id) {
   return sent;
 }
 
-function openEditor(id, edit) {
-  const image = drafts.records.get(id).images.find(i => i.label === edit.label);
-  if (drafts.records.get(id).edit !== edit) drafts.edit(id, edit, drafts.mode);
+function openEditor(id, requested) {
+  const draft = drafts.records.get(id);
+  const edit = draft.edit ?? requested;
+  const image = draft.images.find(i => i.label === edit.label);
+  if (!draft.edit) drafts.edit(id, edit, drafts.mode);
   ui.dialog = { kind: "image", data: { id, images: [image], edit: structuredClone(edit), mode: drafts.mode,
     lang: ui.config.language } };
 }
