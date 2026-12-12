@@ -592,6 +592,7 @@ test("sent custom bodies stay literal and read-only in history and both map cont
   expect(await q(page.locator('[data-panel="current"]')).locator("[data-sent-answer]").textContent()).toBe(body);
   await expect(custom(q(page.locator('[data-panel="current"]')))).toHaveCount(0);
   await page.getByRole("tab", { name: "Map", exact: true }).click();
+  await page.locator('[data-toggle="round:1"]').click();
   await page.locator('[data-map-node="q:q1"]').focus();
   await expect(page.locator("[data-map-hover]")).toContainText(body);
   const received = await shoryo.wait();
@@ -606,6 +607,7 @@ test("sent custom bodies stay literal and read-only in history and both map cont
   await expect(history.locator("img")).toHaveCount(0);
   await expect(history.locator("[data-chosen] dd")).toHaveCSS("white-space", "pre-wrap");
   await page.getByRole("tab", { name: "Map", exact: true }).click();
+  await page.locator('[data-toggle="round:1"]').click();
   await page.locator('[data-map-node="d:d1"]').focus();
   await expect(page.locator("[data-map-hover]")).toContainText(body);
   await expect(page.locator("[data-map-hover] img")).toHaveCount(0);

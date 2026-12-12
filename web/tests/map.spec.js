@@ -1,6 +1,6 @@
 // The map, the finished picture, and moving around without losing one's place
 // (docs/spec/screen.md, "地図", "完成図", "画面の構成").
-import { test, expect } from "./fixtures.js";
+import { expect, test } from "./fixtures.js";
 import { decision, question, twoRounds } from "./rounds.js";
 import { action, mark, node, reviewAndConfirm, tab } from "./screen.js";
 
@@ -24,7 +24,20 @@ test.beforeEach(async ({ shoryo, page }) => {
   await expect(page.locator("[data-map]")).toBeVisible();
 });
 
-test("hover_details_do_not_move_the_map", async ({ page }) => {
+async function expand(page, ...numbers) {
+  for (const n of numbers) await page.locator(`[data-toggle="round:${n}"]`).click();
+}
+
+test("hover details on an older saved topic do not move the map", async ({ shoryo, page }) => {
+  await shoryo.restartWithStoredState((topic) => {
+    for (const round of topic.rounds) {
+      delete round.groups;
+      delete round.question_groups;
+    }
+  });
+  await page.goto(shoryo.url);
+  await tab(page, "map").click();
+  await expand(page, 2);
   const map = page.locator("[data-map]");
   const heading = page.getByRole("heading", { level: 1 });
   const before = [await map.boundingBox(), await heading.boundingBox()];
@@ -40,6 +53,7 @@ test("hover_details_do_not_move_the_map", async ({ page }) => {
 });
 
 test("jump_highlights_the_destination_card", async ({ page }) => {
+  await expand(page, 2);
   await node(page, "d:d2").click();
   await action(page, "jump").click();
 
@@ -47,31 +61,36 @@ test("jump_highlights_the_destination_card", async ({ page }) => {
   await expect(page.locator('[data-past-round="2"] [data-past-question="q2"]')).toHaveAttribute("data-landed", "");
 });
 
-test("back_from_past_round_restores_map_range_and_selection", async ({ page }) => {
+test("back_from_past_round_restores_expansion_history_selection_and_zoom", async ({ page }) => {
+  await expand(page, 1, 2, 3);
   await node(page, "d:d2").click();
-  await page.locator("[data-map-range=path]").click();
+  await action(page, "show-path").click();
+  await action(page, "map-zoom-in").click();
+  const position = await page.locator(".map-content").getAttribute("transform");
   await action(page, "jump").click();
   await expect(page.locator("[data-panel=past]")).toBeVisible();
 
   await action(page, "back").click();
 
   await expect(page.locator("[data-panel=map]")).toBeVisible();
-  await expect(page.locator("[data-map-range=path]")).toHaveAttribute("aria-pressed", "true");
+  await expect(action(page, "show-path")).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator(".map-content")).toHaveAttribute("transform", position);
+  await expect(node(page, "q:q5")).toBeVisible();
   await expect(node(page, "d:d2")).toHaveAttribute("data-selected", "");
 });
 
-test("rejected_options_are_dashed", async ({ page }) => {
-  const rejected = node(page, "r:0");
-  await expect(rejected).toContainText("A database");
-  const dashes = await rejected.locator("rect").evaluate((r) => getComputedStyle(r).strokeDasharray);
-  expect(dashes).not.toBe("none");
-  const edge = page.locator('[data-map] [data-map-edge="d:d1->r:0"] path');
-  expect(await edge.evaluate((p) => getComputedStyle(p).strokeDasharray)).not.toBe("none");
-  const solid = page.locator('[data-map] [data-map-edge="d:d1->d:d2"] path');
-  expect(await solid.evaluate((p) => getComputedStyle(p).strokeDasharray)).toBe("none");
+test("rejected options appear only in the originating details", async ({ page }) => {
+  await expand(page, 2);
+  await expect(node(page, "r:0")).toHaveCount(0);
+  await expect(page.locator('[data-to="r:0"]')).toHaveCount(0);
+  await node(page, "d:d2").click();
+  await expect(page.locator("[data-map-selection]")).toContainText("Needs a server");
+  await node(page, "d:d3").click();
+  await expect(page.locator("[data-map-selection]")).not.toContainText("A database");
 });
 
 test("decision_in_review_is_marked_on_the_map", async ({ shoryo, page }) => {
+  await expand(page, 1, 2);
   await shoryo.op({ op: "request_review", decision: "d1" });
 
   await expect(mark(node(page, "d:d1"), "in-review")).toBeVisible();
@@ -89,19 +108,21 @@ test("finished_picture_opens_from_every_tab", async ({ page }) => {
   }
 });
 
-test("path_range_shows_only_prerequisites", async ({ page }) => {
+test("history highlights only prerequisites", async ({ page }) => {
+  await expand(page, 1, 2, 3);
   await node(page, "d:d2").click();
 
-  await page.locator("[data-map-range=path]").click();
+  await action(page, "show-path").click();
 
   await expect(node(page, "d:d2")).toBeVisible();
-  await expect(node(page, "d:d1")).toBeVisible();
-  await expect(node(page, "r:0")).toBeVisible();
-  await expect(node(page, "d:d3")).toHaveCount(0);
-  await expect(node(page, "q:q5")).toHaveCount(0);
+  await expect(node(page, "d:d1")).toHaveAttribute("data-relation", "path");
+  await expect(page.locator("[data-map-selection] [data-link]")).toHaveCount(1);
+  await expect(node(page, "d:d3")).not.toHaveAttribute("data-relation", "path");
+  await expect(node(page, "q:q5")).not.toHaveAttribute("data-relation", "path");
 });
 
 test("review_marks_appear_on_dependents", async ({ shoryo, page }) => {
+  await expand(page, 1, 2);
   await shoryo.submit();
   await shoryo.round({
     subject: "Revisit",
@@ -136,6 +157,7 @@ test("decision_source_link_jumps_to_its_question", async ({ page }) => {
 });
 
 test("selected_decision_can_be_put_in_review_and_stopped_from_the_map", async ({ shoryo, page }) => {
+  await expand(page, 1);
   await node(page, "d:d1").click();
   const selection = page.locator("[data-map-selection]");
 
@@ -148,11 +170,8 @@ test("selected_decision_can_be_put_in_review_and_stopped_from_the_map", async ({
   expect(kinds).toEqual(["review_requested", "review_stopped"]);
 });
 
-test("two_jumps_then_two_backs_return_in_reverse_order", async ({ page }) => {
-  await tab(page, "decisions").click();
-  await action(page.locator('[data-panel=decisions] [data-record=decisions] [data-decision-item="d2"]'), "go-to-source").click();
-  await expect(page.locator('[data-past-round="2"] [data-past-question="q2"]')).toHaveAttribute("data-landed", "");
-  await tab(page, "map").click();
+test("Back restores the selected decision, the open issue and then the overview", async ({ page }) => {
+  await page.locator('[data-open="round:2"]').click();
   await node(page, "d:d3").click();
   await action(page, "jump").click();
   await expect(page.locator('[data-past-round="2"] [data-past-question="q4"]')).toHaveAttribute("data-landed", "");
@@ -162,15 +181,15 @@ test("two_jumps_then_two_backs_return_in_reverse_order", async ({ page }) => {
   await expect(node(page, "d:d3")).toHaveAttribute("data-selected", "");
   await action(page, "back").click();
 
-  await expect(page.locator("[data-panel=decisions]")).toBeVisible();
+  await expect(page.locator("[data-map-selection]")).toHaveCount(0);
+  await expect(node(page, "d:d3")).toBeVisible();
+  await action(page, "back").click();
+  await expect(node(page, "round:2")).toBeVisible();
   await expect(action(page, "back")).toHaveCount(0);
 });
 
-test("switching_tabs_or_changing_the_map_does_not_show_back", async ({ page }) => {
-  await node(page, "d:d2").click();
-  await page.locator("[data-map-range=path]").click();
+test("switching tabs or zooming does not show Back", async ({ page }) => {
   await action(page, "map-zoom-in").click();
-  await page.locator("[data-map-range=all]").click();
   for (const id of ["past", "decisions", "current", "map"]) await tab(page, id).click();
 
   await expect(page.locator("[data-panel=map]")).toBeVisible();

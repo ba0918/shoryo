@@ -2149,8 +2149,10 @@ svg.diagram .edge text {
 
 /* ---- 地図 ---- */
 
+.page:has([data-panel=map]:not([hidden])) { max-width: 1492px; }
 .map-tab {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.6rem;
 }
 
@@ -2161,8 +2163,15 @@ svg.diagram .edge text {
   gap: 0.5rem 0.75rem;
 }
 
-.map-zoom .seg {
-  min-width: 2rem;
+.map-crumbs {
+  flex: 1 1 16rem;
+  overflow-wrap: anywhere;
+}
+.map-body {
+  position: relative;
+  display: flex;
+  height: clamp(320px, calc(100vh - 13rem), 960px);
+  gap: 12px;
 }
 
 .map-hint {
@@ -2173,8 +2182,9 @@ svg.diagram .edge text {
 .map-wrap {
   position: relative;
   overflow: hidden;
-  height: clamp(320px, calc(100vh - 13rem), 960px);
-  background: var(--sheet);
+  flex: 1;
+  min-width: 0;
+  background: radial-gradient(var(--line) .8px, transparent 1px) 0 0 / 20px 20px var(--sheet-sunk);
   border: 1px solid var(--line);
   border-radius: var(--radius);
   touch-action: none;
@@ -2190,8 +2200,7 @@ svg.diagram .edge text {
   display: block;
 }
 
-.map-hover,
-.map-details {
+.map-hover {
   position: fixed;
   z-index: 15;
   width: min(20rem, calc(100vw - 16px));
@@ -2214,16 +2223,54 @@ svg.diagram .edge text {
 }
 
 .map-details {
-  border-color: var(--accent);
+  width: min(26rem, 32%);
+  background: var(--sheet);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  overflow: auto;
+  overflow-wrap: anywhere;
+  padding: 0 1rem 1rem;
+  font-size: .92rem;
+}
+.map-details .seg-group { display: flex; margin: .75rem 0 1rem; width: 100%; }
+.map-details .seg { flex: 1; padding: .5rem .25rem; }
+.map-details small { color: var(--muted); }
+.map-details h3 { font-size: .95rem; color: var(--accent); }
+.map-details h2 { font-size: 1.2rem; white-space: pre-wrap; }
+.map-detail-head {
+  position: sticky;
+  top: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem;
+  background: var(--sheet);
+  padding: .75rem 0;
+}
+.map-link {
+  display: grid;
+  width: 100%;
+  gap: .25rem;
+  padding: .7rem .25rem;
+  text-align: left;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  color: var(--ink);
+  background: transparent;
+  overflow-wrap: anywhere;
+}
+.map-link:hover { background: var(--accent-soft); }
+@media (max-width: 820px) {
+  .map-details {
+    position: absolute;
+    inset: 6% 0 0 auto;
+    width: min(26rem, 100%);
+    box-shadow: 0 4px 24px #0003;
+  }
 }
 
 .details-title {
   font-weight: 700;
-}
-
-.details-close {
-  justify-self: end;
-  margin: -0.25rem -0.4rem 0 0;
 }
 
 .details-actions {
@@ -2234,13 +2281,7 @@ svg.diagram .edge text {
   margin-top: 0.25rem;
 }
 
-svg.map .column-head {
-  font-size: 13px;
-  font-weight: 600;
-  fill: var(--muted);
-}
-
-svg.map .map-node {
+svg.map [role=button] {
   cursor: pointer;
 }
 
@@ -2263,11 +2304,12 @@ svg.map .map-node.question rect {
   stroke: var(--accent);
 }
 
-svg.map .map-node.rejected rect {
-  stroke-dasharray: 5 4;
-  stroke: var(--muted);
-  fill: var(--sheet-sunk);
-}
+svg.map .group-shell { fill: var(--sheet-sunk); stroke: var(--line-strong); }
+svg.map .group-action rect { fill: var(--sheet); stroke: var(--line); }
+svg.map .group-action:hover rect { fill: var(--accent-soft); }
+svg.map .group-action:focus-visible rect { stroke: var(--accent); stroke-width: 2; }
+svg.map .map-node[data-relation] rect { stroke: var(--accent); stroke-width: 2; }
+svg.map .map-node[data-relation=impact] rect { stroke: var(--warn); }
 
 svg.map .map-node.selected rect {
   stroke: var(--accent);
@@ -2279,13 +2321,18 @@ svg.map text {
 }
 
 svg.map .node-label {
-  font-size: 12px;
+  font-size: 15px;
   font-weight: 600;
 }
 
-svg.map .node-question,
+svg.map .action-label, svg.map .live, svg.map .node-relation {
+  fill: var(--accent);
+  font-size: 13px;
+}
+svg.map [data-relation=impact] .node-relation { fill: var(--warn); }
+svg.map .node-meta,
 svg.map .edge-label {
-  font-size: 11px;
+  font-size: 13px;
   fill: var(--muted);
 }
 
@@ -2304,27 +2351,13 @@ svg.map .node-mark.recheck {
 
 svg.map .map-edge path {
   fill: none;
+  stroke: var(--muted);
+  stroke-width: 1.5;
+}
+
+svg.map .map-edge circle {
+  fill: var(--sheet);
   stroke: var(--line-strong);
-  stroke-width: 1.25;
-}
-
-svg.map .map-edge.dashed path {
-  stroke-dasharray: 5 4;
-}
-
-svg.map .map-edge.lit path,
-svg.map .map-edge.hovered path {
-  stroke: var(--accent);
-  stroke-width: 2;
-}
-
-svg.map .edge-label-group.lit .edge-label,
-svg.map .edge-label-group.hovered .edge-label {
-  fill: var(--accent);
-}
-
-svg.map.far .edge-label-group:not(.lit, .hovered) {
-  display: none;
 }
 
 /* ---- Narrow screens ---- */

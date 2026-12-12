@@ -3,6 +3,7 @@
 // language, carried into every piece of view data so a switch redraws it.
 import { translator } from "./strings.js";
 import { plainText } from "./text-format.js";
+import { issueMap } from "./issue-map.js";
 
 export function decisionContent(decision, round = Infinity) {
   const versions = decision.history.filter((version) => version.round <= round);
@@ -458,11 +459,6 @@ function nodeDetail(view, node) {
         answer: found ? answerText(view, found.question, found.round) : null,
       };
     }
-    case "rejected": {
-      const rejected = topic.records.rejected[Number(node.key.slice(2))];
-      const text = rejected ? translator(view.lang)("map.rejected-because", { reason: rejected.reason }) : "";
-      return { text, question: node.question, answer: null };
-    }
     default:
       return {
         text: null,
@@ -482,42 +478,12 @@ function nodeTarget(view, node) {
   return null;
 }
 
-/// The map as drawn: the range, the point the 道筋 leads to (`root`), the selected point, and
-/// only the points the range shows. Selecting a point never changes the 道筋; only its root does.
-export function mapData(view, range, selected, root) {
-  const map = view.map;
-  const exists = (key) => map.nodes.some((node) => node.key === key);
-  const rooted = range === "path" && exists(root) ? root : null;
-  const shown = rooted ? new Set(view.paths[rooted]) : null;
-  const visible = (key) => shown === null || shown.has(key);
-  const chosen = exists(selected) && visible(selected) ? selected : null;
-  const nodes = new Map(map.nodes.map((node) => [node.key, node]));
-  return {
-    lang: view.lang,
-    range,
-    root: rooted,
-    selected: chosen,
-    columns: map.columns.map((column) => ({
-      round: column.round,
-      subject: column.subject,
-      nodes: column.nodes.filter(visible).map((key) => {
-        const node = nodes.get(key);
-        return {
-          key,
-          kind: node.kind,
-          label: node.label,
-          question: node.kind === "question" ? null : node.question,
-          inReview: node.in_review,
-          reviewMark: node.review_mark,
-          selected: key === chosen,
-          detail: nodeDetail(view, node),
-          jump: nodeTarget(view, node),
-          review: node.kind === "decision" ? reviewState(view, key.slice(2)) : null,
-        };
-      }),
-    })),
-    edges: map.edges.filter((edge) => visible(edge.from) && visible(edge.to)),
-  };
+export function mapData(view, state) {
+  return issueMap(view, state, node => ({
+    detail: nodeDetail(view, node),
+    jump: nodeTarget(view, node),
+    review: node.kind === "decision" ? reviewState(view, node.key.slice(2)) : null,
+  }));
 }
 
 /// The confirmation 見直す opens: which decision, and whether it is pressed in the current

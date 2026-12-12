@@ -207,8 +207,9 @@ test("map details read the decision body and the question, while the point label
   await page.goto(shoryo.url);
   await tab(page, "map").click();
   const node = (key) => page.locator(`[data-map] [data-map-node="${key}"]`);
+  for (const n of [2,3]) await page.locator(`[data-toggle="round:${n}"]`).click();
   await expect(node("q:q5")).toContainText("`q5`");
-  await expect(node("r:0")).toContainText("`rj`");
+  await expect(node("r:0")).toHaveCount(0);
   await expect(page.locator("[data-map] svg code, [data-map] svg strong")).toHaveCount(0);
 
   const hover = page.locator("[data-map-hover]");
@@ -217,10 +218,11 @@ test("map details read the decision body and the question, while the point label
   await keepsText(hover.locator(".details-title"), "n2");
   await keepsText(hover, "o2");
 
-  await node("r:0").hover();
-  await keepsText(hover.locator(".details-title"), "rj");
-  await keepsText(hover, "rr");
-  await expect(hover.locator("code")).toHaveText(["q2"]);
+  await node("d:d2").click();
+  const rejected = page.locator("[data-map-selection] .map-rejected").first();
+  await keepsText(rejected, "rj");
+  await keepsText(rejected, "rr");
+  await action(page,"close-details").click();
 
   await node("q:q5").click();
   const selection = page.locator("[data-map-selection]");
@@ -238,6 +240,7 @@ test("an answer written under Other keeps its text on the card, after sending an
   await action(page.locator('[data-round-choice="1"]'), "choose-round").click();
   await keepsText(pastRound(page, 1).locator("[data-sent-answer]"), "own");
   await tab(page, "map").click();
+  await page.locator('[data-toggle="round:1"]').click();
   await page.locator('[data-map] [data-map-node="d:d1"]').hover();
   await keepsText(page.locator("[data-map-hover]"), "own");
 });

@@ -103,7 +103,15 @@ test("chat is alongside the options and closing it widens the answer", async ({ 
 test("the question path excludes unrelated questions and Back restores the selection", async ({ page }) => {
   await action(card(page, "q2"), "question-path").click();
   await expect(node(page, "q:q2")).toBeVisible();
-  await expect(node(page, "q:q4")).toBeHidden();
+  await expect(page.locator('[data-map-selection] [data-link="q:q4"]')).toHaveCount(0);
+  await expect(page.locator('[data-map-selection] [data-link="d:d1"]')).toBeVisible();
+  await page.locator('[data-map-selection] [data-link="d:d1"]').click();
+  await action(page,"jump").click();
+  await expect(page.locator('[data-past-question="q1"]')).toHaveAttribute("data-landed","");
+  await action(page,"back").click();
+  await expect(node(page,"d:d1")).toHaveAttribute("data-selected","");
+  await action(page,"back").click();
+  await expect(action(page,"show-path")).toHaveAttribute("aria-pressed","true");
   await action(page, "back").click();
   await expect(tab(page, "current")).toHaveAttribute("aria-selected", "true");
   await expect(card(page, "q2")).toBeVisible();

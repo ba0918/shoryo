@@ -1,6 +1,4 @@
-// A map that can be read and moved around: labels inside their boxes, a details box that is
-// never clipped, zoom and pan, and going back (docs/spec/screen.md, "地図", "点と線",
-// "道筋と全部", "詳しい情報の出し方", "移動と現在地").
+// The map's labels, details, zoom and pan (docs/spec/screen.md, "地図").
 import { test, expect } from "./fixtures.js";
 import { decision, question, twoRounds } from "./rounds.js";
 import { action, inside, intersects, node, tab } from "./screen.js";
@@ -30,6 +28,7 @@ test.describe("with a mouse", () => {
     await page.goto(shoryo.url);
     await tab(page, "map").click();
     await expect(page.locator("[data-map]")).toBeVisible();
+    for (const n of [1,2,3]) await page.locator(`[data-toggle="round:${n}"]`).click();
   });
 
   test("long_japanese_label_stays_inside_its_node_box", async ({ page }) => {
@@ -118,10 +117,10 @@ test.describe("with a mouse", () => {
     await expect.poll(async () => inside(await node(page, "q:q5").locator("rect").boundingBox(), await page.locator("[data-map]").boundingBox())).toBe(true);
   });
 
-  test("path_range_nodes_and_edge_labels_do_not_overlap_at_default_zoom", async ({ page }) => {
+  test("cards_and_edge_counts_do_not_overlap_at_default_zoom", async ({ page }) => {
     await node(page, "d:d2").click();
     await action(details(page), "show-path").click();
-    await expect(node(page, "d:d3")).toHaveCount(0);
+    await expect(node(page, "d:d3")).not.toHaveAttribute("data-relation","path");
 
     const boxes = [];
     for (const shape of await page.locator("[data-map] .map-node rect, [data-map] .edge-label").all()) {
@@ -144,15 +143,16 @@ test.describe("with touch", () => {
     await page.goto(shoryo.url);
     await tab(page, "map").click();
     await expect(page.locator("[data-map]")).toBeVisible();
+    await page.locator('[data-toggle="round:2"]').tap();
   });
 
-  test("tapping_a_node_opens_details_without_changing_the_range", async ({ page }) => {
+  test("tapping a node opens details without collapsing its issue", async ({ page }) => {
     await node(page, "d:d2").tap();
 
     await expect(details(page)).toBeVisible();
     await expect(details(page)).toContainText(`${LONG_NAME}, written out in full.`);
     await expect(action(details(page), "show-path")).toBeVisible();
-    await expect(page.locator("[data-map-range=all]")).toHaveAttribute("aria-pressed", "true");
+    await expect(page.locator('[data-toggle="round:2"]')).toHaveAttribute("aria-expanded", "true");
     await expect(node(page, "d:d3")).toBeVisible();
   });
 });

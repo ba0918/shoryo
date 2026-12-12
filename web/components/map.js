@@ -1,323 +1,284 @@
-// 地図: the decisions and the current questions by round, drawn from the computed map
-// (docs/spec/screen.md, "地図"). The map zooms and moves inside its own area; details float
-// in a layer of their own above the page, so they are never clipped and never move the map.
-import { Component, h, focusSelector } from "../dom.js";
-import { inlineCode } from "./formatted-text.js";
-import { fitLines } from "../measure.js";
-import { PanZoom, clamp, wheelHintKey } from "../pan-zoom.js";
-import { zoomControls } from './diagram-controls.js';
+import { Component, h } from "../dom.js";
+import { clamp, PanZoom, wheelHintKey } from "../pan-zoom.js";
 import { translator } from "../strings.js";
+import { board } from "./map-board.js";
+import { inlineCode } from "./formatted-text.js";
+import { zoomControls } from "./diagram-controls.js";
 import { reviewControls } from "./decision-item.js";
 
-const SVG = "http://www.w3.org/2000/svg";
-const COLUMN_W = 360;
-const NODE_W = 200;
-const NODE_H = 76;
-const ROW_H = 100;
-const TOP = 48;
-const PAD = 24;
-const TEXT_X = 8;
-const TEXT_W = NODE_W - 2 * TEXT_X;
-/// An edge's name sits in the gap left of the point it leads to, inside that point's row.
-const LABEL_GAP = 8;
-const LABEL_W = COLUMN_W - NODE_W - 2 * LABEL_GAP;
-/// The most "fit" zooms in on a small range.
-const FIT_MAX_ZOOM = 1.5;
-/// Below this zoom the edges' names are left out unless their point is hovered or selected.
-const FAR_ZOOM = 0.65;
-const WHEEL_IDLE_MS = 250;
+const title = (node) => node.kind === "question" ? inlineCode(node.label) : node.label;
 
-export const DEFAULT_VIEW = { x: 0, y: 0, k: 1 };
-
-function el(name, attrs = {}, ...children) {
-  const element = document.createElementNS(SVG, name);
-  for (const [key, value] of Object.entries(attrs)) {
-    if (value === undefined || value === null || value === false) continue;
-    element.setAttribute(key, value === true ? "" : String(value));
-  }
-  for (const child of children) if (child) element.append(child);
-  return element;
+function details(node, t) {
+  const detail = node.detail;
+  return [
+    detail.text ? h("p", {}, inlineCode(detail.text)) : null,
+    node.kind === "decision" && detail.question
+      ? h("p", {}, h("span", { class: "meta-label" }, t("map.question")), " ", inlineCode(detail.question))
+      : null,
+    detail.answer ? h("p", {}, h("span", { class: "meta-label" }, t("map.answer-then")), " ", detail.answer) : null,
+  ];
 }
 
-function lines(values, attrs, x, y, step) {
-  return values.map((value, index) => {
-    const element = el("text", { ...attrs, x, y: y + index * step });
-    element.textContent = value;
-    return element;
-  });
+function inspector(map, t, emit) {
+  const node = map.selection;
+  const choose = map.mode === "choose";
+  if (!choose && !node) return null;
+  const button = (action, label, event, attrs = {}) =>
+    h("button", {
+      type: "button",
+      class: "btn small",
+      "data-action": action,
+      ...attrs,
+      onclick: () => emit(event),
+    }, label);
+  const location = (item) => [item.path, item.round ? `R${item.round}` : ""].filter(Boolean).join(" · ");
+  const link = (item) =>
+    button("map-link", [h("small", {}, location(item)), h("span", {}, title(item), " ↗")], {
+      type: "map-link",
+      key: item.key,
+      mode: choose ? "path" : "detail",
+    }, { class: "map-link", "data-link": item.key, "data-focus": `link-${item.key}` });
+  const panel = h(
+    "aside",
+    {
+      class: "map-details",
+      "data-map-selection": true,
+      "data-focus-scope": "map-details",
+      "aria-label": choose ? t("map.choose") : node.label,
+    },
+    h(
+      "div",
+      { class: "map-detail-head" },
+      h("small", {}, choose ? "" : location(node)),
+      button("close-details", t("dialog.close"), { type: "select-node", key: null }),
+    ),
+    h("h2", { class: "details-title" }, choose ? t("map.choose") : title(node)),
+  );
+  if (choose) {
+    panel.append(...map.current.map(link));
+    return panel;
+  }
+  panel.append(
+    h(
+      "div",
+      { class: "seg-group" },
+      ["detail", "path", "impact"].map((mode) =>
+        button(mode === "path" ? "show-path" : mode, t(`map.${mode}`), { type: "map-mode", mode }, {
+          class: `seg${map.mode === mode ? " on" : ""}`,
+          "aria-pressed": String(map.mode === mode),
+        })
+      ),
+    ),
+  );
+  if (map.mode === "detail") {
+    if (node.links) {
+      panel.append(button("open-group", t("map.open"), { type: "map-open", key: node.key }), ...node.links.map(link));
+    } else panel.append(...details(node, t).filter(Boolean));
+    for (const rejected of node.rejected) {
+      panel.append(
+        h("p", { class: "map-rejected" }, h("b", {}, rejected.text), " · ", t("map.rejected-because", rejected)),
+      );
+    }
+  } else {
+    if (!node.levels.length) panel.append(h("p", {}, t(`map.empty-${map.mode}`)));
+    else if (map.mode === "impact") panel.append(h("p", {}, t("map.candidates")));
+    node.levels.forEach((level, i) =>
+      panel.append(
+        h(
+          "section",
+          { "data-level": i + 1 },
+          h("h3", {}, t(`map.${i ? "indirect" : "direct"}-${map.mode}`, { steps: i + 1 }), ` · ${level.length}`),
+          level.map(link),
+        ),
+      )
+    );
+  }
+  if (node.jump || node.review) {
+    panel.append(
+      h(
+        "div",
+        { class: "details-actions" },
+        node.jump ? button("jump", t("map.go-to-question"), { type: "jump", target: node.jump }) : null,
+        reviewControls(node.review, emit),
+      ),
+    );
+  }
+  return panel;
 }
 
 export class MapTab extends Component {
   constructor(emit) {
     super(emit);
     this.hover = h("div", { class: "map-hover", "data-map-hover": true, role: "tooltip", hidden: true });
-    this.details = h("div", { class: "map-details", "data-map-selection": true, "data-focus-scope": "map-details", role: "dialog", hidden: true });
-    document.body.append(this.hover, this.details);
-    const follow = () => {
+    document.body.append(this.hover);
+    this.narrow = matchMedia("(max-width: 820px)");
+    this.narrow.addEventListener("change", () => {
+      if (this.data) this.redraw();
+    });
+    window.addEventListener("resize", () => {
       this.hover.hidden = true;
-      this.placeDetails();
-    };
-    window.addEventListener("scroll", follow, { passive: true });
-    window.addEventListener("resize", follow);
+      if (this.data?.visible && this.centered) this.center();
+    });
+    window.addEventListener("scroll", () => {
+      this.hover.hidden = true;
+    }, { passive: true });
+  }
+
+  position() {
+    return this.zoom ? { ...this.zoom.view } : null;
+  }
+
+  focusCard(key) {
+    const card = key && this.wrap.querySelector(`[data-map-node="${CSS.escape(key)}"]`);
+    (card || this.el.querySelector("[data-action=map-now]"))?.focus({ preventScroll: true });
+  }
+
+  focusStart() {
+    this.el.querySelector("[aria-current=location]")?.focus({ preventScroll: true });
+  }
+
+  focusDetails() {
+    const selected = this.wrap.querySelector("[data-selected]");
+    if (selected) this.zoom.reveal(selected);
+    this.details?.querySelector("button")?.focus({ preventScroll: true });
+  }
+
+  redraw() {
+    const scroll = this.details?.scrollTop;
+    const previous = this.details?.getAttribute("aria-label");
+    super.redraw();
+    if (this.details && previous === this.details.getAttribute("aria-label")) this.details.scrollTop = scroll;
+    this.centered = !this.data.view;
+    if (this.data.visible && this.centered) this.center();
+  }
+
+  center() {
+    const x = Math.max(0, (this.wrap.clientWidth - this.size.width) / 2);
+    const y = Math.max(0, (this.wrap.clientHeight - this.size.height) / 2);
+    this.zoom.set({ x, y, k: 1 });
+    const focused = document.activeElement;
+    if (this.wrap.contains(focused)) this.zoom.reveal(focused);
   }
 
   draw(map) {
     const t = translator(map.lang);
-    const view = { ...(map.view ?? DEFAULT_VIEW) };
     this.hover.hidden = true;
-    const { svg, size } = this.svg(map, view, t);
-    this.size = size;
-    const wrap = h("div", { class: "map-wrap", "data-map": true }, svg);
-    this.wrap = wrap;
-    this.zoom = new PanZoom(wrap, view, (next, commit) => this.apply(next, commit), { hint: t(wheelHintKey()) });
-    this.controls = zoomControls({ lang: map.lang, scale: view.k, out: () => this.zoom.zoomBy(1 / 1.25), whole: () => this.zoom.fit(this.size, FIT_MAX_ZOOM), into: () => this.zoom.zoomBy(1.25), prefix: 'map' });
-    this.controls.el.classList.add('map-zoom');
-    requestAnimationFrame(() => this.fillDetails(map, t));
-    return h(
+    const view = map.view ?? { x: 0, y: 0, k: 1 };
+    const drawing = board(map, t, {
+      emit: this.emit,
+      dragged: () => this.zoom.dragged,
+      reveal: (el) => this.zoom.reveal(el),
+      select: (card, event) => {
+        this.firstClick = event.type === "click" && card.kind === "group" ? event : null;
+        this.emit({ type: "select-node", key: card.key });
+      },
+      hover: (el, card) => this.attachHover(el, card, t),
+    }, this.narrow.matches);
+    this.size = drawing.size;
+    this.content = drawing.content;
+    this.wrap = h("div", { class: "map-wrap", "data-map": true }, drawing.svg);
+    this.zoom = new PanZoom(this.wrap, view, (next, commit) => this.apply(next, commit), { hint: t(wheelHintKey()) });
+    this.controls = zoomControls({
+      lang: map.lang,
+      scale: view.k,
+      prefix: "map",
+      out: () => this.zoom.zoomBy(1 / 1.25),
+      whole: () => this.zoom.fit(this.size, 1.5),
+      into: () => this.zoom.zoomBy(1.25),
+    });
+    this.apply(view);
+    this.details = inspector(map, t, this.emit);
+    this.wrap.inert = this.narrow.matches && !!this.details;
+    const tab = h(
       "div",
       { class: "map-tab" },
       h(
         "div",
         { class: "map-toolbar" },
         h(
-          "div",
-          { class: "map-ranges seg-group", role: "group", "aria-label": t("map.range") },
-          ["path", "all"].map((range) =>
-            h(
-              "button",
-              {
-                type: "button",
-                class: `seg${range === map.range ? " on" : ""}`,
-                "data-map-range": range,
-                "data-focus": `map-range-${range}`,
-                "aria-pressed": String(range === map.range),
-                onclick: () => this.emit({ type: "map-range", range }),
-              },
-              t(`map.${range}`),
-            ),
-          ),
+          "nav",
+          { class: "map-crumbs" },
+          map.crumbs.map(({ key, label }, i) => [
+            i ? " › " : null,
+            i === map.crumbs.length - 1 ? h("b", { tabindex: -1, "aria-current": "location" }, label) : h("button", {
+              class: "link",
+              "data-crumb": key,
+              "data-focus": `crumb-${key}`,
+              onclick: () => this.emit({ type: "map-open", key }),
+            }, label),
+          ]),
         ),
+        h("button", {
+          class: "btn small",
+          disabled: !map.current.length,
+          "data-action": "map-now",
+          onclick: () =>
+            this.emit(
+              map.current.length === 1
+                ? { type: "map-link", key: map.current[0].key, mode: "path" }
+                : { type: "map-mode", mode: "choose" },
+            ),
+        }, t("map.now")),
+        h("button", {
+          class: "btn quiet small",
+          disabled: !map.expanded,
+          "data-action": "collapse-all",
+          onclick: () => this.emit({ type: "map-reset" }),
+        }, t("map.reset")),
         this.controls.el,
-        h("span", { class: "map-hint" }, map.range === "path" && !map.root ? t("map.pick-for-path") : t("map.how-to-move")),
       ),
-      wrap,
+      h("div", { class: "map-body" }, this.wrap, this.details),
+      h("span", { class: "map-hint" }, t("map.legend")),
     );
-  }
-
-  svg(map, view, t) {
-    const height = TOP + Math.max(1, ...map.columns.map((c) => c.nodes.length)) * ROW_H + PAD;
-    const width = PAD * 2 + Math.max(1, map.columns.length) * COLUMN_W;
-    const svg = el("svg", { class: `map${view.k < FAR_ZOOM ? " far" : ""}`, width: "100%", height: "100%" });
-    const content = el("g", { class: "map-content", transform: transform(view) });
-    this.content = content;
-    const at = new Map();
-    map.columns.forEach((column, x) => {
-      const left = PAD + x * COLUMN_W;
-      const [head] = fitLines(t("map.column", { round: column.round, subject: column.subject }), "column-head", COLUMN_W - 16, 1);
-      content.append(...lines(head ? [head] : [], { class: "column-head", "text-anchor": "middle" }, left + COLUMN_W / 2, 24, 0));
-      column.nodes.forEach((node, y) => at.set(node.key, { x: left + (COLUMN_W - NODE_W) / 2, y: TOP + y * ROW_H, node }));
-    });
-    const lit = (edge) => map.selected !== null && (edge.from === map.selected || edge.to === map.selected);
-    const edges = el("g", { class: "edges" });
-    const labels = el("g", { class: "edge-labels" });
-    const named = new Set();
-    for (const edge of map.edges) {
-      const from = at.get(edge.from);
-      const to = at.get(edge.to);
-      if (!from || !to) continue;
-      const start = { x: from.x + NODE_W, y: from.y + NODE_H / 2 };
-      const end = { x: to.x, y: to.y + NODE_H / 2 };
-      const bend = Math.max(40, Math.abs(end.x - start.x) / 2);
-      const d =
-        end.x > start.x
-          ? `M ${start.x} ${start.y} C ${start.x + bend} ${start.y}, ${end.x - bend} ${end.y}, ${end.x} ${end.y}`
-          : `M ${start.x} ${start.y} C ${start.x + 60} ${start.y}, ${end.x - 60} ${end.y}, ${end.x} ${end.y}`;
-      const classes = ["map-edge", edge.dashed ? "dashed" : "", lit(edge) ? "lit" : ""].filter(Boolean).join(" ");
-      edges.append(
-        el(
-          "g",
-          { class: classes, "data-map-edge": `${edge.from}->${edge.to}`, "data-from": edge.from, "data-to": edge.to },
-          el("path", { d }),
-          el("title", {}, edge.label),
-        ),
-      );
-      // Every edge into one point carries the same name, so it is written once, in the gap
-      // left of that point and within its row, where no other point or name can be.
-      if (edge.label && !named.has(edge.to)) {
-        named.add(edge.to);
-        const group = el("g", { class: `edge-label-group${lit(edge) ? " lit" : ""}`, "data-to": edge.to });
-        group.append(...lines(fitLines(edge.label, "edge-label", LABEL_W, 2), { class: "edge-label", "text-anchor": "end" }, to.x - LABEL_GAP, to.y + 14, 13));
-        labels.append(group);
-      }
+    // The first click replaces the SVG and the inspector may cover the second click.
+    const first = this.firstClick;
+    this.firstClick = null;
+    if (first && map.selection) {
+      tab.addEventListener("click", (event) => {
+        if (
+          !event.detail || event.timeStamp - first.timeStamp > 500 ||
+          Math.hypot(event.clientX - first.clientX, event.clientY - first.clientY) > 5
+        ) return;
+        event.stopPropagation();
+        this.emit({ type: "map-open", key: map.selection.key, double: true });
+      }, { capture: true, once: true });
     }
-    content.append(edges, labels);
-    for (const { x, y, node } of at.values()) content.append(this.node(node, x, y, t));
-    svg.append(content);
-    return { svg, size: { width, height } };
+    return tab;
   }
 
-  node(node, x, y, t) {
-    const label = fitLines(node.label, "node-label", TEXT_W, 2);
-    const question = node.question ? fitLines(node.question, "node-question", TEXT_W, 1) : [];
-    const group = el(
-      "g",
-      {
-        class: `map-node ${node.kind}${node.selected ? " selected" : ""}`,
-        "data-map-node": node.key,
-        "data-focus": `map-node-${node.key}`,
-        "data-selected": node.selected,
-        tabindex: 0,
-        role: "button",
-        "aria-label": node.label,
-      },
-      el("rect", { x, y, width: NODE_W, height: NODE_H, rx: 6 }),
-      ...lines(label, { class: "node-label" }, x + TEXT_X, y + 18, 15),
-      ...lines(question, { class: "node-question" }, x + TEXT_X, y + 50, 0),
-      node.inReview
-        ? el("text", { x: x + TEXT_X, y: y + 67, class: "node-mark review", "data-mark": "in-review" }, t("map.in-review"))
-        : null,
-      node.reviewMark
-        ? el(
-            "text",
-            { x: x + NODE_W - TEXT_X, y: y + 67, class: "node-mark recheck", "text-anchor": "end", "data-mark": "review" },
-            t("map.premise-changed"),
-          )
-        : null,
-    );
-    group.addEventListener("click", () => {
-      if (this.zoom.dragged) return;
-      this.emit({ type: "select-node", key: node.key });
+  attachHover(el, node, t) {
+    const show = () => {
+      if (node.selected || this.zoom.panning || this.details) return;
+      const box = this.hover;
+      box.replaceChildren(h("p", { class: "details-title" }, title(node)), ...details(node, t).filter(Boolean));
+      box.hidden = false;
+      const anchor = el.getBoundingClientRect();
+      const top = document.querySelector(".topbar").getBoundingClientRect().bottom + 8;
+      box.style.maxHeight = `${window.innerHeight - top - 8}px`;
+      const left = anchor.right + box.offsetWidth + 16 < window.innerWidth
+        ? anchor.right + 8
+        : anchor.left - box.offsetWidth - 8;
+      box.style.left = `${clamp(left, 8, window.innerWidth - box.offsetWidth - 8)}px`;
+      box.style.top = `${clamp(anchor.top, top, window.innerHeight - box.offsetHeight - 8)}px`;
+    };
+    el.addEventListener("pointerenter", (event) => {
+      if (event.pointerType === "mouse") show();
     });
-    group.addEventListener("keydown", (event) => {
-      if (event.key === "Enter" || event.key === " ") {
-        event.preventDefault();
-        this.emit({ type: "select-node", key: node.key });
-      }
-    });
-    group.addEventListener("pointerenter", (event) => {
-      if (event.pointerType === "mouse" && !this.zoom.panning) this.showHover(node, group, t);
-    });
-    group.addEventListener("pointerleave", () => this.hideHover(node));
-    group.addEventListener("focus", () => {
-      this.zoom.reveal(group);
-      this.showHover(node, group, t);
-    });
-    group.addEventListener("blur", () => this.hideHover(node));
-    return group;
-  }
-
-  /// The lines a point's details show; an empty line is left out.
-  detailLines(node, t) {
-    const detail = node.detail;
-    return [
-      // A question point's label is the question; the other labels and a rejection's reason stay as written.
-      h("p", { class: "details-title" }, node.kind === "question" ? inlineCode(node.label) : node.label),
-      detail.text ? h("p", {}, node.kind === "decision" ? inlineCode(detail.text) : detail.text) : null,
-      detail.question && detail.question !== node.label
-        ? h("p", {}, h("span", { class: "meta-label" }, t("map.question")), " ", inlineCode(detail.question))
-        : null,
-      detail.answer ? h("p", {}, h("span", { class: "meta-label" }, t("map.answer-then")), " ", detail.answer) : null,
-    ];
-  }
-
-  showHover(node, group, t) {
-    if (node.selected) return;
-    this.hover.replaceChildren(...this.detailLines(node, t).filter(Boolean));
-    this.hover.hidden = false;
-    this.lightEdges(node.key, true);
-    place(this.hover, group.getBoundingClientRect());
-  }
-
-  hideHover(node) {
-    this.hover.hidden = true;
-    this.lightEdges(node.key, false);
-  }
-
-  lightEdges(key, on) {
-    for (const part of this.content?.querySelectorAll(`[data-from="${CSS.escape(key)}"], [data-to="${CSS.escape(key)}"]`) ?? []) {
-      part.classList.toggle("hovered", on);
+    el.addEventListener("focus", show);
+    for (const name of ["blur", "pointerleave"]) {
+      el.addEventListener(name, () => {
+        this.hover.hidden = true;
+      });
     }
   }
 
-  /// The selected point's details, with going to its path, to its question, and 見直す.
-  fillDetails(map, t) {
-    const active = document.activeElement;
-    const focused = focusSelector(active, this.details);
-    const node = map.columns.flatMap((column) => column.nodes).find((n) => n.key === map.selected);
-    if (!node || !map.visible) {
-      this.details.hidden = true;
-      this.details.replaceChildren();
-      return;
-    }
-    this.details.replaceChildren(
-      h(
-        "button",
-        { type: "button", class: "btn quiet small details-close", "data-action": "close-details", "data-focus": `close-details-${node.key}`, onclick: () => this.emit({ type: "select-node", key: null }) },
-        t("dialog.close"),
-      ),
-      ...this.detailLines(node, t).filter(Boolean),
-      h(
-        "div",
-        { class: "details-actions" },
-        map.range === "path" && node.key === map.root
-          ? null
-          : h(
-              "button",
-              { type: "button", class: "btn small", "data-action": "show-path", "data-focus": `show-path-${node.key}`, onclick: () => this.emit({ type: "show-path", key: node.key }) },
-              t("map.show-path"),
-            ),
-        node.jump
-          ? h("button", { type: "button", class: "btn small", "data-action": "jump", "data-focus": `jump-${node.key}`, onclick: () => this.emit({ type: "jump", target: node.jump }) }, t("map.go-to-question"))
-          : null,
-        reviewControls(node.review, this.emit),
-      ),
-    );
-    this.details.hidden = false;
-    this.placeDetails();
-    if (focused) this.details.querySelector(focused)?.focus({ preventScroll: true });
-  }
-
-  placeDetails() {
-    if (this.details.hidden || !this.data) return;
-    const group = this.wrap?.querySelector(`[data-map-node="${CSS.escape(this.data.selected ?? "")}"]`);
-    if (!group || !this.wrap.isConnected) {
-      this.details.hidden = true;
-      return;
-    }
-    place(this.details, group.getBoundingClientRect());
-  }
-
-  /// Shows a view while a gesture goes on; `commit` hands it up once the gesture ends, which
-  /// is what "Back" returns to.
   apply(view, commit) {
-    this.controls?.setScale(view.k);
-    this.content.setAttribute("transform", transform(view));
-    this.content.ownerSVGElement.classList.toggle("far", view.k < FAR_ZOOM);
+    this.controls.setScale(view.k);
+    this.content.setAttribute("transform", `translate(${view.x} ${view.y}) scale(${view.k})`);
     this.hover.hidden = true;
-    this.placeDetails();
-    clearTimeout(this.idle);
-    if (commit === "now") this.emit({ type: "map-view", view: { ...view } });
-    if (commit === "idle") this.idle = setTimeout(() => this.emit({ type: "map-view", view: { ...view } }), WHEEL_IDLE_MS);
+    if (commit) {
+      this.centered = false;
+      this.emit({ type: "map-view", view: { ...view } });
+    }
   }
-}
-
-const transform = (view) => `translate(${view.x} ${view.y}) scale(${view.k})`;
-
-/// Puts a floating box beside `anchor` (a viewport rectangle): right of it when there is
-/// room, otherwise left, and always inside the viewport below the fixed header. A box taller
-/// than that room is cut to it and scrolls inside, so all of its text and buttons can be reached.
-function place(box, anchor) {
-  const margin = 8;
-  const top = (document.querySelector(".topbar")?.getBoundingClientRect().bottom ?? 0) + margin;
-  box.style.left = "0px";
-  box.style.top = "0px";
-  box.style.maxHeight = `${Math.max(0, window.innerHeight - margin - top)}px`;
-  const width = box.offsetWidth;
-  const height = box.offsetHeight;
-  let left = anchor.right + margin;
-  if (left + width > window.innerWidth - margin) left = anchor.left - margin - width;
-  left = clamp(left, margin, Math.max(margin, window.innerWidth - margin - width));
-  const y = clamp(anchor.top, top, Math.max(top, window.innerHeight - margin - height));
-  box.style.left = `${left}px`;
-  box.style.top = `${y}px`;
 }

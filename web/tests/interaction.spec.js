@@ -141,6 +141,7 @@ test("follow_up_keeps_keyboard_focus_when_opened_and_when_another_reply_arrives"
 
 test("retained_map_details_controls_keep_focus_when_an_answer_changes", async ({ shoryo, page }) => {
   await page.locator('[data-tab=map]').click();
+  await page.locator('[data-toggle="round:1"]').click();
   await page.locator('[data-map-node="d:d1"]').click();
   const details = page.locator("[data-map-selection]");
   let option = 0;

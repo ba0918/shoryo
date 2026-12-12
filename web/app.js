@@ -11,7 +11,8 @@ import { DialogLayer } from "./components/dialog.js";
 import { CodePart } from "./components/code-part.js";
 import { Header, Tabs } from "./components/header.js";
 import { DecisionsTab } from "./components/decisions.js";
-import { DEFAULT_VIEW, MapTab } from "./components/map.js";
+import { MapTab } from "./components/map.js";
+import { initialMap, moveMap, mapReachability } from "./issue-map.js";
 import { diagramView } from "./components/diagram-view.js";
 import { PastRounds } from "./components/past-rounds.js";
 import { Toasts } from "./components/toasts.js";
@@ -46,10 +47,7 @@ const ui = {
   dialog: null,
   error: null,
   pastRound: null,
-  mapRange: "all",
-  mapSelected: null,
-  /// The point the 道筋 range leads to; set only by "Show path to this" or the 道筋 button.
-  mapRoot: null,
+  mapState: initialMap,
   /// The map's zoom and position; null is the default view.
   mapView: null,
   /// The question a jump landed on, highlighted until the person moves on.
@@ -171,7 +169,7 @@ function render() {
   }
   updateWaitFooter();
   past.update(pastRoundsData(shown, ui.pastRound, ui.landed));
-  map.update({ ...mapData(shown, ui.mapRange, ui.mapSelected, ui.mapRoot), view: ui.mapView ?? DEFAULT_VIEW, visible: ui.tab === "map" });
+  map.update({ ...mapData(shown, ui.mapState), view: ui.mapView, visible: ui.tab === "map" });
   decisions.update(decisionsTabData(shown));
   error.hidden = !ui.error;
   error.textContent = ui.error ? (ui.error.text ?? t(ui.error.key, ui.error.vars)) : "";
@@ -588,7 +586,12 @@ async function accept(next) {
       }
     }
     // A place whose card went with its round can no longer be returned to.
-    ui.history = ui.history.filter((place) => placeReachable(view, place));
+    const reachable = mapReachability(view);
+    ui.history = ui.history.filter(place => place.tab === "map" ? reachable(place.mapState) : placeReachable(view, place));
+    if (!reachable(ui.mapState)) {
+      ui.mapState = initialMap;
+      ui.mapView = null;
+    }
   }
 }
 
@@ -635,10 +638,9 @@ function remember() {
     selected: ui.selected,
     chatOpen: ui.chatOpen,
     pastRound: ui.pastRound,
-    mapRange: ui.mapRange,
-    mapSelected: ui.mapSelected,
-    mapRoot: ui.mapRoot,
-    mapView: ui.mapView,
+    ...(ui.tab === "map" ? { mapState: ui.mapState, mapView: map.position() } : {}),
+    detailScroll: map.details?.scrollTop ?? 0,
+    returnFocus: focusSelector(document.activeElement, panels[ui.tab]),
     currentRound: view.topic.rounds[view.topic.rounds.length - 1]?.number ?? null,
     anchor: anchorNow(),
   });
@@ -647,11 +649,13 @@ function remember() {
 function goBack() {
   const place = ui.history.pop();
   if (!place) return;
-  const { anchor, currentRound: _round, ...shown } = place;
+  const { anchor, currentRound: _round, detailScroll, returnFocus, ...shown } = place;
   const { selected, ...rest } = shown;
   Object.assign(ui, rest, { landed: null });
   selectQuestion(selected);
   render();
+  if (returnFocus) panels[ui.tab].querySelector(returnFocus)?.focus({ preventScroll: true });
+  if (ui.tab === "map" && map.details) map.details.scrollTop = detailScroll;
   const element = anchor ? anchorElement(anchor) : null;
   if (element) window.scrollBy(0, element.getBoundingClientRect().top - anchor.offset);
 }
@@ -770,14 +774,7 @@ function handle(event) {
     case "chat":
       return toggleChat(event.open);
     case "question-path":
-      remember();
-      ui.tab = "map";
-      ui.mapRange = "path";
-      ui.mapRoot = ui.mapSelected = `q:${event.question}`;
-      ui.mapView = null;
-      render();
-      panels.map.querySelector(`[data-map-node="${CSS.escape(ui.mapRoot)}"]`)?.focus();
-      return;
+      return handle({ type: "map-link", key: `q:${event.question}`, mode: "path" });
     case "select-question":
       ui.landed = null;
       ui.dialog = null;
@@ -785,25 +782,30 @@ function handle(event) {
       render();
       focusQuestion(event.question);
       return;
-    case "map-range":
-      if (event.range === ui.mapRange) return;
-      ui.mapRange = event.range;
-      // The 道筋 button leads to the selected point, or back to the last root.
-      if (event.range === "path") ui.mapRoot = ui.mapSelected ?? ui.mapRoot;
-      break;
-    case "show-path":
-      if (ui.mapRange === "path" && ui.mapRoot === event.key) return;
-      ui.mapRange = "path";
-      ui.mapRoot = event.key;
-      ui.mapSelected = event.key;
-      break;
-    case "select-node":
-      if (event.key === ui.mapSelected) return;
-      ui.mapSelected = event.key;
-      break;
+    case "map-link":
+    case "map-open":
+    case "map-toggle":
+    case "map-reset":
+    case "map-mode":
+    case "select-node": {
+      const old = ui.mapState;
+      const close = event.type === "select-node" && event.key === null;
+      if (!close && !event.double && event.type !== "map-mode") remember();
+      ui.mapState = moveMap(view, old, event);
+      if (["map-open","map-link","map-reset"].includes(event.type)) ui.mapView = null;
+      else if (event.type !== "map-toggle") ui.mapView = map.position();
+      ui.tab = "map";
+      render();
+      if (close) map.focusCard(old.selected);
+      else if (event.type === "map-open" || event.type === "map-reset") map.focusStart();
+      else if (event.type === "map-link" || event.type === "select-node" || event.mode === "choose") {
+        map.focusDetails();
+      }
+      return;
+    }
     case "map-view":
       ui.mapView = event.view;
-      break;
+      return;
     case "jump":
       remember();
       ui.tab = event.target.tab;
@@ -881,6 +883,7 @@ function handle(event) {
 document.addEventListener("keydown", (event) => {
   if (event.key !== "Escape" || event.isComposing || event.defaultPrevented) return;
   if (ui.dialog) handle({ type: "close-dialog" });
+  else if (ui.tab === "map" && map.details) handle({ type: "select-node", key: null });
   else if (current.el.classList.contains("reading-chat")) current.resizeChat("return-chat");
 });
 

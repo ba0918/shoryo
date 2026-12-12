@@ -534,6 +534,7 @@ test('ui_polish_shared_roles_and_scale_readout_follow_each_existing_view', async
 test('ui_polish_shared_visuals_preserve_map_fit_selection_and_keys', async ({ shoryo, page }) => {
   await sharedViews(shoryo, page); await page.getByRole('tab', { name: 'Map', exact: true }).click();
   const map = page.locator('[data-panel=map]'); await checkShared(map);
+  await page.locator('[data-toggle="round:1"]').click();
   const node = page.locator('[data-map-node="d:d1"]');
   const before = await node.evaluate(n => n.getScreenCTM().a);
   expect(before).toBe(1);
@@ -550,7 +551,7 @@ test('ui_polish_shared_visuals_preserve_map_fit_selection_and_keys', async ({ sh
   expect(await node.evaluate(n => { const m = n.getScreenCTM(); return { x: m.e, y: m.f, k: m.a }; })).toEqual(view);
   await map.getByRole('button', { name: 'Whole', exact: true }).click();
   expect(await node.evaluate(n => n.getScreenCTM().a)).toBeLessThanOrEqual(1.5);
-  await page.locator('[data-map]').evaluate(n => { n.style.width = '1px'; n.style.height = '1px'; });
+  await page.locator('[data-map]').evaluate(n => { n.style.flex = 'none'; n.style.width = '1px'; n.style.height = '1px'; });
   await map.getByRole('button', { name: 'Whole', exact: true }).click();
   expect(await node.evaluate(n => n.getScreenCTM().a)).toBeCloseTo(.01, 7);
 });
