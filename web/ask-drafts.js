@@ -36,6 +36,7 @@ export class AskDrafts {
   busy = new Set();
   errors = new Map();
   unsaved = new Set();
+  committed = new Map();
   mode = "near";
 
   constructor(topic, round, notify) {
@@ -71,6 +72,11 @@ export class AskDrafts {
   }
 
   replace(id, draft) {
+    this.committed.set(id, revision(draft));
+    this.reset(id, draft);
+  }
+
+  reset(id, draft) {
     for (const image of this.records.get(id).images) URL.revokeObjectURL(image.url);
     for (const image of draft?.images ?? []) image.url = URL.createObjectURL(image.file);
     this.records.set(id, draft ? { ...draft, revision: revision(draft) } : fresh());
@@ -83,14 +89,19 @@ export class AskDrafts {
 
   save(id, changes) {
     const draft = this.records.get(id);
-    const expected = draft.revision;
     Object.assign(draft, changes, { revision: crypto.getRandomValues(new Uint32Array(4)).join("-") });
-    this.write([this.scope, id], draft, expected);
+    const latest = draft.revision;
+    // A superseded paste can exhaust quota and delay the replacement past page unload.
+    queueMicrotask(() => {
+      if (this.records.get(id).revision === latest) this.write([this.scope, id], draft);
+    });
   }
 
-  write(key, value, expected) {
+  write(key, value) {
+    const id = key === "mode" ? null : key[1];
+    const written = revision(value);
     const failed = () => {
-      if (Array.isArray(key)) this.unsaved.add(key[1]);
+      this.unsaved.add(id);
       if (this.unavailable) return;
       this.unavailable = true;
       this.notify();
@@ -99,30 +110,43 @@ export class AskDrafts {
       const transaction = this.db.transaction("drafts", "readwrite");
       const store = transaction.objectStore("drafts");
       let superseded = false;
-      if (key !== "mode") {
+      if (id !== null) {
         const request = store.get(key);
         request.onsuccess = () => {
-          if (revision(request.result) === expected) return;
+          // The previous write may still have been pending when this transaction was queued.
+          if (revision(request.result) === (this.committed.get(id) ?? null)) return;
           superseded = value === null;
           transaction.abort();
-          if (superseded && this.records.get(key[1]).revision === null) this.replace(key[1], request.result);
+          if (superseded && this.records.get(id).revision === null) this.replace(id, request.result);
         };
       }
       // Queue input immediately: a reload can interrupt a read callback before it queues the write.
       if (value === null) store.delete(key);
       else store.put(value, key);
       return new Promise(resolve => {
-        transaction.oncomplete = resolve;
-        transaction.onabort = () => { if (!superseded) failed(); resolve(); };
+        const saved = () => {
+          if (this.unsaved.delete(id) && !this.unsaved.size) {
+            this.unavailable = false;
+            this.notify();
+          }
+          resolve();
+        };
+        transaction.oncomplete = () => {
+          if (id !== null) this.committed.set(id, written);
+          saved();
+        };
+        transaction.onabort = () => {
+          if (superseded) saved();
+          else { failed(); resolve(); }
+        };
       });
     } catch { failed(); }
   }
 
   async clear(id, expected) {
     if (expected === null || this.records.get(id).revision !== expected) return;
-    this.replace(id);
-    this.unsaved.delete(id);
-    await this.write([this.scope, id], null, expected);
+    this.reset(id);
+    await this.write([this.scope, id], null);
   }
 
   unsent(id) {

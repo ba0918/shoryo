@@ -382,9 +382,82 @@ test("sending answers discards unsent asks only after success",async ({page,cont
   expect(events.some(e=>e.kind==="ask")).toBe(false);
 });
 
-test("running out of storage while editing warns without losing the selected comment", async ({page,context}) => {
-  const browser = await context.newCDPSession(page);
-  await browser.send("Storage.overrideQuotaForOrigin", { origin: new URL(page.url()).origin, quotaSize: 128 * 1024 });
+async function limitStorage(page) {
+  const browser = await page.context().newCDPSession(page);
+  const origin = new URL(page.url()).origin;
+  await browser.send("Storage.overrideQuotaForOrigin", { origin, quotaSize: 128 * 1024 });
+  return () => browser.send("Storage.overrideQuotaForOrigin", { origin });
+}
+
+test("a successful ask after quota failure clears the previous saved text", async ({page}) => {
+  await limitStorage(page);
+  await field(page).fill("previous");
+  await page.reload();
+  await expect(field(page)).toHaveValue("previous");
+  await field(page).fill("large question ".repeat(20000));
+  await expect(page.locator(".ask-box:visible").getByRole("status")).toBeVisible();
+  await field(page).press("Enter");
+  await expect(page.locator(".exchange")).toBeVisible();
+  await expect(field(page)).toHaveValue("");
+  await page.reload();
+  await expect(field(page)).toHaveValue("");
+});
+
+test("an edit queued immediately behind an oversized paste is saved", async ({page,context,shoryo}) => {
+  await limitStorage(page);
+  await field(page).fill("previous");
+  await field(page).evaluate(async input => {
+    for (const text of ["large paste ".repeat(30000), "shorter"]) {
+      input.value = text;
+      input.dispatchEvent(new Event("input",{bubbles:true}));
+      await Promise.resolve();
+    }
+  });
+  const reader = await context.newPage();
+  await reader.goto(shoryo.url);
+  await expect(field(reader)).toHaveValue("shorter");
+  await field(page).evaluate(input => {
+    for (const text of ["large paste ".repeat(30000), "final"]) {
+      input.value = text;
+      input.dispatchEvent(new Event("input",{bubbles:true}));
+    }
+  });
+  await page.reload();
+  await expect(field(page)).toHaveValue("final");
+});
+
+test("sending after quota failure preserves a concurrent replacement", async ({page,context,shoryo}) => {
+  const restore = await limitStorage(page);
+  await field(page).fill("previous");
+  const writer = await context.newPage();
+  await writer.goto(shoryo.url);
+  await expect(field(writer)).toHaveValue("previous");
+  await field(page).fill("large question ".repeat(20000));
+  await expect(page.locator(".ask-box:visible").getByRole("status")).toBeVisible();
+  await restore();
+  await field(writer).fill("replacement");
+  await field(page).press("Enter");
+  await expect(page.locator(".exchange")).toBeVisible();
+  await expect(field(page)).toHaveValue("replacement");
+  await page.reload();
+  await expect(field(page)).toHaveValue("replacement");
+});
+
+test("saving resumes after quota is restored", async ({page}) => {
+  const restore = await limitStorage(page);
+  await field(page).fill("previous");
+  await field(page).fill("large question ".repeat(20000));
+  const warning = page.locator(".ask-box:visible").getByRole("status");
+  await expect(warning).toBeVisible();
+  await restore();
+  await field(page).fill("recovered");
+  await expect(warning).not.toBeVisible();
+  await page.reload();
+  await expect(field(page)).toHaveValue("recovered");
+});
+
+test("running out of storage while editing warns without losing the selected comment", async ({page}) => {
+  await limitStorage(page);
   await field(page).fill("in memory");
   await attach(page);
   await preview(page,"A").click();
@@ -399,7 +472,7 @@ test("running out of storage while editing warns without losing the selected com
   await page.keyboard.type("more");
   await expect(page.locator("#note")).toHaveValue(comment + "more");
   await page.locator("#cancel").click();
-  await expect(page.locator(".ask-box:visible").getByRole("status")).toBeVisible();
+  await expect(page.locator(".ask-box:visible").getByRole("status")).not.toBeVisible();
   await expect(field(page)).toHaveValue("in memory");
   await expect(preview(page,"A")).toBeVisible();
 });
