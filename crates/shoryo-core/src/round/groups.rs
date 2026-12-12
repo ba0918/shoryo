@@ -3,6 +3,15 @@ use std::collections::{HashMap, HashSet};
 use crate::{Classification, RoundInput, RoundRefusal, Topic};
 
 impl Topic {
+    pub(crate) fn validate_classifications(&self) -> Result<(), RoundRefusal> {
+        let mut questions = HashSet::new();
+        for round in &self.rounds {
+            questions.extend(round.questions.iter().map(|q| &q.id));
+            round.classification.validate(&questions)?;
+        }
+        Ok(())
+    }
+
     pub(super) fn classify(&self, input: &RoundInput) -> Result<Classification, RoundRefusal> {
         let mut next = self
             .current_round()
@@ -16,9 +25,6 @@ impl Topic {
             .collect();
         let mut changed = HashSet::new();
         for group in &input.groups {
-            if group.id.0.trim().is_empty() || group.title.trim().is_empty() {
-                return Err(RoundRefusal::BlankGroup);
-            }
             if !changed.insert(&group.id) {
                 return Err(RoundRefusal::DuplicateGroup(group.id.clone()));
             }
@@ -30,8 +36,45 @@ impl Topic {
             }
         }
 
+        let mut questions: HashSet<_> = self
+            .rounds
+            .iter()
+            .flat_map(|r| &r.questions)
+            .map(|q| &q.id)
+            .collect();
+        if let Some(id) = input
+            .question_groups
+            .keys()
+            .find(|id| !questions.contains(id))
+        {
+            return Err(RoundRefusal::UnknownPastQuestion(id.clone()));
+        }
+        questions.extend(input.questions.iter().map(|q| &q.id));
+        let new = input
+            .questions
+            .iter()
+            .filter_map(|q| Some((&q.id, q.group.as_ref()?)));
+        for (question, group) in input.question_groups.iter().chain(new) {
+            next.question_groups.insert(question.clone(), group.clone());
+        }
+        next.validate(&questions)?;
+        Ok(next)
+    }
+}
+
+impl Classification {
+    fn validate(&self, questions: &HashSet<&crate::QuestionId>) -> Result<(), RoundRefusal> {
+        let mut parents = HashMap::new();
+        for group in &self.groups {
+            if group.id.0.trim().is_empty() || group.title.trim().is_empty() {
+                return Err(RoundRefusal::BlankGroup);
+            }
+            if parents.insert(&group.id, group.parent.as_ref()).is_some() {
+                return Err(RoundRefusal::DuplicateGroup(group.id.clone()));
+            }
+        }
         let mut checked = HashSet::new();
-        for group in &next.groups {
+        for group in &self.groups {
             let mut path = HashSet::new();
             let mut current = Some(&group.id);
             while let Some(id) = current {
@@ -41,32 +84,20 @@ impl Topic {
                 if !path.insert(id) {
                     return Err(RoundRefusal::GroupCycle(id.clone()));
                 }
-                let i = positions
+                current = *parents
                     .get(id)
                     .ok_or_else(|| RoundRefusal::UnknownGroup(id.clone()))?;
-                current = next.groups[*i].parent.as_ref();
             }
             checked.extend(path);
         }
-        let past: HashSet<_> = self
-            .rounds
-            .iter()
-            .flat_map(|r| &r.questions)
-            .map(|q| &q.id)
-            .collect();
-        if let Some(id) = input.question_groups.keys().find(|id| !past.contains(id)) {
-            return Err(RoundRefusal::UnknownPastQuestion(id.clone()));
-        }
-        let new = input
-            .questions
-            .iter()
-            .filter_map(|q| Some((&q.id, q.group.as_ref()?)));
-        for (question, group) in input.question_groups.iter().chain(new) {
-            if !positions.contains_key(group) {
+        for (question, group) in &self.question_groups {
+            if !questions.contains(question) {
+                return Err(RoundRefusal::UnknownPastQuestion(question.clone()));
+            }
+            if !parents.contains_key(group) {
                 return Err(RoundRefusal::UnknownGroup(group.clone()));
             }
-            next.question_groups.insert(question.clone(), group.clone());
         }
-        Ok(next)
+        Ok(())
     }
 }

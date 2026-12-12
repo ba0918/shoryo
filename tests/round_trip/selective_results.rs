@@ -2,6 +2,41 @@ use serde_json::{Value, json};
 
 use crate::harness::{Env, Server, first_round, text};
 
+#[test]
+fn invalid_stored_classification_blocks_start_and_results_without_rewriting_the_topic() {
+    let env = Env::new();
+    drop(recorded_topic(&env));
+    let file = env.state_file("records");
+    let mut stored: Value = serde_json::from_slice(&std::fs::read(&file).unwrap()).unwrap();
+    for round in stored["rounds"].as_array_mut().unwrap() {
+        round.as_object_mut().unwrap().remove("groups");
+        round.as_object_mut().unwrap().remove("question_groups");
+    }
+    std::fs::write(&file, stored.to_string()).unwrap();
+    assert_eq!(env.result("records", &["--current"])["groups"], json!([]));
+    for change in [
+        json!({"groups":[{"id":"a","title":"A","parent":"missing"}]}),
+        json!({"groups":[{"id":"a","title":"A","parent":"b"},{"id":"b","title":"B","parent":"a"}]}),
+        json!({"question_groups":{"q1":"missing"}}),
+        json!({"groups":[{"id":"a","title":"A"}],"question_groups":{"missing":"a"}}),
+        json!({"groups":[{"id":"a","title":"A"},{"id":"a","title":"B"}]}),
+        json!({"groups":[{"id":"a","title":" "}]}),
+    ] {
+        let mut invalid = stored.clone();
+        invalid["rounds"][0]
+            .as_object_mut()
+            .unwrap()
+            .extend(change.as_object().unwrap().clone());
+        let bytes = invalid.to_string();
+        std::fs::write(&file, &bytes).unwrap();
+        let result = env.run(&["result", "records", "--current"], "");
+        assert!(!result.status.success(), "{change}");
+        assert!(!result.stderr.is_empty());
+        assert!(env.try_start("records", &[]).is_err(), "{change}");
+        assert_eq!(std::fs::read_to_string(&file).unwrap(), bytes);
+    }
+}
+
 fn recorded_topic(env: &Env) -> Server {
     let server = env.start("records", &[]);
     let mut first: Value = serde_json::from_str(&first_round()).expect("the round fixture is JSON");
