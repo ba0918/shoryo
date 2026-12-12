@@ -3,6 +3,8 @@
 // carries the person's actions to the server. No region talks to another; everything
 // passes through here.
 import { h, focusSelector } from "./dom.js";
+import { AskDrafts, upload } from "./ask-drafts.js";
+import { imageDialog } from "./components/image-dialog.js";
 import { knows, translator } from "./strings.js";
 import { CurrentRound } from "./components/current-round.js";
 import { DialogLayer } from "./components/dialog.js";
@@ -67,6 +69,7 @@ let arrivalFrame = null;
 let toastTimer = null;
 let waitTimer = null;
 let view = null;
+let drafts = null;
 /// Where the focus was when the open dialog opened, so closing it can return there.
 let dialogOpener = null;
 let pendingExplanationFocus = null;
@@ -88,6 +91,7 @@ const decisions = new DecisionsTab(emit);
 const ended = h("p", { class: "ended", "data-ended": true, hidden: true });
 const map = new MapTab(emit);
 const dialogs = new DialogLayer(emit, {
+  image: imageDialog,
   part: ({ part, identity, lang }) => ({
     label: part.title ?? part.language,
     attrs: { "data-reading-part": part.type },
@@ -153,6 +157,13 @@ function render() {
   ended.hidden = !view.topic.ended;
   ended.textContent = t("screen.ended");
   const round = currentRoundData(shown, ui.landed);
+  for (const question of round?.questions ?? []) {
+    if (question.locked || !drafts) continue;
+    const draft = drafts.records.get(question.id);
+    question.askDraft = { get text() { return draft.text; }, get follows() { return draft.follows; },
+      images: draft.images, busy: drafts.busy.has(question.id),
+      error: drafts.errors.get(question.id), unavailable: drafts.unavailable };
+  }
   current.update(round, lang, ui.selected, ui.chatOpen);
   if (ui.tab !== "current" || !current.el.querySelector(".focus-entry:not([hidden]) .chat-pane:not([hidden])")) {
     current.el.classList.remove("reading-chat", "wide-chat");
@@ -285,7 +296,7 @@ function holdFocusInDialog(open) {
   for (const part of document.body.children) part.inert = open && part !== dialogs.el;
   if (open && !wasOpen) {
     dialogOpener = focusKey(document.activeElement);
-    (dialogs.el.querySelector("[data-explanation-viewer]") ?? dialogs.el.querySelector("button, [href], input, select, textarea, [tabindex]"))?.focus();
+    (dialogs.el.querySelector("[data-explanation-viewer], #screen") ?? dialogs.el.querySelector("button, [href], input, select, textarea, [tabindex]"))?.focus();
   } else if (!open && wasOpen) {
     const opener = dialogOpener;
     dialogOpener = null;
@@ -311,6 +322,7 @@ function focusKey(element) {
 
 function dialogData(shown) {
   const dialog = ui.dialog;
+  if (dialog?.kind === "image") return dialog;
   if (dialog?.kind === "part") return { kind: "part", data: { ...dialog, lang: shown.lang }, lang: shown.lang };
   if (dialog?.kind === "explanation") return { kind: "explanation", data: { part: dialog.part, identity: dialog.identity, lang: shown.lang }, lang: shown.lang };
   if (dialog?.kind === "decision") {
@@ -390,7 +402,19 @@ function enqueue(op) {
 }
 
 async function operate(op) {
-  const response = await fetch("./api/op", { method: "POST", body: JSON.stringify(op) });
+  if (!["submit", "ask"].includes(op.op)) return requestOperation(op);
+  // The live view can arrive before the POST response. Publish the receipt only
+  // after the corresponding local draft deletion has committed.
+  const pending = requestOperation(op);
+  receiving = receiving.then(() => pending.catch(() => false));
+  return pending;
+}
+
+async function requestOperation(op) {
+  const { images, ...operation } = op;
+  const body = images?.length ? { question: op.question, follows: op.follows, text: op.text,
+    images: await Promise.all(images.map(upload)) } : operation;
+  const response = await fetch(images?.length ? "./api/ask" : "./api/op", { method: "POST", body: JSON.stringify(body) });
   if (!response.ok) {
     const body = await response.json().catch(() => ({}));
     ui.error = refusalError(body) ?? { key: "screen.refused", vars: { status: response.status } };
@@ -406,6 +430,10 @@ async function operate(op) {
     return false;
   } else {
     ui.error = null;
+    if (op.op === "submit" && drafts?.round === op.round) {
+      await Promise.all([...drafts.records.keys()].map(id => drafts.clear(id)));
+    }
+    if (op.op === "ask") await drafts.clear(op.question);
     accept(await response.json());
   }
   render();
@@ -413,7 +441,34 @@ async function operate(op) {
 }
 
 function frozenConfirmation() {
-  return { kind: "confirm-send", data: structuredClone(confirmData({ ...view, lang: ui.config.language })), expected: structuredClone(view.expected_answers) };
+  const data = structuredClone(confirmData({ ...view, lang: ui.config.language }));
+  data.unsent = view.topic.rounds.at(-1).questions.filter(q => drafts?.unsent(q.id)).map(({ id, text }) => ({ id, text }));
+  return { kind: "confirm-send", data, expected: structuredClone(view.expected_answers) };
+}
+
+async function sendAsk(id) {
+  const owner = drafts;
+  if (owner.busy.has(id) || !owner.unsent(id)) return false;
+  const { text, follows, images } = owner.records.get(id);
+  owner.busy.add(id);
+  owner.errors.delete(id);
+  render();
+  const sent = await questionOperation({ op: "ask", question: id, text, follows, images });
+  owner.busy.delete(id);
+  if (!sent) {
+    const t = translator(ui.config.language);
+    const reason = ui.error?.text ?? t(ui.error?.key ?? "image.failed", ui.error?.vars);
+    owner.errors.set(id, `${images.map(i => i.label).join(", ") || id}: ${reason}`);
+  }
+  render();
+  return sent;
+}
+
+function openEditor(id, edit) {
+  const image = drafts.records.get(id).images.find(i => i.label === edit.label);
+  drafts.edit(id, edit, drafts.mode);
+  ui.dialog = { kind: "image", data: { id, images: [image], edit: structuredClone(edit), mode: drafts.mode,
+    lang: ui.config.language, unavailable: drafts.unavailable } };
 }
 
 let actions = Promise.resolve(true);
@@ -615,8 +670,37 @@ function handle(event) {
       if (!event.held) queueMicrotask(() => { expireToasts(); render(); });
       return;
     }
+    case "ask-change":
+      drafts.save(event.id, event.changes);
+      return;
+    case "attach":
+      return drafts.attach(event.id, event.files, translator(ui.config.language));
+    case "remove-image":
+      drafts.remove(event.id, event.label);
+      break;
+    case "send-ask":
+      return sendAsk(event.id);
+    case "edit-image":
+      openEditor(event.id, { label: event.image.label, annotations: event.image.annotations,
+        next: event.image.next, selected: event.number, tool: "point", history: [] });
+      break;
+    case "view-image":
+      ui.dialog = { kind: "image", data: { images: event.images, index: event.index, lang: ui.config.language } };
+      break;
+    case "editing":
+      drafts.edit(event.id, event.edit, event.mode);
+      return;
+    case "finish-image":
+      drafts.finish(event.id, true);
+      ui.dialog = null;
+      toggleChat(true);
+      return;
+    case "return-draft":
+      ui.dialog = null;
+      selectQuestion(event.id);
+      toggleChat(true);
+      return;
     case "op":
-      if (event.op.op === "ask") return questionOperation(event.op);
       return answerOperation(event.op);
     case "save-draft":
       return enqueue(event.op);
@@ -720,6 +804,12 @@ function handle(event) {
       enqueue({ op: "request_review", decision: event.decision });
       break;
     case "close-dialog":
+      if (ui.dialog?.kind === "image" && ui.dialog.data.edit) {
+        drafts.finish(ui.dialog.data.id, false);
+        ui.dialog = null;
+        toggleChat(true);
+        return;
+      }
       ui.dialog = null;
       break;
     // A link opens in another tab and leaves this screen as it is, so no place is remembered for Back.
@@ -743,9 +833,26 @@ document.addEventListener("keydown", (event) => {
   else if (current.el.classList.contains("reading-chat")) current.resizeChat("return-chat");
 });
 
-loadConfig();
+await loadConfig();
 const stream = new EventSource("./api/events");
+let receiving = Promise.resolve();
 stream.addEventListener("view", (message) => {
-  accept(JSON.parse(message.data));
-  render();
+  receiving = receiving.then(async () => {
+    const next = JSON.parse(message.data);
+    const round = next.topic.rounds.at(-1);
+    if (round && !round.submitted && round.number !== drafts?.round) {
+      const owner = new AskDrafts(next.topic, round, render);
+      await owner.restore();
+      drafts = owner;
+      for (const [id, draft] of owner.records) {
+        if (!draft.edit) continue;
+        ui.selected = id;
+        ui.chatOpen = true;
+        openEditor(id, draft.edit);
+        break;
+      }
+    }
+    accept(next);
+    render();
+  });
 });

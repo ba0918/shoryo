@@ -1,0 +1,325 @@
+import { test, expect } from "./fixtures.js";
+import { twoRounds } from "./rounds.js";
+import { action, card, storedTopic, tab } from "./screen.js";
+
+async function file(page, format = "png", width = 600, height = 360) {
+  const mimeType = `image/${format}`;
+  const data = await page.evaluate(({ width, height, mimeType }) => {
+    const canvas = document.createElement("canvas");
+    canvas.width = width;
+    canvas.height = height;
+    return canvas.toDataURL(mimeType).split(",")[1];
+  }, { width, height, mimeType });
+  return { name: `screen.${format}`, mimeType, buffer: Buffer.from(data, "base64") };
+}
+
+const field = page => page.locator("[data-field=ask]:visible");
+const preview = (page, label) => page.locator(`.ask-box:visible [data-preview="${label}"]`);
+async function attach(page, ...files) {
+  await page.locator(".ask-box:visible input[type=file]").setInputFiles(files.length ? files : [await file(page)]);
+}
+async function draw(page, kind, x, y, endX = x, endY = y) {
+  await page.locator(`#${kind}`).click();
+  const r = await page.locator("#screen").boundingBox();
+  await page.mouse.move(r.x + r.width*x, r.y + r.height*y);
+  await page.mouse.down();
+  await page.mouse.move(r.x + r.width*endX, r.y + r.height*endY);
+  await page.mouse.up();
+  await expect(page.locator("#note")).toBeFocused();
+}
+
+test.beforeEach(async ({ page, shoryo }) => {
+  await twoRounds(shoryo);
+  await page.goto(shoryo.url);
+});
+
+test("paste, drop and select share four slots and allow an image-only follow-up", async ({ page, shoryo }) => {
+  let posts = 0;
+  page.on("request", req => { if (req.method() === "POST") posts++; });
+  await field(page).press("Enter");
+  for (const type of ["paste","drop"]) {
+    await field(page).evaluate(async (el, type) => {
+      const transfer = new DataTransfer();
+      const blob = await new Promise(resolve => document.createElement("canvas").toBlob(resolve));
+      transfer.items.add(new File([blob],"screen.png",{type:blob.type}));
+      el.dispatchEvent(type === "paste" ? new ClipboardEvent(type,{clipboardData:transfer,bubbles:true})
+        : new DragEvent(type,{dataTransfer:transfer,bubbles:true}));
+    },type);
+    await expect(preview(page,type === "paste" ? "A":"B")).toBeVisible();
+  }
+  await attach(page,await file(page,"jpeg"),await file(page,"webp"));
+  await expect(preview(page,"D")).toBeVisible();
+  await attach(page);
+  await expect(page.locator(".ask-box:visible [role=alert]")).toContainText("4");
+  await expect(preview(page,"E")).toHaveCount(0);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  expect(posts).toBe(0);
+  expect((await storedTopic(shoryo)).rounds.at(-1).asks).toEqual([]);
+  expect(await page.locator(".ask-box:visible .attachments").evaluate(el => el.scrollHeight > el.clientHeight)).toBe(true);
+  await field(page).press("Enter");
+  await expect(page.locator(".exchange [data-preview=D]")).toBeVisible();
+  const first = (await shoryo.wait()).find(e => e.kind === "ask");
+  expect(first.images.map(i => i.label)).toEqual(["A","B","C","D"]);
+  await shoryo.reply(first.ask,{text:"More?"});
+  await action(page,"follow-up").click();
+  await attach(page);
+  await expect(preview(page,"A")).toBeVisible();
+  await action(card(page,"q2"),"ask").click();
+  await expect(page.locator(".exchange [data-preview=A]")).toHaveCount(2);
+  expect((await shoryo.wait()).at(-1)).toMatchObject({text:"", follows:first.ask,images:[{label:"A"}]});
+});
+
+test("the browser rejects oversized, disguised and damaged files without losing earlier previews",async ({page})=>{
+  await attach(page,await file(page,"png",8192,1));
+  await expect(preview(page,"A")).toBeVisible();
+  const png = await file(page);
+  for (const [input,reason] of [
+    [await file(page,"png",8193,1),"8192"],
+    [{...png,mimeType:"image/jpeg"},"PNG"],
+    [{...png,buffer:png.buffer.subarray(0,45)},"image"],
+    [{...png,buffer:Buffer.alloc(10*1024*1024+1)},"10 MiB"],
+  ]) {
+    await attach(page,input);
+    await expect(page.locator(".ask-box:visible [role=alert]")).toContainText(reason);
+    await expect(preview(page,"A")).toBeVisible();
+    await expect(preview(page,"B")).toHaveCount(0);
+  }
+});
+
+test("numbers, selection and cancellation survive draft recovery", async ({ page, shoryo }) => {
+  await field(page).fill("画像Bの③");
+  await attach(page,await file(page),await file(page));
+  await preview(page,"B").click();
+  await draw(page,"point",.5,.5);
+  await page.locator("#note").fill("pin");
+  await page.locator("#side").click();
+  await expect(page.locator("#rail textarea")).toHaveValue("pin");
+  await draw(page,"rect",.8,.7,.2,.1);
+  expect(await page.locator(".pin.active").evaluate(el => parseFloat(el.style.left))).toBeCloseTo(20,0);
+  await draw(page,"arrow",.7,.3,.4,.6);
+  await page.locator("#note").fill("arrow");
+  await page.locator("#list button").nth(1).click();
+  await page.locator("#remove").click();
+  await page.locator("#undo").click();
+  await expect(page.locator(".pin")).toHaveCount(3);
+  await page.locator("#list button").nth(1).click();
+  await page.locator("#remove").click();
+  await page.locator("#done").click();
+  await page.locator("[data-delete-image=A]").click();
+  await attach(page);
+  await expect(preview(page,"C")).toBeVisible();
+  await page.locator("[data-mark-link=B-3]").click();
+  await expect(page.locator("#rail textarea")).toHaveValue("arrow");
+  await page.locator("#note").fill("editing");
+  await page.reload();
+  await expect(page.locator("#note")).toHaveValue("editing");
+  await page.locator("#cancel").click();
+  await expect(field(page)).toHaveValue("画像Bの③");
+  await expect(page.locator("[data-mark-link=B-3]")).toContainText("arrow");
+  await preview(page,"B").click();
+  await draw(page,"point",.8,.85);
+  await expect(page.locator("#num")).toHaveText("4");
+  await page.locator("#done").click();
+  await field(page).press("Enter");
+  await expect(page.locator(".exchange [data-preview=C]")).toBeVisible();
+  const ask = (await shoryo.wait()).at(-1);
+  expect(ask.images[0].annotations).toEqual([{kind:"pin",number:1,comment:"pin"},{kind:"arrow",number:3,comment:"arrow"},{kind:"pin",number:4,comment:""}]);
+  expect(ask.text).toBe("画像Bの③");
+});
+
+test("zoom anchors the pointer and sends a mark at the same source pixel after panning", async ({ page }) => {
+  await attach(page);
+  await preview(page,"A").click();
+  const canvas = page.locator("#screen");
+  const r = await canvas.boundingBox();
+  const x = r.x+r.width*.4, y = r.y+r.height*.35;
+  await canvas.dispatchEvent("wheel",{clientX:x,clientY:y,ctrlKey:true,deltaY:-100});
+  const enlarged = await canvas.boundingBox();
+  expect(enlarged.width).toBeGreaterThan(r.width);
+  expect((x-enlarged.x)/enlarged.width).toBeCloseTo(.4);
+  await canvas.dispatchEvent("wheel",{deltaY:100});
+  expect(await canvas.boundingBox()).toEqual(enlarged);
+  await canvas.dispatchEvent("wheel",{clientX:x,clientY:y,metaKey:true,deltaY:100});
+  await expect(page.locator("#zoom")).toHaveText("100%");
+  await page.locator("#minus").click();
+  await expect(page.locator("#zoom")).toHaveText("80%");
+  await page.locator("#plus").click();
+  await canvas.dispatchEvent("wheel",{clientX:x,clientY:y,ctrlKey:true,deltaY:-100});
+  await page.locator("#move").click();
+  await page.mouse.move(x,y);
+  await page.mouse.down();
+  await page.mouse.move(x+30,y+25);
+  await page.mouse.up();
+  await page.locator("#point").click();
+  await page.mouse.click(x+30,y+25);
+  const note = page.locator("#note");
+  await note.fill("line\n".repeat(30));
+  await note.evaluate(el => { el.scrollTop = 0; });
+  await note.hover();
+  await page.mouse.wheel(0,100);
+  await expect.poll(() => note.evaluate(el => el.scrollTop)).toBeGreaterThan(0);
+  await expect(page.locator("#zoom")).toHaveText("125%");
+  await page.locator("#whole").click();
+  await expect(page.locator("#zoom")).toHaveText("100%");
+  await page.locator("#done").click();
+  await field(page).press("Enter");
+  const img = page.locator(".exchange img");
+  await expect(img).toBeVisible();
+  expect(await img.evaluate(async img => {
+    await img.decode();
+    const c = document.createElement("canvas");
+    c.width = 600; c.height = 360;
+    const ctx = c.getContext("2d");
+    ctx.drawImage(img,0,0);
+    return [...ctx.getImageData(247,126,1,1).data];
+  })).toEqual([213,52,57,255]);
+});
+
+test("keyboard drawing, undo and moving; read-only history stays within the ask", async ({ page,shoryo }) => {
+  await attach(page,await file(page),await file(page));
+  await preview(page,"A").press("Enter");
+  await page.locator("#plus").press("Enter");
+  await page.locator("#move").press("Enter");
+  const canvas = page.locator("#screen");
+  const before = await canvas.boundingBox();
+  await canvas.press("ArrowRight");
+  expect((await canvas.boundingBox()).x).not.toBe(before.x);
+  for (const tool of ["point","rect","arrow"]) {
+    await page.locator(`#${tool}`).press("Enter");
+    await canvas.press("ArrowRight");
+    await canvas.press("Enter");
+    if(tool!=="point"){
+      await canvas.press("Shift+ArrowRight");
+      await canvas.press("Shift+ArrowDown");
+      await canvas.press("Enter");
+    }
+    await expect(page.locator("#note")).toBeFocused();
+    await page.locator("#note").press("Escape");
+  }
+  await page.locator("#undo").press("Enter");
+  await expect(page.locator(".pin")).toHaveCount(2);
+  await page.locator("#done").press("Enter");
+  await field(page).press("Enter");
+  await expect(page.locator(".exchange [data-preview=A]")).toBeVisible();
+  await attach(page);
+  await expect(preview(page, "A")).toBeVisible();
+  await field(page).press("Enter");
+  await expect(page.locator(".exchange [data-preview=A]")).toHaveCount(2);
+  for(const past of [false,true]){
+    if(past){
+      await shoryo.submit();
+      await shoryo.round({subject:"Next",questions:[]});
+      await shoryo.restart();
+      await page.goto(shoryo.url);
+      await tab(page,"past").click();
+      await action(page.locator('[data-round-choice="2"]'),"choose-round").click();
+    }
+    const opener=page.locator(".exchange:visible [data-preview=A]").first();
+    await opener.click();
+    await expect(page.locator("#done")).toHaveCount(0);
+    await page.locator("#plus").click();
+    const zoom=await page.locator("#zoom").textContent();
+    const marked = await page.locator("#screen").evaluate(el => el.toDataURL());
+    await page.locator("#toggle-marks").click();
+    await expect(page.locator("#toggle-marks")).toHaveAttribute("aria-pressed","false");
+    await expect.poll(() => page.locator("#screen").evaluate(el => el.width > 0 && el.toDataURL())).not.toBe(marked);
+    await expect(page.locator("#screen")).toHaveAttribute("width", "600");
+    expect(await page.locator("#screen").evaluate(el => el.getContext("2d").getImageData(302,180,1,1).data[3])).toBe(0);
+    await page.locator("#next-image").click();
+    await expect(page.locator("#next-image")).toBeDisabled();
+    await expect(page.locator("#zoom")).toHaveText(zoom);
+    await page.locator("#prev-image").click();
+    await expect(page.locator("#prev-image")).toBeDisabled();
+    await page.keyboard.press("Escape");
+    await expect(opener).toBeFocused();
+  }
+});
+
+test("a failed attachment or send preserves the draft only on its question",async ({page,context,shoryo})=>{
+  await field(page).fill("keep");
+  await attach(page);
+  await expect(preview(page,"A")).toBeVisible();
+  await attach(page,{name:"bad.png",mimeType:"image/png",buffer:Buffer.from("bad")});
+  await expect(page.locator(".ask-box:visible [role=alert]")).toContainText("bad.png");
+  await page.locator("[data-select-question=q4]").click();
+  await expect(preview(page,"A")).toHaveCount(0);
+  await expect(field(page)).toHaveValue("");
+  await page.locator("[data-select-question=q2]").click();
+  await context.setOffline(true);
+  await field(page).press("Enter");
+  await expect(page.locator(".ask-box:visible [role=alert]")).toContainText("A");
+  await context.setOffline(false);
+  await page.reload();
+  await expect(field(page)).toHaveValue("keep");
+  await expect(preview(page,"A")).toBeVisible();
+  await field(page).press("Enter");
+  await expect(page.locator(".exchange [data-preview=A]")).toBeVisible();
+  await page.reload();
+  await expect(field(page)).toHaveValue("");
+  await expect(preview(page,"A")).toHaveCount(0);
+  expect((await shoryo.wait()).filter(e=>e.kind==="ask")).toHaveLength(1);
+});
+
+test("sending answers discards unsent asks only after success",async ({page,context,shoryo})=>{
+  await field(page).fill("private draft");
+  await attach(page);
+  await expect(preview(page,"A")).toBeVisible();
+  for(const question of (await storedTopic(shoryo)).rounds.at(-1).questions)
+    await shoryo.op({op:"stamp",question:question.id,stamped:true});
+  await page.locator("[data-select-question=q4]").click();
+  await action(page,"send").click();
+  await page.locator("[data-return-draft=q2]").click();
+  await expect(field(page)).toBeFocused();
+  await action(page,"send").click();
+  await context.setOffline(true);
+  const failed = page.waitForEvent("requestfailed", req => req.url().endsWith("/api/op"));
+  await action(page,"confirm-send").click();
+  await failed;
+  await expect(page.locator("[data-return-draft]")).toHaveCount(0);
+  await context.setOffline(false);
+  await page.reload();
+  await expect(preview(page,"A")).toBeVisible();
+  await action(page,"send").click();
+  await action(page,"confirm-send").click();
+  await expect(field(page)).toHaveCount(0);
+  await page.reload();
+  await expect(action(page,"send")).toBeDisabled();
+  const events=await shoryo.wait();
+  expect(events.at(-1).kind).toBe("submitted");
+  expect(JSON.stringify(events)).not.toContain("private draft");
+  expect(events.some(e=>e.kind==="ask")).toBe(false);
+});
+
+test("when storage is unavailable editing still works and warns about reload", async ({page}) => {
+  await field(page).waitFor();
+  const url = page.url();
+  await page.goto(`${url}style.css`);
+  await page.evaluate(() => new Promise((resolve, reject) => {
+    const request = indexedDB.open("shoryo-asks", 2);
+    request.onsuccess = () => { request.result.close(); resolve(); };
+    request.onerror = reject;
+  }));
+  await page.goto(url);
+  await field(page).fill("in memory");
+  await attach(page);
+  await preview(page,"A").click();
+  await expect(page.getByRole("dialog")).toContainText("reload");
+  await page.locator("#cancel").click();
+  await expect(field(page)).toHaveValue("in memory");
+  await expect(preview(page,"A")).toBeVisible();
+});
+
+test("drafts are scoped by repository, topic and round; labels continue beyond Z", async ({page}) => {
+  await field(page).waitFor();
+  expect(await page.evaluate(async () => {
+    const { AskDrafts, imageLabel } = await import("./ask-drafts.js");
+    const owner = async (repository, name, number) => {
+      const drafts = new AskDrafts({ repository, name }, { number, questions:[{id:"q"}] }, () => {});
+      await drafts.restore();
+      return drafts;
+    };
+    (await owner("r","a",1)).save("q",{text:"private"});
+    const others = await Promise.all([owner("r","b",1),owner("s","a",1),owner("r","a",2)]);
+    return [others.map(o => o.unsent("q")), [25,26,27].map(imageLabel)];
+  })).toEqual([[false,false,false],["Z","AA","AB"]]);
+});

@@ -117,12 +117,7 @@ export class Component {
   redraw() {
     const active = document.activeElement;
     const focused = focusSelector(active, this.el);
-    const drafts = [...this.el.querySelectorAll?.('textarea[data-field="ask"]') ?? []];
     const next = this.draw(this.data);
-    for (const field of drafts) {
-      const replacement = next.querySelector(focusSelector(field, this.el));
-      if (replacement) replacement.value = field.value;
-    }
     const replacement = focused ? next.querySelector(focused) : null;
     if (replacement && textField(active)) {
       // Replacing and refocusing the editor interrupts the browser's input-method conversion.

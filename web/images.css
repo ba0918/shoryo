@@ -1,0 +1,67 @@
+.chat-pane .ask-box { min-height: 0; overflow: auto; flex: 0 1 auto; }
+.ask-box [role=alert], .ask-box [role=status] { color: var(--danger); overflow-wrap:anywhere; }
+.ask-actions, .attachment { display:flex; align-items:center; gap:8px; }
+.ask-actions span { font-size: .76rem; color:var(--muted); }
+.ask-actions .send-ask { position:static; margin-left:auto; flex:none; }
+.ask-box .free-ask textarea { padding-right: .6rem; }
+.ask-box .attachments { max-height:min(28dvh, 240px); overflow:auto; overscroll-behavior:contain; }
+.attachment { align-items:flex-start; border-bottom:1px solid var(--line); padding:6px 0; }
+.attachment button { font-size:.87rem; border:none; border-radius:6px; padding:3px; background:transparent; overflow-wrap:anywhere; text-align:left; white-space:pre-wrap; }
+.attachment button:hover { background:var(--accent-soft); }
+.attachment [data-preview] { width:36%; max-width:160px; flex:none; font-weight:bold; }
+.attachment > div { flex:1; min-width:0; display:grid; }
+.attachment img,.attachment canvas { display:block; width:100%; max-height:110px; object-fit:contain; }
+.attachment [data-delete-image] { font-size:18px; color:var(--danger); }
+.unsent-asks { display:grid; gap:6px; color:var(--warn); }
+@media(max-height:650px) {
+  .ask-box .attachments { max-height:30dvh; }
+  .thread:has(.ask-box .attachments) .chat-empty { display:none; }
+  .attachment { padding:3px 0; }
+  .attachment img,.attachment canvas { max-height:48px; }
+}
+
+.dialog-layer:has(#editor) { padding:0; }
+.dialog[data-images] { display:block; width:100%; max-height:100dvh; padding:0; border-radius:0; }
+.dialog[data-images] > .close { display:none; }
+#editor {
+  display:flex; flex-direction:column; height:100dvh;
+  background:var(--paper); color:var(--ink); font:15px/1.6 system-ui,sans-serif;
+  button,textarea { font:inherit; color:inherit; border:1px solid var(--line); background:var(--sheet); border-radius:8px; padding:7px 13px; }
+  button { cursor:pointer; font-size:14px; font-weight:600; }
+  button:hover,.on { background:var(--accent-soft); color:var(--accent); border-color:var(--accent); }
+  .primary { background:var(--accent); color:var(--accent-ink); border-color:var(--accent); }
+  small { color:var(--muted); }
+  textarea { resize:vertical; width:100%; display:block; min-height:0; }
+  textarea:focus { outline:2px solid #497ae2; }
+  header,footer,nav,.row { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+  header,footer,nav { padding:14px 20px; background:var(--sheet); border-bottom:1px solid var(--line); }
+  header strong { font-size:19px; }
+  small.tag { background:var(--accent-soft); color:var(--accent); border-radius:5px; padding:2px 8px; }
+  .push { margin-left:auto; }
+  #space { display:flex; flex:1; min-height:0; }
+  #stage { overflow:hidden; position:relative; flex:1; min-width:0; background:radial-gradient(#cbd6e4 .8px,transparent 1px) 0 0/16px 16px; }
+  #stage.fit { overflow:visible; }
+  #board { position:absolute; box-shadow:0 4px 24px #182d4820; background:white; touch-action:none; cursor:crosshair; }
+  canvas { display:block; width:100%; height:100%; }
+  #rail { width:300px; padding:18px; background:var(--sheet); overflow:auto; border-left:1px solid var(--line); }
+  #bubble { position:absolute; width:min(292px,96%); max-height:100%; overflow:auto; background:var(--sheet); padding:14px; border:1px solid #c2d1e7; border-radius:12px; box-shadow:0 8px 28px #182d4833; }
+  .pin,#num { background:#d53439; color:white; border:2px solid white; border-radius:50%; width:30px; height:30px; display:inline-grid; place-items:center; font:bold 15px system-ui; padding:0; flex:none; }
+  .pin { position:absolute; transform:translate(-50%,-50%); box-shadow:0 1px 5px #182d4855; }
+  .pin:hover,.active { outline:3px solid #204eb4; background:#bd212b; color:white; }
+  .entry { padding:10px 0; border-bottom:1px solid var(--line); }
+  .entry button { width:100%; text-align:left; overflow-wrap:anywhere; }
+  .danger { color:var(--danger); border:none; }
+  #note { margin:10px 0; }
+  footer { border-top:1px solid var(--line); }
+  #cursor { position:absolute; pointer-events:none; transform:translate(-50%,-50%); color:red; text-shadow:0 0 2px white; font:bold 25px monospace; }
+  @media(max-width:720px) {
+    #space { flex-direction:column; overflow:auto; }
+    #rail { width:100%; max-height:39%; padding:8px; }
+    header,nav,footer { padding:8px; gap:5px; }
+    button { padding:6px 8px; }
+    #hint { display:none; }
+    #stage { min-height:140px; }
+    #bubble { padding:8px; }
+    #note { margin:6px 0; }
+  }
+}

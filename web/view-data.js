@@ -279,6 +279,10 @@ function askData(ask, lang) {
   const replied = ask.state.status === "replied";
   return {
     id: ask.id,
+    images: (ask.images ?? []).map(({ label, annotations }, index) => ({
+      label, annotations, url: `./api/image/${ask.id}/${index}/marked`,
+      original: `./api/image/${ask.id}/${index}/original`,
+    })),
     text: ask.text,
     follows: ask.follows,
     status: ask.state.status,

@@ -2,7 +2,6 @@ mod composite;
 
 use super::{ApiError, ApiResult, Shared, parse};
 use axum::{
-    body::Bytes,
     extract::{Path, State},
     http::{StatusCode, header},
     response::IntoResponse,
@@ -16,7 +15,7 @@ use serde::Deserialize;
 use shoryo_core::{Annotation, AskId, AskImage, MarkKind, QuestionId};
 use std::{fs, io::Cursor, sync::Arc};
 
-pub(super) const MAX_BYTES: usize = 10 * 1024 * 1024;
+const MAX_BYTES: usize = 10 * 1024 * 1024;
 const CORRUPT: &str = "invalid or damaged image";
 const STATIC: &str = "only static PNG, JPEG and WebP images are supported";
 
@@ -107,14 +106,6 @@ fn invalid(reason: impl std::fmt::Display) -> ApiError {
 }
 fn failure(reason: impl std::fmt::Display) -> ApiError {
     ApiError::new(StatusCode::INTERNAL_SERVER_ERROR, reason)
-}
-
-pub(super) async fn check(Path(format): Path<String>, body: Bytes) -> ApiResult {
-    tokio::task::spawn_blocking(move || decode(&format, &body).map(drop))
-        .await
-        .map_err(failure)?
-        .map_err(invalid)?;
-    Ok(StatusCode::NO_CONTENT.into_response())
 }
 
 impl Upload {

@@ -4,6 +4,7 @@ import { h } from "../dom.js";
 import { explanation } from "./explanation.js";
 import { translator } from "../strings.js";
 import { shownExchanges } from "../view-data.js";
+import { attachments } from "./attachments.js";
 
 const SVG = "http://www.w3.org/2000/svg";
 
@@ -75,6 +76,7 @@ function exchange(ask, local, onLocal, t, question, emit, codeParts, diagramPart
         )
       : null,
     h("p", { class: "asked" }, h("span", { class: "speaker" }, t("thread.you")), h("span", { class: "asked-text" }, ask.text)),
+    attachments(ask.images, t, emit, { ask: ask.id }),
     reply(ask, local, onLocal, t, question, emit, codeParts, diagramParts),
   );
 }
@@ -116,7 +118,10 @@ function reply(ask, local, onLocal, t, question, emit, codeParts, diagramParts) 
         local.canAsk
           ? h(
               "button",
-              { type: "button", class: "link small", "data-action": "follow-up", "data-focus": `follow-up-${ask.id}`, onclick: () => onLocal({ follows: ask.id }) },
+            { type: "button", class: "link small", "data-action": "follow-up", "data-focus": `follow-up-${ask.id}`, onclick: () => {
+              emit({ type: "ask-change", id: question.id, changes: { follows: ask.id } });
+              onLocal({ open: true });
+            } },
               t("thread.follow-up"),
             )
           : null,
@@ -138,35 +143,43 @@ function sendIcon() {
 }
 
 function askBox(question, local, onLocal, emit, t) {
-  const following = question.asks.find((ask) => ask.id === local.follows);
-  const send = (from) => {
-    const input = from.closest(".ask-box").querySelector("textarea");
-    const text = input.value;
-    if (!text.trim()) return;
-    input.value = "";
-    emit({
-      type: "op",
-      op: { op: "ask", question: question.id, text, follows: local.follows ?? null },
-    });
-    onLocal({ follows: null, open: true });
+  const { id, askDraft: draft } = question;
+  const following = question.asks.find((ask) => ask.id === draft.follows);
+  const send = async () => {
+    if (await emit({ type: "send-ask", id })) onLocal({ open: true });
   };
+  const attach = (event, files) => {
+    if (!files?.length) return;
+    event.preventDefault();
+    emit({ type: "attach", id, files: [...files] });
+  };
+  const picker = h("input", { type: "file", multiple: true, hidden: true, accept: "image/png,image/jpeg,image/webp",
+    onchange: event => { attach(event, event.target.files); event.target.value = ""; } });
   // Enter sends and Shift+Enter starts a new line; Enter that confirms an input method's
   // conversion belongs to the input method.
   const input = h("textarea", {
     rows: 1,
     "data-field": "ask",
+    "data-sync-value": true,
+    value: draft.text,
+    readonly: draft.busy,
+    oninput: event => emit({ type: "ask-change", id, changes: { text: event.target.value } }),
     "aria-label": t("thread.ask-placeholder"),
     placeholder: following ? t("thread.follow-up-placeholder") : t("thread.ask-placeholder"),
     "data-focus": `ask-${question.id}`,
     onkeydown: (event) => {
       if (event.key !== "Enter" || event.shiftKey || event.isComposing || event.keyCode === 229) return;
       event.preventDefault();
-      send(event.currentTarget);
+      send();
     },
   });
   return h(
     "div",
-    { class: "ask-box" },
+    { class: "ask-box",
+      onpaste: event => attach(event, event.clipboardData.files),
+      ondragover: event => event.preventDefault(),
+      ondrop: event => { event.preventDefault(); attach(event, event.dataTransfer.files); },
+    },
     following
       ? h(
           "p",
@@ -175,7 +188,10 @@ function askBox(question, local, onLocal, emit, t) {
           h("span", { class: "following-text" }, following.excerpt ?? following.text),
           h(
             "button",
-            { type: "button", class: "link small", "data-action": "cancel-follow-up", "data-focus": `cancel-follow-up-${question.id}`, onclick: () => onLocal({ follows: null }) },
+            { type: "button", class: "link small", "data-action": "cancel-follow-up", "data-focus": `cancel-follow-up-${question.id}`, onclick: () => {
+              emit({ type: "ask-change", id, changes: { follows: null } });
+              onLocal({ open: true });
+            } },
             t("thread.cancel"),
           ),
         )
@@ -195,6 +211,7 @@ function askBox(question, local, onLocal, emit, t) {
             onclick: (event) => {
               const input = event.currentTarget.closest(".ask-box").querySelector("textarea");
               input.value += (input.value ? "\n" : "") + t(key);
+              input.dispatchEvent(new Event("input"));
               input.focus();
               input.setSelectionRange(input.value.length, input.value.length);
             },
@@ -203,22 +220,30 @@ function askBox(question, local, onLocal, emit, t) {
         ),
       ),
     )),
+    draft.unavailable ? h("div", { role: "status" }, t("image.unavailable")) : null,
+    draft.error ? h("div", { role: "alert" }, draft.error) : null,
+    attachments(draft.images, t, emit, { id, busy: draft.busy }),
+    h("div", { class: "free-ask" }, input),
     h(
       "div",
-      { class: "free-ask" },
-      input,
+      { class: "ask-actions" },
+      picker,
+      h("button", { class: "btn", "data-focus": `attach-${id}`, disabled: draft.busy,
+        title: t("image.hint"), onclick: () => picker.click() }, t("image.add")),
+      h("span", {}, t("image.hint")),
       h(
         "button",
         {
           type: "button",
           class: "send-ask",
+          disabled: draft.busy,
           "data-action": "ask",
           "data-focus": `send-ask-${question.id}`,
           "aria-label": t("thread.send"),
           title: t("thread.send"),
           // Keep the editor's selection intact when sending with the pointer.
           onmousedown: (event) => event.preventDefault(),
-          onclick: (event) => send(event.currentTarget),
+          onclick: send,
         },
         sendIcon(),
       ),

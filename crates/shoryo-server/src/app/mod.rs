@@ -38,10 +38,6 @@ pub fn router(shared: Arc<Shared>, secret: &str) -> Router {
             post(images::ask).layer(DefaultBodyLimit::max(56 * 1024 * 1024)),
         )
         .route(
-            &format!("{base}/api/check-image/{{format}}"),
-            post(images::check).layer(DefaultBodyLimit::max(images::MAX_BYTES)),
-        )
-        .route(
             &format!("{base}/api/image/{{id}}/{{index}}/{{version}}"),
             get(images::get),
         )
