@@ -5,6 +5,25 @@ All notable changes to shoryo are recorded here. The version follows
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-13
+
+### Added
+
+- Attach up to four screenshots to a chat question by pasting, dragging or choosing files.
+  Mark details with numbered pins, rectangles or arrows and add comments. In chat history,
+  zoom in and hide the marks to see the original image.
+- Reload the page in the same browser at the same address to resume a draft, including
+  unfinished annotations. Before sending a round, you can return to unsent questions or
+  discard their drafts when the round is sent.
+- For questions with attachments, `shoryo wait` and `shoryo result --ask` now include
+  local image paths and numbered comments in `images`. Questions without attachments
+  keep their existing JSON format.
+
+### Changed
+
+- After stamping the last answer, you can open the round confirmation where you are.
+- Large rounds and maps with many rejected options take less time to process.
+
 ## [0.5.1] - 2026-12-12
 
 ### Fixed
@@ -314,7 +333,8 @@ The first release.
 - Releases carry a static Linux x86_64 binary that mise's github backend can install
   (`mise use -g github:ba0918/shoryo`).
 
-[Unreleased]: https://github.com/ba0918/shoryo/compare/v0.5.1...HEAD
+[Unreleased]: https://github.com/ba0918/shoryo/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/ba0918/shoryo/compare/v0.5.1...v0.6.0
 [0.5.1]: https://github.com/ba0918/shoryo/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/ba0918/shoryo/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/ba0918/shoryo/compare/v0.3.0...v0.4.0
