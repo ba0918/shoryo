@@ -23,9 +23,10 @@ pub use round::{
 };
 pub use screen::ScreenView;
 pub use state::{
-    Answer, AnswerMethod, Ask, AskState, BasisKind, Choice, Class, Decision, DecisionChange,
-    DecisionContent, Delegated, Fix, InReview, LoadError, NoRecommendation, NodeRef, Origin,
-    Question, RecommendationBasis, Records, Rejected, Reply, ReviewConclusion, ReviewOutcome,
-    Revision, Round, RoundRecords, SentAs, Stamp, Timestamp, Topic, Undecided,
+    Annotation, Answer, AnswerMethod, Ask, AskImage, AskState, BasisKind, Choice, Class, Decision,
+    DecisionChange, DecisionContent, Delegated, Fix, InReview, LoadError, MarkKind,
+    NoRecommendation, NodeRef, Origin, Question, RecommendationBasis, Records, Rejected, Reply,
+    ReviewConclusion, ReviewOutcome, Revision, Round, RoundRecords, SentAs, Stamp, Timestamp,
+    Topic, Undecided,
 };
 pub use views::{ChainLink, Column, Map, MapEdge, MapNode, NodeKind};

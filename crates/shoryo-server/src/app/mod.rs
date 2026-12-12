@@ -3,6 +3,7 @@
 //! domain; the rules live in `shoryo-core`.
 
 mod agent;
+mod images;
 mod shared;
 
 pub(crate) use shared::Shared;
@@ -32,6 +33,18 @@ pub fn router(shared: Arc<Shared>, secret: &str) -> Router {
         .route(&format!("{base}/api/view"), get(view))
         .route(&format!("{base}/api/events"), get(events))
         .route(&format!("{base}/api/op"), post(operate))
+        .route(
+            &format!("{base}/api/ask"),
+            post(images::ask).layer(DefaultBodyLimit::max(56 * 1024 * 1024)),
+        )
+        .route(
+            &format!("{base}/api/check-image/{{format}}"),
+            post(images::check).layer(DefaultBodyLimit::max(images::MAX_BYTES)),
+        )
+        .route(
+            &format!("{base}/api/image/{{id}}/{{index}}/{{version}}"),
+            get(images::get),
+        )
         .route(
             &format!("{base}/api/config"),
             get(config).post(change_config),

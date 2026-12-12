@@ -21,7 +21,7 @@ struct State {
 
 pub(crate) struct Shared {
     state: Mutex<State>,
-    location: TopicLocation,
+    pub(super) location: TopicLocation,
     pub(super) config: ConfigFile,
     pub(super) url: String,
     agent: Mutex<AgentActivity>,

@@ -6,6 +6,24 @@ use serde_json::json;
 use shoryo_core::{AskId, AskState, EventKind, Operation, OperationRefusal, Reply};
 
 #[test]
+fn empty_ask_requires_an_image() {
+    let mut topic = topic_on_a_round();
+    assert!(
+        topic
+            .apply(
+                Operation::Ask {
+                    question: q("q2"),
+                    text: "  ".into(),
+                    follows: None
+                },
+                any_time()
+            )
+            .is_err()
+    );
+    assert!(topic.current_round().unwrap().asks.is_empty());
+}
+
+#[test]
 fn asking_records_a_waiting_ask_and_an_event() {
     let mut topic = topic_on_a_round();
 
@@ -25,6 +43,7 @@ fn asking_records_a_waiting_ask_and_an_event() {
     assert_eq!(
         kinds(&topic),
         [&EventKind::Ask {
+            images: vec![],
             ask: ask.id,
             round: 2,
             question: q("q2"),

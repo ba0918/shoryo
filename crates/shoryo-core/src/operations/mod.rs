@@ -81,6 +81,8 @@ pub struct Event {
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum EventKind {
     Ask {
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        images: Vec<crate::AskImage>,
         ask: AskId,
         round: u32,
         question: QuestionId,
@@ -199,7 +201,7 @@ impl Topic {
                 question,
                 text,
                 follows,
-            } => self.ask(question, text, follows)?,
+            } => self.ask(question, text, follows, Vec::new())?,
             Operation::RequestReview { decision } => self.request_review(decision)?,
             Operation::StopReview { decision } => self.stop_review(decision)?,
             Operation::Submit {

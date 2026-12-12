@@ -7,6 +7,7 @@ mod config;
 mod explanations;
 mod free_text;
 mod harness;
+mod images;
 mod large_responses;
 mod lifecycle;
 mod page_stream;

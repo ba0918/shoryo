@@ -49,12 +49,19 @@ impl Topic {
         Ok(())
     }
 
-    pub(super) fn ask(
+    pub fn ask(
         &mut self,
         question: QuestionId,
         text: String,
         follows: Option<AskId>,
+        images: Vec<crate::AskImage>,
     ) -> Result<(), OperationRefusal> {
+        if self.ended {
+            return Err(OperationRefusal::TopicEnded);
+        }
+        if text.trim().is_empty() && images.is_empty() {
+            return Err(OperationRefusal::EmptyAsk);
+        }
         let round = self.open_round()?;
         if let Some(ask) = follows {
             let followed = round
@@ -70,6 +77,7 @@ impl Topic {
         self.open_question(&question)?;
         let (id, event) = self.allocate_ask_event_ids()?;
         self.open_round()?.asks.push(Ask {
+            images: images.clone(),
             id,
             question: question.clone(),
             text: text.clone(),
@@ -79,6 +87,7 @@ impl Topic {
         self.push_event(
             event,
             EventKind::Ask {
+                images,
                 ask: id,
                 round: number,
                 question,

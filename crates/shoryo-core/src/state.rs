@@ -118,9 +118,35 @@ pub enum NodeRef {
     Decision(DecisionId),
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum MarkKind {
+    Pin,
+    Rect,
+    Arrow,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Annotation {
+    pub number: u32,
+    pub kind: MarkKind,
+    pub comment: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AskImage {
+    pub label: String,
+    pub path: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub original_path: Option<String>,
+    pub annotations: Vec<Annotation>,
+}
+
 /// 質問: a question the person asked the LLM about one question before sending.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Ask {
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub images: Vec<AskImage>,
     pub id: AskId,
     pub question: QuestionId,
     pub text: String,
