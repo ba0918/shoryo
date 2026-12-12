@@ -2285,7 +2285,7 @@ svg.map [role=button] {
   cursor: pointer;
 }
 
-svg.map .map-node:focus-visible {
+svg.map [role=button]:focus {
   outline: none;
 }
 
