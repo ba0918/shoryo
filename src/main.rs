@@ -7,6 +7,7 @@ mod ps;
 use cli::{Cli, Commands};
 
 use std::io::Read;
+use std::net::IpAddr;
 use std::path::PathBuf;
 use std::process::ExitCode;
 
@@ -26,27 +27,10 @@ fn main() -> ExitCode {
 
 fn run(command: Commands) -> Result<(), String> {
     match command {
-        Commands::Start { topic, bind, port } => {
-            let location = locate(&topic)?;
-            serve(
-                ServeOptions {
-                    location,
-                    bind,
-                    port,
-                },
-                |started| {
-                    println!("shoryo is serving topic {topic} at {}", started.url);
-                    for warning in &started.warnings {
-                        eprintln!("shoryo: warning: {warning}");
-                    }
-                },
-            )
-            .map_err(|error| error.to_string())
-        }
+        Commands::Start { topic, bind, port } => start(&topic, bind, port),
         Commands::Round { topic, file } => {
-            let body = read_input(file)?;
-            let done = client::connect(&locate(&topic)?)?.post("round", body)?;
-            println!("{}", round_notice(&done)?);
+            let receipt = post(&topic, "round", read_input(file)?)?;
+            println!("{}", round_notice(&receipt)?);
             Ok(())
         }
         Commands::Wait {
@@ -55,21 +39,17 @@ fn run(command: Commands) -> Result<(), String> {
             timeout,
         } => {
             let body = serde_json::json!({ "ack": ack, "timeout": timeout }).to_string();
-            let events = client::connect(&locate(&topic)?)?.post("wait", body)?;
+            let events = post(&topic, "wait", body)?;
             println!("{events}");
             Ok(())
         }
         Commands::Reply { topic, ask, file } => {
-            let mut body: serde_json::Map<String, serde_json::Value> =
-                serde_json::from_str(&read_input(file)?)
-                    .map_err(|error| format!("the reply is not a JSON object: {error}"))?;
-            body.insert("ask".to_string(), ask.into());
-            let body = serde_json::Value::Object(body);
-            client::connect(&locate(&topic)?)?.post("reply", body.to_string())?;
+            let body = read_reply(ask, file)?;
+            post(&topic, "reply", body)?;
             Ok(())
         }
         Commands::End { topic } => {
-            client::connect(&locate(&topic)?)?.post("end", String::new())?;
+            post(&topic, "end", String::new())?;
             Ok(())
         }
         Commands::Result(args) => {
@@ -82,11 +62,38 @@ fn run(command: Commands) -> Result<(), String> {
             Ok(())
         }
         Commands::Stop { topic } => {
-            client::connect(&locate(&topic)?)?.post("stop", String::new())?;
+            post(&topic, "stop", String::new())?;
             Ok(())
         }
         Commands::Ps(args) => ps::run(&args),
     }
+}
+
+fn start(topic: &str, bind: IpAddr, port: Option<u16>) -> Result<(), String> {
+    let options = ServeOptions {
+        location: locate(topic)?,
+        bind,
+        port,
+    };
+    serve(options, |started| {
+        println!("shoryo is serving topic {topic} at {}", started.url);
+        for warning in &started.warnings {
+            eprintln!("shoryo: warning: {warning}");
+        }
+    })
+    .map_err(|error| error.to_string())
+}
+
+fn post(topic: &str, route: &str, body: String) -> Result<serde_json::Value, String> {
+    client::connect(&locate(topic)?)?.post(route, body)
+}
+
+fn read_reply(ask: u64, file: Option<PathBuf>) -> Result<String, String> {
+    let mut body: serde_json::Map<String, serde_json::Value> =
+        serde_json::from_str(&read_input(file)?)
+            .map_err(|error| format!("the reply is not a JSON object: {error}"))?;
+    body.insert("ask".into(), ask.into());
+    Ok(serde_json::Value::Object(body).to_string())
 }
 
 fn current_dir() -> Result<PathBuf, String> {
