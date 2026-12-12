@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>shoryo · 画像へのコメントを試す</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f2f5f8;color:#182d48;font:15px/1.6 system-ui,sans-serif}
+button,textarea{font:inherit;color:inherit;border:1px solid #d6dfea;background:white;border-radius:8px;padding:7px 13px}
+button{cursor:pointer;font-size:14px;font-weight:600}button:hover,.on{background:#e9f1ff;color:#204eb4;border-color:#204eb4}
+.primary{background:#204eb4;color:white;border-color:#204eb4}small{color:#4a607a}textarea{resize:vertical;width:100%;display:block}textarea:focus{outline:2px solid #497ae2}
+header,footer,nav,.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}header,footer,nav{padding:14px 20px;background:white;border-bottom:1px solid #d6dfea}
+header strong{font-size:19px}small.tag{background:#e9f1ff;color:#204eb4;border-radius:5px;padding:2px 8px}.push{margin-left:auto}
+#editor{display:flex;flex-direction:column;height:100dvh}#space{display:flex;flex:1;min-height:0}
+#stage{position:relative;flex:1;min-width:0;background:radial-gradient(#cbd6e4 .8px,transparent 1px) 0 0/16px 16px}
+#board{position:absolute;box-shadow:0 4px 24px #182d4820;background:white;touch-action:none;cursor:crosshair}
+canvas{display:block;width:100%;height:100%}#rail{width:300px;padding:18px;background:white;overflow:auto;border-left:1px solid #d6dfea}
+#bubble{position:absolute;width:min(292px,96%);background:white;padding:14px;border:1px solid #c2d1e7;border-radius:12px;box-shadow:0 8px 28px #182d4833}
+.pin,.badge{background:#d53439;color:white;border:2px solid white;border-radius:50%;width:30px;height:30px;display:inline-grid;place-items:center;font:bold 15px system-ui;padding:0;flex:none}
+.pin{position:absolute;transform:translate(-50%,-50%);box-shadow:0 1px 5px #182d4855}.pin:hover,.active{outline:3px solid #204eb4;background:#bd212b;color:white}
+.entry{padding:10px 0;border-bottom:1px solid #d6dfea}.entry button{width:100%;text-align:left;overflow-wrap:anywhere}
+.danger{color:#b42318;border:none}#note{margin:10px 0}footer{border-top:1px solid #d6dfea}
+#chat{max-width:640px;margin:5vh auto;background:white;border-radius:14px;padding:24px;box-shadow:0 4px 24px #182d4814}
+#preview{max-width:260px;width:75%;padding:4px}#notes{white-space:pre-wrap;overflow-wrap:anywhere;margin:14px 0}#body{margin:14px 0}
+[hidden]{display:none!important}@media(max-width:720px){#space{flex-direction:column}#rail{width:100%;max-height:39%;padding:8px}header,nav,footer{padding:8px;gap:5px}button{padding:6px 8px}#hint{display:none}#stage{min-height:140px}#bubble{padding:8px}#note{margin:6px 0}#space{overflow:auto}}
+</style>
+<section id="editor">
+<header><strong>画像を編集</strong><small class="tag">操作モック</small><div class="row push" aria-label="コメントの入力位置"><button id="near">A　番号の横</button><button id="side">B　固定欄</button></div></header>
+<nav><button id="point">❶　ピン</button><button id="rect">□　四角形</button><button id="arrow">↗　矢印</button><button id="undo">↶ 戻す</button><small class="push" id="hint"></small></nav>
+<div id="space">
+<div id="stage"><div id="board"><canvas id="screen"></canvas></div><div id="bubble"></div></div>
+<aside id="rail"><strong>注釈一覧</strong><div id="list"></div><div id="fixed"></div></aside>
+</div>
+<footer><small id="summary"></small><button id="cancel" class="push">キャンセル</button><button id="done" class="primary">完了</button></footer>
+</section>
+<div id="form"><div class="row"><span class="badge" id="num"></span><strong>コメント</strong><small>任意</small></div>
+<textarea rows="2" placeholder="ここをどう変えたい？" id="note"></textarea>
+<div class="row"><button id="remove" class="danger">注釈を削除</button><button class="push primary" id="save">閉じる</button></div></div>
+<section id="chat" hidden>
+<div class="row"><strong>shoryo</strong><small class="tag">送信前のプレビュー</small></div>
+<h3>ダッシュボードの配置はどうする？</h3>
+<p>グラフを中心に、上部に主要な指標をまとめた案だよ。気になるところはある？</p>
+<button id="preview"><canvas id="thumb"></canvas>画像を編集</button>
+<div id="notes"></div><textarea id="body" rows="3" placeholder="メッセージを入力…"></textarea>
+<div class="row"><button id="pick">画像を差し替え</button><input type="file" accept="image/png,image/jpeg,image/webp" hidden id="file"><button id="reset">サンプルに戻す</button></div>
+<p><small>Ctrl / ⌘ + V でも画像を差し替えられるよ。画像とコメントはこのページ内だけで扱い、送信しないよ。</small></p>
+</section>
+<script>
+const $=id=>document.getElementById(id)
+const sample=document.createElement('canvas')
+sample.width=1200;sample.height=720
+const c=sample.getContext('2d')
+function box(x,y,w,h,color,r=12){c.fillStyle=color;c.beginPath();c.roundRect(x,y,w,h,r);c.fill()}
+function text(s,x,y,size=19,color='#29344b',weight=500){c.fillStyle=color;c.font=`${weight} ${size}px system-ui`;c.fillText(s,x,y)}
+box(0,0,1200,720,'#f5f6fb',0);box(0,0,226,720,'#202b45',0)
+text('◈  Orbit',28,60,30,'white',700)
+box(16,112,194,52,'#415071')
+;['概要','アクセス解析','レポート','メンバー','設定'].forEach((s,i)=>text(s,42,146+i*65,19,i?'#c9d1e5':'white'))
+text('ダッシュボード',266,70,31,'#212b43',700);box(953,33,197,52,'#454fc4');text('レポートを作成',985,66,19,'white')
+;['訪問者数','ページビュー','平均滞在時間'].forEach((s,i)=>{let x=266+i*300;box(x,122,282,145,'white');text(s,x+22,165,18,'#646d86');text(['24,820','62,318','3分 42秒'][i],x+22,228,33,'#212b43',700)})
+box(266,295,882,383,'white');text('訪問者数の推移',297,350,23);text('過去 7 日間 ▾',975,350,18)
+for(let i=0;i<5;i++){box(356,396+i*53,750,1,'#e2e6ed');text(6000-i*1000,295,403+i*53,15,'#737e95')}
+;[122,159,97,190,146,169,202].forEach((h,i)=>{box(394+107*i,608-h,53,h,'#6773df',5);text(`12/${7+i}`,397+107*i,641,16,'#737e95')})
+const examples=()=>[
+ {kind:'point',x:.79,y:.08,text:'アイコンだけにしたい'},
+ {kind:'rect',x:.212,y:.156,endX:.965,endY:.385,text:'このエリアの上下の余白を詰めたい'},
+ {kind:'arrow',x:.72,y:.58,endX:.805,endY:.48,text:''}
+]
+let image=sample,items=examples(),current=items[2],mode='near',tool='arrow',draft=null,history=[],saved=structuredClone(items)
+const labels={point:'ピン',rect:'四角形',arrow:'矢印'}
+function updateSummary(){
+ $('summary').textContent=`注釈 ${items.length} 件 · コメント ${items.filter(a=>a.text.trim()).length} 件`
+}
+function paint(canvas,withPins){
+ canvas.width=1200;canvas.height=Math.round(1200*image.height/image.width)
+ const ctx=canvas.getContext('2d'),H=canvas.height
+ ctx.drawImage(image,0,0,1200,H)
+ ctx.strokeStyle=ctx.fillStyle='#d53439';ctx.lineWidth=5;ctx.lineCap='round'
+ for(const a of [...items,draft].filter(Boolean)){
+  const x=a.x*1200,y=a.y*H,X=a.endX*1200,Y=a.endY*H
+  if(a.kind==='rect')ctx.strokeRect(x,y,X-x,Y-y)
+  if(a.kind==='arrow'){
+   const t=Math.atan2(Y-y,X-x)
+   ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(X,Y)
+   for(const d of [-.5,.5]){ctx.moveTo(X,Y);ctx.lineTo(X-22*Math.cos(t+d),Y-22*Math.sin(t+d))}ctx.stroke()
+  }
+ }
+ if(withPins)items.forEach((a,i)=>{ctx.beginPath();ctx.arc(a.x*1200,a.y*H,21,0,7);ctx.fill();ctx.save();ctx.fillStyle='white';ctx.font='bold 24px system-ui';ctx.textAlign='center';ctx.fillText(i+1,a.x*1200,a.y*H+8);ctx.restore()})
+}
+function layout(){
+ const w=$('stage').clientWidth,h=$('stage').clientHeight,ratio=image.width/image.height
+ const width=Math.min(w-40,(h-40)*ratio,1200),height=width/ratio
+ Object.assign($('board').style,{width:width+'px',height:height+'px',left:(w-width)/2+'px',top:(h-height)/2+'px'})
+ if(!current||mode==='side')return
+ const b=$('bubble'),x=(w-width)/2+current.x*width,y=(h-height)/2+current.y*height
+ const bw=b.offsetWidth,bh=b.offsetHeight
+ const right=x+24+bw<w && (current.kind==='point'||current.endX<=current.x)
+ let left=right?x+24:x-bw-24,top=y-24
+ if(left<4){
+  const below=current.kind==='rect'?y+(current.endY-current.y)*height+12:y+24
+  if(below+bh<h){left=x;top=below}
+  else if(y>bh+24){left=x;top=y-bh-24}
+  else left=x+24
+ }
+ b.style.left=Math.max(4,Math.min(w-bw-4,left))+'px'
+ b.style.top=Math.max(0,Math.min(h-bh-5,top))+'px'
+}
+function render(focus=false){
+ for(const id of ['near','side','point','rect','arrow'])$(id).classList.toggle('on',id===mode||id===tool)
+ $('rail').hidden=mode!=='side';$('bubble').hidden=!current||mode!=='near'
+ $('form').hidden=!current;$(mode==='near'?'bubble':'fixed').append($('form'))
+ $('hint').textContent=(tool==='point'?'クリックでピンを追加':'ドラッグして'+labels[tool]+'を描く')+' · 番号をクリックして再編集'
+ updateSummary()
+ $('undo').disabled=!history.length
+ $('board').querySelectorAll('button').forEach(b=>b.remove());$('list').replaceChildren()
+ items.forEach((a,i)=>{
+  const p=document.createElement('button');p.className='pin'+(current===a?' active':'');p.textContent=i+1;p.title=a.text||'コメントを追加'
+  p.style.left=a.x*100+'%';p.style.top=a.y*100+'%';p.onclick=()=>{current=a;render(true)};$('board').append(p)
+  const row=document.createElement('div');row.className='entry'
+  const link=document.createElement('button');link.textContent=`${i+1}　${a.text||'コメントなし'}`;link.onclick=p.onclick;link.classList.toggle('on',a===current);row.append(link);$('list').append(row)
+ })
+ if(current){$('num').textContent=items.indexOf(current)+1;$('note').value=current.text;$('remove').textContent=labels[current.kind]+'を削除'}
+ paint($('screen'),false);layout()
+ if(focus&&current){$('note').focus();$('note').scrollIntoView({block:'nearest'})}
+}
+for(const id of ['near','side'])$(id).onclick=()=>{mode=id;render(!!current)}
+for(const id of ['point','rect','arrow'])$(id).onclick=()=>{tool=id;current=null;render()}
+function position(e){
+ const r=$('screen').getBoundingClientRect(),bound=v=>Math.max(0,Math.min(1,v))
+ return {x:bound((e.clientX-r.left)/r.width),y:bound((e.clientY-r.top)/r.height)}
+}
+$('screen').onpointerdown=e=>{
+ if(e.button||!e.isPrimary)return
+ $('screen').setPointerCapture(e.pointerId)
+ draft={kind:tool,...position(e),text:''}
+}
+$('screen').onpointermove=e=>{
+ if(!draft||!e.isPrimary||tool==='point')return
+ const {x,y}=position(e);draft.endX=x;draft.endY=y;paint($('screen'),false)
+}
+$('screen').onpointercancel=()=>{draft=null;render()}
+$('screen').onpointerup=e=>{
+ if(!draft||!e.isPrimary)return
+ const {x,y}=position(e)
+ if(tool!=='point'&&Math.hypot(x-draft.x,y-draft.y)<.01){draft=null;render();return}
+ if(tool==='rect'){
+  draft.endX=Math.max(x,draft.x);draft.endY=Math.max(y,draft.y)
+  draft.x=Math.min(x,draft.x);draft.y=Math.min(y,draft.y)
+ }else{draft.endX=x;draft.endY=y}
+ history.push(structuredClone(items));items.push(draft)
+ current=draft;draft=null;render(true)
+}
+$('note').oninput=e=>{
+ current.text=e.target.value
+ const i=items.indexOf(current)
+ $('list').children[i].firstChild.textContent=`${i+1}　${current.text||'コメントなし'}`
+ updateSummary()
+}
+$('save').onclick=()=>{current=null;render()}
+$('remove').onclick=()=>{history.push(structuredClone(items));items=items.filter(a=>a!==current);$('save').click()}
+$('undo').onclick=()=>{items=history.pop();$('save').click()}
+$('note').onkeydown=e=>{if(!e.isComposing&&(e.key==='Escape'||(e.key==='Enter'&&!e.shiftKey))){e.preventDefault();$('save').click()}}
+function chat(){
+ $('editor').hidden=true;$('chat').hidden=false;paint($('thumb'),true)
+ $('notes').textContent=items.map((a,i)=>a.text.trim()?`${i+1}. ${a.text}`:'').filter(Boolean).join('\n')
+ $('body').focus()
+}
+$('done').onclick=()=>{saved=structuredClone(items);chat()}
+$('cancel').onclick=()=>{items=structuredClone(saved);chat()}
+$('preview').onclick=()=>{$('editor').hidden=false;$('chat').hidden=true;current=null;history=[];tool='point';render()}
+$('reset').onclick=()=>{image=sample;items=examples();saved=structuredClone(items);chat()}
+function load(file){
+ if(!file||!/^image\/(png|jpeg|webp)$/.test(file.type))return
+ const img=new Image(),url=URL.createObjectURL(file)
+ img.onload=()=>{URL.revokeObjectURL(url);image=img;items=[];saved=[];chat()};img.src=url
+}
+$('pick').onclick=()=>$('file').click()
+$('file').onchange=e=>load(e.target.files[0])
+document.onpaste=e=>{if(!$('chat').hidden&&e.clipboardData.files.length){e.preventDefault();load(e.clipboardData.files[0])}}
+if(location.search.includes('sample=')){
+ mode=new URLSearchParams(location.search).get('sample')
+ document.querySelector('.tag').textContent='画像 A'
+ $('undo').insertAdjacentHTML('afterend','<button>移動</button><button>−</button><small>100%</small><button>＋</button><button>全体</button>')
+}
+new ResizeObserver(layout).observe($('stage'))
+render()
+</script></html>
