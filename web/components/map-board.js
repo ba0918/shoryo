@@ -15,26 +15,89 @@ function measure(card) {
   };
 }
 
-function layout(cards, narrow) {
+const TRACK = 12;
+const labelRadius = (count) => Math.max(13, String(count).length * 5 + 4);
+
+function layout(cards, edges, narrow) {
   const count = narrow ? 1 : Math.min(3, cards.length);
   const columns = Array.from({ length: count }, () => []);
   cards.forEach((card, index) => {
     const column = Math.floor((index + .5) * count / cards.length);
-    columns[column].push(measure(card));
+    columns[column].push({ ...measure(card), column, index, left: [], right: [] });
   });
+  const boxes = columns.flat();
+  const spacing = Math.max(13, ...edges.map((edge) => labelRadius(edge.count))) * 2 + 6;
+  const at = new Map(boxes.map((box) => [box.card.key, box]));
+  const gaps = Array.from({ length: count + 1 }, () => ({ tracks: [], left: 16, right: 16 }));
+  const outside = { top: [], bottom: [] };
+  function port(box, side, radius) {
+    const gap = gaps[box.column + Number(side === "right")];
+    const point = { gap, radius };
+    box[side].push(point);
+    if (radius) gap[side] = Math.max(gap[side], radius * 2 + 14);
+    return point;
+  }
+  function track(tracks) {
+    const lane = {};
+    tracks.push(lane);
+    return lane;
+  }
+  const routes = edges.map((edge) => {
+    const a = at.get(edge.from), b = at.get(edge.to);
+    const same = a.column === b.column;
+    const right = same ? a.index < b.index : a.column < b.column;
+    const sourceSide = right ? "right" : "left";
+    const targetSide = same ? sourceSide : (right ? "left" : "right");
+    const start = port(a, sourceSide, labelRadius(edge.count));
+    const end = port(b, targetSide, 0);
+    const first = track(start.gap.tracks);
+    if (start.gap === end.gap) return { edge, start, end, first };
+    // A connection skipping a column must leave the card rows before crossing it.
+    const bypass = track(a.index + b.index < cards.length ? outside.top : outside.bottom);
+    return { edge, start, end, first, bypass, last: track(end.gap.tracks) };
+  });
+  for (const box of boxes) {
+    box.height = Math.max(box.height, spacing * (Math.max(box.left.length, box.right.length) + 1));
+  }
   const heights = columns.map((col) => col.reduce((sum, box) => sum + box.height + GAP, -GAP));
   const tallest = Math.max(0, ...heights);
-  let x = PAD;
+  const top = PAD + outside.top.length * TRACK;
+  outside.top.forEach((lane, i) => lane.y = PAD + i * TRACK);
+  outside.bottom.forEach((lane, i) => lane.y = top + tallest + (i + 1) * TRACK);
+  let x = 0;
+  function placeGap(gap, outer) {
+    if (!gap.tracks.length) {
+      x += outer ? PAD : GAP;
+      return;
+    }
+    x += gap.right;
+    gap.tracks.forEach((lane, i) => lane.x = x + i * TRACK);
+    x += (gap.tracks.length - 1) * TRACK + gap.left;
+  }
   columns.forEach((col, i) => {
-    let y = PAD + (tallest - heights[i]) / 2;
+    placeGap(gaps[i], i === 0);
+    const width = Math.max(...col.map((box) => box.width));
+    let y = top + (tallest - heights[i]) / 2;
     for (const box of col) {
       box.x = x;
       box.y = y;
+      box.width = width;
+      for (const side of [box.left, box.right]) {
+        // Opposite banks of the same gap use interleaved rows, even after expansion.
+        const offset = (i % 2) * spacing / 2;
+        const center = y + box.height / 2 - (side.length - 1) * spacing / 2;
+        const first = Math.round((center - offset) / spacing) * spacing + offset;
+        side.forEach((point, index) => {
+          point.x = side === box.left ? x : x + width;
+          point.y = first + index * spacing;
+        });
+      }
       y += box.height + GAP;
     }
-    x += GAP + Math.max(...col.map((box) => box.width));
+    x += width;
   });
-  return { boxes: columns.flat(), size: { width: Math.max(1, x + PAD - GAP), height: tallest + 2 * PAD } };
+  placeGap(gaps[count], true);
+  return { boxes, routes, size: { width: x, height: top + tallest + PAD + outside.bottom.length * TRACK } };
 }
 
 function svg(tag, attrs, ...children) {
@@ -86,7 +149,7 @@ function drawCard(box, t, handlers) {
     label,
     (e) => handlers.select(card, e),
     handlers,
-    svg("rect", { x, y, width, height: 110, rx: 11 }),
+    svg("rect", { x, y, width, height: group ? 110 : box.height, rx: 11 }),
     text(left, y + 22, group ? "◇" : `R${card.round}`),
     card.live || kind === "question"
       ? text(right, y + 22, `● ${t(group ? "map.live" : "map.current")}`, "live", "end")
@@ -146,48 +209,24 @@ function drawCard(box, t, handlers) {
   return frame;
 }
 
-function wire(edge, a, b, reverse, size) {
+function wire({ edge, start, end, first, bypass, last }) {
   const { from, to, count } = edge;
-  const ax = a.x + a.width / 2, ay = a.y + a.height / 2;
-  const bx = b.x + b.width / 2, by = b.y + b.height / 2;
-  let d, x, y;
-  if (a.x === b.x) {
-    const down = ay < by;
-    x = ax + (reverse ? (down ? -18 : 18) : 0);
-    const start = down ? a.y + a.height : a.y;
-    const end = down ? b.y - 3 : b.y + b.height + 3;
-    y = (start + end) / 2;
-    if (Math.abs(start - end) > GAP + 4) {
-      x = down ? a.x - 15 : Math.max(a.x + a.width, b.x + b.width) + 15;
-      d = `M${ax} ${start} V${start + (down ? 14 : -14)} H${x} V${end + (down ? -14 : 14)} H${bx} V${end}`;
-    } else d = `M${x} ${start} V${end}`;
-  } else if (Math.abs(a.x - b.x) > Math.max(a.width, b.width) + GAP + 4) {
-    const down = ax < bx;
-    y = down ? size.height - 14 : 14;
-    x = (ax + bx) / 2;
-    d = `M${ax} ${down ? a.y + a.height : a.y} V${y} H${bx} V${down ? b.y + b.height + 3 : b.y - 3}`;
-  } else {
-    const right = ax < bx;
-    const offset = reverse ? (right ? -17 : 17) : 0;
-    const start = right ? a.x + a.width : a.x;
-    const end = right ? b.x - 3 : b.x + b.width + 3;
-    x = (start + end) / 2;
-    y = (ay + by) / 2 + offset;
-    d = `M${start} ${ay + offset} C${x} ${ay + offset} ${x} ${by + offset} ${end} ${by + offset}`;
-  }
+  const x = start.x + Math.sign(first.x - start.x) * (start.radius + 6);
+  const y = start.y;
+  const target = end.x + Math.sign((last ?? first).x - end.x) * 3;
+  const cross = bypass ? `V${bypass.y} H${last.x}` : "";
+  const d = `M${start.x} ${y} H${first.x} ${cross} V${end.y} H${target}`;
   return svg(
     "g",
     { class: "map-edge", "data-map-edge": `${from}->${to}`, "data-from": from, "data-to": to },
     svg("path", { d, "marker-end": "url(#map-arrow)" }),
-    svg("circle", { cx: x, cy: y, r: 13 }),
+    svg("circle", { cx: x, cy: y, r: start.radius }),
     text(x, y + 4, String(count), "edge-label", "middle"),
   );
 }
 
 export function board(map, t, handlers, narrow) {
-  const { boxes, size } = layout(map.cards, narrow);
-  const at = new Map(boxes.map((box) => [box.card.key, box]));
-  const pairs = new Set(map.edges.map((e) => JSON.stringify([e.from, e.to])));
+  const { boxes, routes, size } = layout(map.cards, map.edges, narrow);
   const content = svg(
     "g",
     { class: "map-content" },
@@ -200,9 +239,7 @@ export function board(map, t, handlers, narrow) {
         svg("path", { d: "M0 0 L8 4 L0 8Z", fill: "var(--muted)" }),
       ),
     ),
-    map.edges.map((edge) =>
-      wire(edge, at.get(edge.from), at.get(edge.to), pairs.has(JSON.stringify([edge.to, edge.from])), size)
-    ),
+    routes.map(wire),
     boxes.map((box) => drawCard(box, t, handlers)),
   );
   return { content, size, svg: svg("svg", { class: "map", width: "100%", height: "100%" }, content) };
