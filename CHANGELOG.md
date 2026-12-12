@@ -5,6 +5,30 @@ All notable changes to shoryo are recorded here. The version follows
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-13
+
+### Changed
+
+- The map now groups decisions by issue across rounds. Expand several branches side by
+  side or open one issue and use the breadcrumbs to go back. Existing topics still open:
+  questions without an issue appear under their original round.
+- Hover over a card or focus it with the keyboard to see its direct premises in blue
+  and dependents in orange. Select a card to keep the highlights, or hover over an
+  arrow or its count to isolate that connection and its endpoints.
+- Trace how a question arose or which decisions a change could affect. The details
+  panel separates direct links from indirect ones and lists each result once.
+
+### Upgrade
+
+- Update the `shoryo` binary first and check that `shoryo --version` reports 0.7.0.
+  Then reinstall the `shoryo` skill so the agent assigns questions to issues.
+  Older binaries reject the new fields. The new binary still accepts rounds from
+  older skills, but those skills do not provide issue assignments.
+- For integrations, `shoryo round <topic>` accepts optional `groups`, `group` on each
+  new question, and `question_groups` for reassigning past questions.
+  `shoryo result <topic> --current` and `shoryo result <topic> --round N` include
+  the classification at that round.
+
 ## [0.6.0] - 2026-12-13
 
 ### Added
@@ -333,7 +357,8 @@ The first release.
 - Releases carry a static Linux x86_64 binary that mise's github backend can install
   (`mise use -g github:ba0918/shoryo`).
 
-[Unreleased]: https://github.com/ba0918/shoryo/compare/v0.6.0...HEAD
+[Unreleased]: https://github.com/ba0918/shoryo/compare/v0.7.0...HEAD
+[0.7.0]: https://github.com/ba0918/shoryo/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/ba0918/shoryo/compare/v0.5.1...v0.6.0
 [0.5.1]: https://github.com/ba0918/shoryo/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/ba0918/shoryo/compare/v0.4.0...v0.5.0
