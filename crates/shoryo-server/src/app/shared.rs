@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex, MutexGuard};
-use std::time::Instant;
+use tokio::time::Instant;
 
 use axum::http::StatusCode;
 use serde::Serialize;
@@ -186,19 +186,70 @@ pub(super) struct View {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::app::{agent, operate};
+    use axum::extract::State;
+    use std::time::Duration;
 
-    #[test]
-    fn waiting_stays_visible_until_the_last_wait_finishes() {
-        let dir = tempfile::tempdir().unwrap();
-        let location = store::location_in(dir.path());
+    fn new_topic(dir: &std::path::Path) -> Arc<Shared> {
+        let location = store::location_in(dir);
         let (state, loaded) = store::load(&location).unwrap();
-        let shared = Shared::new(
+        Shared::new(
             state,
             loaded,
             location,
             ConfigFile::per_user(),
             String::new(),
-        );
+        )
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn round_reply_and_end_restart_quiet_time_but_result_does_not() {
+        let dir = tempfile::tempdir().unwrap();
+        let shared = new_topic(dir.path());
+        let state = || State(Arc::clone(&shared));
+        let quiet = || shared.view().agent.quiet_ms;
+        let tick = || tokio::time::advance(Duration::from_secs(5));
+        tick().await;
+        assert_eq!(quiet(), 5000);
+        let round = r#"{"subject":"Format","questions":[{
+            "id":"q1","class":"human","text":"Format?","why_now":"Needed",
+            "options":[],"no_recommendation":{"reason":"Open","verify":"Ask"}
+        }]}"#;
+        agent::round(state(), round.into()).await.unwrap();
+        assert_eq!(quiet(), 0);
+        operate(
+            state(),
+            r#"{"op":"ask","question":"q1","text":"Why?"}"#.into(),
+        )
+        .await
+        .unwrap();
+        tick().await;
+        agent::reply(
+            state(),
+            r#"{"ask":1,"parts":[{"type":"text","body":"For export"}]}"#.into(),
+        )
+        .await
+        .unwrap();
+        assert_eq!(quiet(), 0);
+        tick().await;
+        let _ = agent::result(state()).await;
+        assert_eq!(quiet(), 5000);
+        for op in [
+            r#"{"op":"defer","question":"q1","deferred":true}"#,
+            r#"{"op":"stamp","question":"q1","stamped":true}"#,
+            r#"{"op":"submit","round":1}"#,
+        ] {
+            operate(state(), op.into()).await.unwrap();
+        }
+        tick().await;
+        agent::end(state()).await.unwrap();
+        assert_eq!(quiet(), 0);
+    }
+
+    #[test]
+    fn waiting_stays_visible_until_the_last_wait_finishes() {
+        let dir = tempfile::tempdir().unwrap();
+        let shared = new_topic(dir.path());
         let first = shared.wait_started();
         let second = shared.wait_started();
         drop(first);

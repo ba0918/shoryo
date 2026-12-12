@@ -80,6 +80,7 @@ fn asset(path: &str) -> Response {
 
 /// A refusal or failure, returned as `{"error": "..."}` with its status. A refusal of a page
 /// operation also carries `refusal`, its kind and details, for the screen to word.
+#[derive(Debug)]
 struct ApiError {
     status: StatusCode,
     message: String,

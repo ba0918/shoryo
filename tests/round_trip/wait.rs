@@ -1,4 +1,4 @@
-use crate::harness::{Env, events, first_round, text, wait_until};
+use crate::harness::{Env, events, first_round};
 use serde_json::{Value, json};
 
 #[test]
@@ -73,56 +73,18 @@ fn status_reports_whether_a_wait_is_in_progress() {
     let env = Env::new();
     let server = env.start("store", &[]);
     env.run(&["round", "store"], &first_round());
-    let waiting_now = || server.view()["agent"]["waiting"].as_bool();
-    assert_eq!(waiting_now(), Some(false));
+    let mut views = server.views();
+    assert_eq!(views.next().unwrap()["agent"]["waiting"], false);
 
     let waiting = env
         .command(&["wait", "store", "--timeout", "20"])
         .stdout(std::process::Stdio::piped())
         .spawn()
         .expect("wait starts");
-    wait_until(|| waiting_now() == Some(true));
+    assert!(views.any(|view| view["agent"]["waiting"] == true));
 
     server.submit();
     let output = waiting.wait_with_output().expect("wait finishes");
     assert_eq!(events(&output)[0]["kind"], "submitted");
-    wait_until(|| waiting_now() == Some(false));
-}
-
-#[test]
-fn counted_commands_restart_the_quiet_time_and_result_does_not() {
-    let env = Env::new();
-    let server = env.start("store", &[]);
-    let quiet_ms = || {
-        server.view()["agent"]["quiet_ms"]
-            .as_u64()
-            .expect("the view reports elapsed milliseconds")
-    };
-    let counted = |args: &[&str], input: &str| {
-        wait_until(|| quiet_ms() >= 10);
-        let began = std::time::Instant::now();
-        let output = env.run(args, input);
-        assert!(output.status.success(), "{}", text(&output));
-        let quiet = quiet_ms();
-        assert!(
-            u128::from(quiet) <= began.elapsed().as_millis(),
-            "the command did not restart elapsed time"
-        );
-    };
-    counted(&["round", "store"], &first_round());
-    server.operate(json!({ "op": "ask", "question": "q1", "text": "Why one file?" }));
-    counted(
-        &["reply", "store", "1"],
-        r#"{ "parts": [{"type":"text","body":"It is simple."}] }"#,
-    );
-    wait_until(|| quiet_ms() >= 10);
-    let before_result = quiet_ms();
-    env.run(&["result", "store"], "");
-    let after_result = quiet_ms();
-    server.submit();
-    counted(&["end", "store"], "");
-    assert!(
-        after_result >= before_result,
-        "result restarted the quiet time: {before_result} ms, then {after_result} ms"
-    );
+    assert!(views.any(|view| view["agent"]["waiting"] == false));
 }

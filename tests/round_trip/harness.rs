@@ -221,6 +221,21 @@ impl Server {
             .expect("the view is JSON")
     }
 
+    pub fn views(&self) -> impl Iterator<Item = Value> {
+        let response = Self::agent()
+            .get(format!("{}api/events", self.url))
+            .call()
+            .expect("the event stream opens");
+        assert_eq!(response.status(), 200);
+        BufReader::new(response.into_body().into_reader())
+            .lines()
+            .filter_map(|line| {
+                let line = line.expect("the event stream remains readable");
+                let data = line.strip_prefix("data:")?;
+                Some(serde_json::from_str(data).expect("the view is JSON"))
+            })
+    }
+
     /// Posts `body` to the API path `route`, as the page or a command does, and returns the
     /// response unread.
     pub fn post(&self, route: &str, body: &Value) -> ureq::http::Response<ureq::Body> {
