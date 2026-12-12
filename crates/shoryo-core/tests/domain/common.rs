@@ -68,13 +68,14 @@ pub fn topic_from_swapping(rounds: Vec<Value>, provisional: &[&str]) -> shoryo_c
     let mut topic = shoryo_core::Topic::new("", "");
     let count = rounds.len();
     for (index, body) in rounds.into_iter().enumerate() {
-        let ids: Vec<String> = body["questions"]
+        let ids = body["questions"]
             .as_array()
             .into_iter()
             .flatten()
-            .filter_map(|question| question["id"].as_str().map(str::to_string))
-            .filter(|id| provisional.contains(&id.as_str()))
-            .collect();
+            .filter_map(|question| question["id"].as_str())
+            .filter(|id| provisional.contains(id))
+            .map(str::to_owned)
+            .collect::<Vec<_>>();
         topic
             .apply_round(round(body))
             .expect("the test writes valid rounds");
@@ -90,17 +91,7 @@ pub fn topic_from_swapping(rounds: Vec<Value>, provisional: &[&str]) -> shoryo_c
 
 /// A topic built from rounds as the agent sends them; every round but the last is sent.
 pub fn topic_from(rounds: Vec<Value>) -> shoryo_core::Topic {
-    let mut topic = shoryo_core::Topic::new("", "");
-    let count = rounds.len();
-    for (index, body) in rounds.into_iter().enumerate() {
-        topic
-            .apply_round(round(body))
-            .expect("the test writes valid rounds");
-        if index + 1 < count {
-            submit_current(&mut topic).expect("an applied round can be sent");
-        }
-    }
-    topic
+    topic_from_swapping(rounds, &[])
 }
 
 /// Stamps every unstamped question and sends the current round, as the person does with the
