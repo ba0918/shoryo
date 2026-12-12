@@ -202,7 +202,7 @@ export class MapTab extends Component {
           { class: "map-crumbs" },
           map.crumbs.map(({ key, label }, i) => [
             i ? " › " : null,
-            i === map.crumbs.length - 1 ? h("b", { tabindex: -1, "aria-current": "location" }, label) : h("button", {
+            i === map.crumbs.length - 1 ? h("b", { tabindex: -1, "aria-current": "location", "data-focus": `location-${key}` }, label) : h("button", {
               class: "link",
               "data-crumb": key,
               "data-focus": `crumb-${key}`,

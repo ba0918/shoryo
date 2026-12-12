@@ -21,6 +21,18 @@ const roundThree = {
 
 const nodeWidth = async (page, key) => (await node(page, key).locator("rect").boundingBox()).width;
 
+test("an answer change keeps focus on the current issue in the breadcrumb", async ({ shoryo, page }) => {
+  await twoRounds(shoryo);
+  await page.goto(shoryo.url);
+  await tab(page, "map").click();
+  await page.locator('[data-open="round:2"]').press("Enter");
+  const location = page.getByRole("navigation").getByText(/Storage/);
+  await expect(location).toBeFocused();
+  await shoryo.op({ op: "choose", question: "q2", option: 1 });
+  await expect(page.locator('[data-card="q2"]').getByRole("radio", { name: "A database", includeHidden: true })).toBeChecked();
+  await expect(location).toBeFocused();
+});
+
 test.describe("with a mouse", () => {
   test.beforeEach(async ({ shoryo, page }) => {
     await twoRounds(shoryo);
