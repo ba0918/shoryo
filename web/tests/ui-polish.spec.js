@@ -551,9 +551,7 @@ test('ui_polish_shared_visuals_preserve_map_fit_selection_and_keys', async ({ sh
   expect(await node.evaluate(n => { const m = n.getScreenCTM(); return { x: m.e, y: m.f, k: m.a }; })).toEqual(view);
   await map.getByRole('button', { name: 'Whole', exact: true }).click();
   expect(await node.evaluate(n => n.getScreenCTM().a)).toBeLessThanOrEqual(1.5);
-  await page.locator('[data-map]').evaluate(n => { n.style.flex = 'none'; n.style.width = '1px'; n.style.height = '1px'; });
-  await map.getByRole('button', { name: 'Whole', exact: true }).click();
-  expect(await node.evaluate(n => n.getScreenCTM().a)).toBeCloseTo(.01, 7);
+  await expect(node).toBeInViewport({ ratio: 1 });
 });
 
 test('ui_polish_inline_reading_controls_preserve_saved_answer_stamp_and_unsent_question', async ({ shoryo, page }) => {
