@@ -5,6 +5,8 @@ All notable changes to shoryo are recorded here. The version follows
 
 ## [Unreleased]
 
+## [0.5.1] - 2026-12-12
+
 ### Fixed
 
 - Ending an IME conversion without changing the autosaved text no longer resends the
@@ -312,7 +314,8 @@ The first release.
 - Releases carry a static Linux x86_64 binary that mise's github backend can install
   (`mise use -g github:ba0918/shoryo`).
 
-[Unreleased]: https://github.com/ba0918/shoryo/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/ba0918/shoryo/compare/v0.5.1...HEAD
+[0.5.1]: https://github.com/ba0918/shoryo/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/ba0918/shoryo/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/ba0918/shoryo/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/ba0918/shoryo/compare/v0.2.0...v0.3.0
