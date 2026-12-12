@@ -216,10 +216,15 @@ impl Topic {
         // Checked before allocating so a refused swap uses up no event ID, and looked
         // up again because allocating borrows the whole topic.
         let q = self.open_question(&question)?;
-        let recommended = q.recommended();
-        if q.class == Class::Human && recommended.is_none() {
-            return Err(OperationRefusal::SwapWithoutRecommendation { question });
-        }
+        let recommended = match q.class {
+            Class::Human => {
+                let Some(option) = q.recommended() else {
+                    return Err(OperationRefusal::SwapWithoutRecommendation { question });
+                };
+                Some(option)
+            }
+            Class::Provisional => None,
+        };
         let event = self.allocate_event_id()?;
         let class = self.open_question(&question)?.swap_class(recommended, now);
         self.push_event(event, EventKind::ClassSwapped { question, class });

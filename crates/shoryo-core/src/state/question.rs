@@ -77,7 +77,7 @@ impl Question {
             .recommendation_basis
             .as_ref()
             .is_some_and(|basis| basis.kind == BasisKind::Observed);
-        !observed && self.recommended().is_some() && self.answer.selected == self.recommended()
+        !observed && self.answer.selected.is_some() && self.answer.selected == self.recommended()
     }
 }
 
