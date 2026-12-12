@@ -98,7 +98,7 @@ pub(crate) fn save(location: &TopicLocation, state: &StoredTopic) -> Result<(), 
 
 /// A topic location whose files all live in `dir`, for the tests of the store.
 #[cfg(test)]
-fn location_in(dir: &std::path::Path) -> TopicLocation {
+pub(crate) fn location_in(dir: &std::path::Path) -> TopicLocation {
     TopicLocation {
         name: crate::location::TopicName::parse("test").expect("a valid topic name"),
         repository: dir.join("repository"),

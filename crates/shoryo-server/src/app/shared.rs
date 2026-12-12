@@ -1,5 +1,4 @@
 use std::collections::BTreeMap;
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Instant;
 
@@ -14,11 +13,14 @@ use crate::config::ConfigFile;
 use crate::location::TopicLocation;
 use crate::store::{self, Loaded, StoredTopic};
 
+struct State {
+    snapshot: Arc<StoredTopic>,
+    // Older saved topics have no creation time either, so created_at alone cannot tell.
+    loaded: Loaded,
+}
+
 pub(crate) struct Shared {
-    state: Mutex<StoredTopic>,
-    /// Whether the state file has yet to be written; read and changed only while `state` is
-    /// locked.
-    unwritten: AtomicBool,
+    state: Mutex<State>,
     location: TopicLocation,
     pub(super) config: ConfigFile,
     pub(super) url: String,
@@ -36,8 +38,10 @@ impl Shared {
         url: String,
     ) -> Arc<Self> {
         Arc::new(Self {
-            state: Mutex::new(state),
-            unwritten: AtomicBool::new(loaded == Loaded::New),
+            state: Mutex::new(State {
+                snapshot: Arc::new(state),
+                loaded,
+            }),
             location,
             config,
             url,
@@ -50,10 +54,14 @@ impl Shared {
         })
     }
 
-    pub(super) fn lock(&self) -> MutexGuard<'_, StoredTopic> {
+    fn lock(&self) -> MutexGuard<'_, State> {
         self.state
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner())
+    }
+
+    pub(super) fn snapshot(&self) -> Arc<StoredTopic> {
+        Arc::clone(&self.lock().snapshot)
     }
 
     /// Runs a change on a copy; it becomes the state only after the copy is saved.
@@ -70,15 +78,15 @@ impl Shared {
         refuse: impl FnOnce(E) -> ApiError,
     ) -> Result<T, ApiError> {
         let mut state = self.lock();
-        let mut changed = state.clone();
+        let mut changed = (*state.snapshot).clone();
         let value = change(&mut changed).map_err(refuse)?;
-        if self.unwritten.load(Ordering::Relaxed) {
+        if state.loaded == Loaded::New {
             changed.created_at = Some(clock::now());
         }
         store::save(&self.location, &changed)
             .map_err(|error| ApiError::new(StatusCode::INTERNAL_SERVER_ERROR, error))?;
-        self.unwritten.store(false, Ordering::Relaxed);
-        *state = changed;
+        state.loaded = Loaded::FromFile;
+        state.snapshot = Arc::new(changed);
         drop(state);
         self.version.send_modify(|version| *version += 1);
         Ok(value)
@@ -103,7 +111,10 @@ impl Shared {
 
     pub(super) fn view(&self) -> View {
         let agent = self.agent().view();
-        let state = self.lock();
+        let (topic, version) = {
+            let state = self.lock();
+            (Arc::clone(&state.snapshot), *self.version.borrow())
+        };
         let ScreenView {
             chains,
             map,
@@ -112,9 +123,9 @@ impl Shared {
             pre_approved,
             expected_answers,
             sent_answers,
-        } = state.topic.screen_view();
+        } = topic.topic.screen_view();
         View {
-            version: *self.version.borrow(),
+            version,
             agent,
             map,
             paths,
@@ -123,7 +134,7 @@ impl Shared {
             pre_approved,
             expected_answers,
             sent_answers,
-            topic: state.clone(),
+            topic,
         }
     }
 }
@@ -163,10 +174,36 @@ pub(super) struct View {
     sent_answers: BTreeMap<u32, Vec<SentAnswer>>,
     version: u64,
     agent: AgentView,
-    topic: StoredTopic,
+    #[serde(serialize_with = "StoredTopic::serialize")]
+    topic: Arc<StoredTopic>,
     chains: BTreeMap<QuestionId, Vec<Vec<ChainLink>>>,
     map: Map,
     paths: BTreeMap<String, Vec<String>>,
     unstamped: Vec<QuestionId>,
     pre_approved: Vec<DecisionId>,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn waiting_stays_visible_until_the_last_wait_finishes() {
+        let dir = tempfile::tempdir().unwrap();
+        let location = store::location_in(dir.path());
+        let (state, loaded) = store::load(&location).unwrap();
+        let shared = Shared::new(
+            state,
+            loaded,
+            location,
+            ConfigFile::per_user(),
+            String::new(),
+        );
+        let first = shared.wait_started();
+        let second = shared.wait_started();
+        drop(first);
+        assert!(shared.view().agent.waiting);
+        drop(second);
+        assert!(!shared.view().agent.waiting);
+    }
 }

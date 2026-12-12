@@ -53,16 +53,16 @@ pub(super) async fn wait(State(shared): State<Arc<Shared>>, body: String) -> Api
     let mut shutdown = shared.shutdown.subscribe();
     loop {
         version.borrow_and_update();
-        let pending = {
-            let state = shared.lock();
+        {
+            let state = shared.snapshot();
             state
                 .topic
                 .check_wait()
                 .map_err(|error| ApiError::new(StatusCode::CONFLICT, error))?;
-            state.topic.pending_events().to_vec()
-        };
-        if !pending.is_empty() {
-            return ok(json!({ "events": pending }));
+            let pending = state.topic.pending_events();
+            if !pending.is_empty() {
+                return ok(json!({ "events": pending }));
+            }
         }
         let timed_out = async {
             match deadline {
@@ -104,14 +104,14 @@ pub(super) async fn end(State(shared): State<Arc<Shared>>) -> ApiResult {
 }
 
 pub(super) async fn result(State(shared): State<Arc<Shared>>) -> Response {
-    let body = shared.lock().to_json();
+    let body = shared.snapshot().to_json();
     ([(header::CONTENT_TYPE, "application/json")], body).into_response()
 }
 
 pub(super) async fn selected_result(State(shared): State<Arc<Shared>>, body: String) -> ApiResult {
     let selection = parse::<shoryo_core::ResultSelection>(&body)?;
     let body = shared
-        .lock()
+        .snapshot()
         .topic
         .selected_result(&selection)
         .map_err(|error| {
