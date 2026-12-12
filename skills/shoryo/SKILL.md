@@ -90,8 +90,11 @@ on; the background needed to read it; options, each with a description and its c
 (この答えだと); and either one recommended option with what it rests on
 (`recommendation_basis`), or — on a human question only — no recommended option with
 `no_recommendation`. Every question you send has `"class": "human"`. Give every
-decision a short name — it is what chains and the map show — and every round a subject, which
-heads its column on the map. Generate and send only new or changed decisions. Omit unchanged
+decision a short name — it is what chains and the map show — and every round a subject.
+Assign every question to one issue (`group`). Reuse its id across rounds. Send only new or
+changed `groups` to define, rename or move issues under a `parent`, and use `question_groups`
+to reclassify past questions. Use `premises` for dependencies across issues.
+Generate and send only new or changed decisions. Omit unchanged
 record lists, title, original request and finished picture; shoryo retains them. A changed list replaces the whole list; `[]` clears it.
 
 shoryo adds Other (write my answer) to every question, including provisional rows.

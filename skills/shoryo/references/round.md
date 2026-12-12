@@ -9,7 +9,9 @@ refused, so a misspelt field name fails loudly instead of being ignored.
 |---|---|---|
 | `title` | first round | The topic's title, shown at the top of the screen. A later round may change it. |
 | `original_request` | first round | The topic in the person's own words. A later round may change it. |
-| `subject` | yes | The round's subject; it heads the round's column on the map. |
+| `subject` | yes | The round's subject, also used for unclassified items on the map. |
+| `groups` | changes only | Issue definitions `{ "id", "title", "parent"? }`. Reuse an id across rounds. Replace the definition to rename or reparent it; omit `parent` in a replacement to move it to the top. Omitted definitions stay. |
+| `question_groups` | changes only | Object mapping past question ids to new group ids. Only the named questions move, together with all their decisions and rejected options. |
 | `review` | no (`false`) | `true` for a review round. |
 | `fixes` | no | Review rounds: what you fixed from the records without asking. Each is `{ "text", "decision"? }`; name `decision` when the fix changed that decision, and send its new content in `records.decisions`. |
 | `questions` | no | The questions of this round, in the order to show them. A round with none is the result of a converged topic (see "The result round" below). |
@@ -23,6 +25,7 @@ refused, so a misspelt field name fails loudly instead of being ignored.
 | Field | Meaning |
 |---|---|
 | `id` | Your identifier, unique in the topic. A question asked again gets a new id. |
+| `group` | One issue id, defined earlier or in this round. Supply it for every question; omission is accepted for compatibility. Nest issues using `parent`, and express dependencies with `premises`, never with membership. |
 | `text` | The question. |
 | `class` | Always `"human"` (人が決める). `"provisional"` (仮決め) is refused: decide a point the person need not decide yourself and record it in `records.delegated` (see SKILL.md, "What to ask, and what to decide yourself"). The person can still make a question provisional on the screen. |
 | `why_now` | One line: why this is decided now. |
@@ -119,6 +122,7 @@ was, when:
 - a question has a recommended option but no `recommendation_basis`, or its basis is
   `inference`, or has a blank `note`;
 - a `records.delegated` item has a blank `reason`;
+- group ids or titles are blank, a group id occurs twice in one array, the updated hierarchy contains a cycle, a group reference is unknown after all changes, or `question_groups` names anything but a past question;
 - an option has no consequence, a premise names an unknown decision, a question id was used
   before, or the previous round has not been sent.
 
@@ -134,9 +138,14 @@ it is decided and recorded in `delegated` with its grounds.
   "title": "Where the topic data lives",
   "original_request": "I want the brainstorm records kept somewhere I can read later.",
   "subject": "Storage",
+  "groups": [
+    {"id":"storage","title":"Storage"},
+    {"id":"retention","title":"Retention"}
+  ],
   "questions": [
     {
       "id": "q1",
+      "group": "storage",
       "text": "Where should a topic's data be stored?",
       "class": "human",
       "why_now": "Every later question about reading and deleting rests on it.",
@@ -163,6 +172,7 @@ it is decided and recorded in `delegated` with its grounds.
     },
     {
       "id": "q2",
+      "group": "retention",
       "text": "Should a topic's data stay after the topic ends?",
       "class": "human",
       "why_now": "Whether anything is written for later reading depends on it.",
@@ -204,9 +214,15 @@ is asked without a recommendation.
 ```json round
 {
   "subject": "Reading and deleting",
+  "groups": [
+    {"id":"retention","title":"Retention and deletion","parent":"storage"},
+    {"id":"format","title":"File format","parent":"storage"}
+  ],
+  "question_groups": {"q1":"format"},
   "questions": [
     {
       "id": "q3",
+      "group": "retention",
       "text": "Who may delete a topic's data?",
       "class": "human",
       "why_now": "Deleting cannot be undone, and the file now exists.",
@@ -233,6 +249,7 @@ is asked without a recommendation.
     },
     {
       "id": "q5",
+      "group": "storage",
       "text": "Should shoryo warn when a topic's file grows large?",
       "class": "human",
       "why_now": "The file format is settled, so its size is the next thing that affects reading.",
@@ -285,6 +302,7 @@ changed a decision, the review changed `d2`, and a point resting on `d1` is conf
   "questions": [
     {
       "id": "q4",
+      "group": "storage",
       "text": "Is the review complete?",
       "class": "human",
       "why_now": "The specification is written from these records next.",

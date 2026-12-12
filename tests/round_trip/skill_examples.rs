@@ -45,6 +45,55 @@ fn shapes(events: &[Value]) -> Vec<(String, Vec<String>)> {
 }
 
 #[test]
+fn group_changes_survive_restart_without_rewriting_previous_rounds() {
+    let env = Env::new();
+    let server = env.start("groups", &[]);
+    let rounds = skill_examples("json round");
+    let send = |body: &str| {
+        let output = env.run(&["round", "groups"], body);
+        assert!(output.status.success(), "{}", text(&output));
+        choose_where_nothing_is_chosen(&server);
+        server.submit();
+    };
+    send(&rounds[0]);
+    let first = env.result("groups", &["--round", "1"]);
+    assert_eq!(first["question_groups"]["q1"], "storage");
+    send(&rounds[1]);
+    let current = env.result("groups", &["--current"]);
+    assert_eq!(
+        current["question_groups"],
+        json!({"q1":"format","q2":"retention","q3":"retention","q5":"storage"})
+    );
+    assert_eq!(
+        current["groups"],
+        json!([
+            {"id":"storage","title":"Storage"},
+            {"id":"retention","title":"Retention and deletion","parent":"storage"},
+            {"id":"format","title":"File format","parent":"storage"}
+        ])
+    );
+    let file = env.state_file("groups");
+    let before = std::fs::read(&file).unwrap();
+    for change in [
+        json!({"groups":[{"id":"storage","title":"New","parent":"format"}]}),
+        json!({"question_groups":{"q1":"missing"}}),
+    ] {
+        let mut input = change;
+        input["subject"] = json!("Invalid");
+        assert!(
+            !env.run(&["round", "groups"], &input.to_string())
+                .status
+                .success()
+        );
+        assert_eq!(std::fs::read(&file).unwrap(), before);
+    }
+    drop(server);
+    let _restarted = env.start("groups", &[]);
+    assert_eq!(env.result("groups", &["--current"]), current);
+    assert_eq!(env.result("groups", &["--round", "1"]), first);
+}
+
+#[test]
 fn skill_examples_are_accepted() {
     let rounds = skill_examples("json round");
     let replies = skill_examples("json reply");

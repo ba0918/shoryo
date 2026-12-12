@@ -4,6 +4,11 @@ use std::fmt;
 /// Why a round was not accepted. Returned to the agent, never shown to the person.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum RoundRefusal {
+    BlankGroup,
+    DuplicateGroup(crate::GroupId),
+    GroupCycle(crate::GroupId),
+    UnknownGroup(crate::GroupId),
+    UnknownPastQuestion(QuestionId),
     RoundNumberExhausted,
     Explanation(crate::ExplanationError),
     PreviousRoundNotSubmitted {
@@ -51,6 +56,11 @@ pub enum RoundRefusal {
 impl fmt::Display for RoundRefusal {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
+            Self::BlankGroup => write!(f, "group id and title must not be blank"),
+            Self::DuplicateGroup(id) => write!(f, "duplicate group id: {}", id.0),
+            Self::GroupCycle(id) => write!(f, "parent cycle at group {}", id.0),
+            Self::UnknownGroup(id) => write!(f, "unknown group: {:?}", id.0),
+            Self::UnknownPastQuestion(id) => write!(f, "unknown past question: {id}"),
             Self::RoundNumberExhausted => write!(f, "no more round numbers can be allocated"),
             Self::Explanation(error) => error.fmt(f),
             Self::PreviousRoundNotSubmitted { round } => {

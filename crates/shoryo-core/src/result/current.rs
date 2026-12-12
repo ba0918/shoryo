@@ -6,7 +6,9 @@ use crate::{DecisionId, Delegated, InReview, Origin, Rejected, SentAs, Topic, Un
 
 pub(super) fn result(topic: &Topic) -> String {
     let index = Index::new(topic);
+    let empty = crate::Classification::default();
     json(&Current {
+        classification: topic.current_round().map_or(&empty, |r| &r.classification),
         title: &topic.title,
         original_request: &topic.original_request,
         ended: topic.ended,
@@ -45,6 +47,8 @@ pub(super) fn result(topic: &Topic) -> String {
 
 #[derive(Serialize)]
 struct Current<'a> {
+    #[serde(flatten)]
+    classification: &'a crate::Classification,
     title: &'a str,
     original_request: &'a str,
     ended: bool,

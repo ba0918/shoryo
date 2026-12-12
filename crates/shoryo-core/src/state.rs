@@ -26,8 +26,9 @@ pub struct Topic {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Round {
     pub number: u32,
-    /// The subject, shown as the map column's heading.
     pub subject: String,
+    #[serde(flatten)]
+    pub classification: Classification,
     pub review: bool,
     pub fixes: Vec<Fix>,
     pub questions: Vec<Question>,
@@ -44,6 +45,27 @@ pub struct Round {
     pub sent_at: Option<Timestamp>,
     /// For a sent result round: whether the person proceeded or asked for reviews.
     pub sent_as: Option<SentAs>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Classification {
+    #[serde(default)]
+    pub groups: Vec<Group>,
+    #[serde(default)]
+    pub question_groups: std::collections::BTreeMap<QuestionId, GroupId>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(transparent)]
+pub struct GroupId(pub String);
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Group {
+    pub id: GroupId,
+    pub title: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub parent: Option<GroupId>,
 }
 
 /// The records a round showed besides decisions, kept so a past result can be drawn as it

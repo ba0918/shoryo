@@ -102,7 +102,9 @@ Unknown fields and old `text`/`diagram` reply inputs are refused.
 
 ## The result
 
-Start with `shoryo result <topic> --current` when writing a specification or resuming. It returns
+Start with `shoryo result <topic> --current` when writing a specification or resuming.
+Read `groups` and `question_groups` for the latest issue definitions and assignments.
+`--round N` gives the same fields as they stood in that round. The current result also returns
 `title`, `original_request`, `ended`, `latest_round`, `pending_events` (the unacknowledged count),
 and `records`. Decision entries contain `id`, `name`, `text`, `origin`, `origin_round` and `pre_approved`; their
 text is the exact latest content, not a generated summary. The other records are `not_building`,

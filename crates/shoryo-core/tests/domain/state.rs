@@ -42,6 +42,7 @@ fn question(id: &str) -> Question {
 fn state_round_trips_through_json() {
     let mut topic = Topic::new("Data store", "Where should the data live?");
     topic.rounds.push(Round {
+        classification: Default::default(),
         number: 1,
         subject: "Storage".into(),
         review: false,

@@ -15,6 +15,10 @@ use crate::state::{
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct RoundInput {
+    #[serde(default)]
+    pub groups: Vec<crate::Group>,
+    #[serde(default)]
+    pub question_groups: std::collections::BTreeMap<QuestionId, crate::GroupId>,
     pub title: Option<String>,
     pub original_request: Option<String>,
     pub subject: String,
@@ -44,6 +48,7 @@ pub struct FixInput {
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct QuestionInput {
+    pub group: Option<crate::GroupId>,
     pub id: QuestionId,
     pub text: String,
     pub class: Class,
@@ -109,6 +114,7 @@ impl RoundInput {
     }
 }
 
+mod groups;
 mod records;
 mod refusal;
 mod validation;
@@ -121,6 +127,7 @@ impl Topic {
     /// leaves the topic as it was; the server owns the one copy of the state.
     pub fn apply_round(&mut self, input: RoundInput) -> Result<u32, RoundRefusal> {
         self.check_round(&input)?;
+        let classification = self.classify(&input)?;
         let number = match self.rounds.last() {
             None => 1,
             Some(round) => round
@@ -155,6 +162,7 @@ impl Topic {
         }
 
         self.rounds.push(Round {
+            classification,
             number,
             subject: input.subject,
             review: input.review,

@@ -14,6 +14,41 @@ fn first_round() -> RoundInput {
     }))
 }
 
+#[test]
+fn inconsistent_group_updates_leave_the_whole_topic_untouched() {
+    let mut topic = topic_with_submitted_round();
+    let mut q = question("new", &[]);
+    q["group"] = json!("missing");
+    for (mut bad, reason) in [
+        (json!({"groups":[{"id":" ","title":"A"}]}), "blank"),
+        (json!({"groups":[{"id":"a","title":" "}]}), "blank"),
+        (
+            json!({"groups":[{"id":"a","title":"A"},{"id":"a","title":"B"}]}),
+            "duplicate",
+        ),
+        (
+            json!({"groups":[{"id":"a","title":"A","parent":"a"}]}),
+            "cycle",
+        ),
+        (
+            json!({"groups":[{"id":"a","title":"A","parent":"x"}]}),
+            "unknown",
+        ),
+        (json!({"questions":[q]}), "unknown"),
+        (
+            json!({"groups":[{"id":"a","title":"A"}],"questions":[question("new",&[])],"question_groups":{"new":"a"}}),
+            "past question",
+        ),
+    ] {
+        bad["subject"] = json!("Update");
+        bad["title"] = json!("Replaced");
+        let before = topic.clone();
+        let error = topic.apply_round(round(bad)).unwrap_err();
+        assert!(error.to_string().contains(reason), "{error}");
+        assert_eq!(topic, before);
+    }
+}
+
 /// A topic whose first round is sent, with decision d1 decided by q1.
 fn topic_with_submitted_round() -> Topic {
     let mut topic = Topic::new("", "");
