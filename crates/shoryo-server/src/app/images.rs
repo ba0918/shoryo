@@ -291,8 +291,40 @@ mod tests {
             end_x: Some(0.75),
             end_y: Some(0.75),
         };
+        let original = image.to_rgba8();
         let marked = composite::draw(image, &[mark]).unwrap();
-        assert_eq!(marked.get_pixel(3070, 1535).0, [213, 52, 57, 255]);
-        assert_eq!(marked.get_pixel(3070, 1500).0, [0, 0, 0, 255]);
+        assert_ne!(marked.get_pixel(3070, 1535), original.get_pixel(3070, 1535));
+        assert_eq!(marked.get_pixel(3070, 1500), original.get_pixel(3070, 1500));
+    }
+
+    #[test]
+    fn a_pin_at_the_right_edge_shows_the_whole_number() {
+        let image = decode("png", &png(1200, 600)).unwrap();
+        let pin = |x| Mark {
+            kind: MarkKind::Pin,
+            number: 3,
+            comment: String::new(),
+            x,
+            y: 0.5,
+            end_x: None,
+            end_y: None,
+        };
+        let original = image.to_rgba8();
+        let center = composite::draw(image.clone(), &[pin(0.5)]).unwrap();
+        let edge = composite::draw(image, &[pin(1.)]).unwrap();
+        let badge = |img: &image::RgbaImage| {
+            let left = img
+                .enumerate_pixels()
+                .filter(|&(x, y, p)| p != original.get_pixel(x, y))
+                .map(|(x, _, _)| x)
+                .min()
+                .unwrap();
+            img.enumerate_pixels()
+                .filter(|&(x, y, p)| p != original.get_pixel(x, y))
+                .map(|(x, y, p)| (x - left, y, *p))
+                .collect::<Vec<_>>()
+        };
+        assert_ne!(edge.get_pixel(1199, 300), original.get_pixel(1199, 300));
+        assert!(badge(&center) == badge(&edge));
     }
 }

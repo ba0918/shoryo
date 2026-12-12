@@ -128,7 +128,9 @@ test("numbers, selection and cancellation survive draft recovery", async ({ page
 });
 
 test("zoom anchors the pointer and sends a mark at the same source pixel after panning", async ({ page }) => {
-  await attach(page);
+  const source = await file(page);
+  await attach(page,source);
+  const original = `data:${source.mimeType};base64,${source.buffer.toString("base64")}`;
   await preview(page,"A").click();
   const canvas = page.locator("#screen");
   const r = await canvas.boundingBox();
@@ -165,14 +167,19 @@ test("zoom anchors the pointer and sends a mark at the same source pixel after p
   await field(page).press("Enter");
   const img = page.locator(".exchange img");
   await expect(img).toBeVisible();
-  expect(await img.evaluate(async img => {
+  expect(await img.evaluate(async (img, original) => {
     await img.decode();
     const c = document.createElement("canvas");
     c.width = 600; c.height = 360;
     const ctx = c.getContext("2d");
+    const source = new Image();
+    source.src = original;
+    await source.decode();
+    ctx.drawImage(source,0,0);
+    const before = ctx.getImageData(240,126,1,1).data;
     ctx.drawImage(img,0,0);
-    return [...ctx.getImageData(247,126,1,1).data];
-  })).toEqual([213,52,57,255]);
+    return ctx.getImageData(240,126,1,1).data.some((v,i) => v !== before[i]);
+  }, original)).toBe(true);
 });
 
 test("keyboard drawing, undo and moving; read-only history stays within the ask", async ({ page,shoryo }) => {

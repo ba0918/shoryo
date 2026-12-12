@@ -42,8 +42,12 @@ pub(super) fn draw(image: DynamicImage, marks: &[Mark]) -> Option<RgbaImage> {
         }
     }
     for mark in marks {
-        let (x, y) = (mark.x * w, mark.y * h);
         let radius = 21. * scale;
+        let inset = |position: f32, size: f32| {
+            let margin = radius.min(size / 2.);
+            (position * size).clamp(margin, size - margin)
+        };
+        let (x, y) = (inset(mark.x, w), inset(mark.y, h));
         layer.fill_path(
             &PathBuilder::from_circle(x, y, radius)?,
             &red,
