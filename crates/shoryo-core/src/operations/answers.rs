@@ -1,49 +1,44 @@
+use std::collections::HashMap;
+
 use super::{EventKind, OperationRefusal, SentAnswer};
 use crate::state::{Answer, AnswerMethod, Question, Round, Stamp, Topic};
 
 impl Round {
     pub fn sent_answers(&self) -> Result<Vec<SentAnswer>, OperationRefusal> {
-        self.check_sent_answers()?;
-        self.questions.iter().map(Question::sent_answer).collect()
+        check_ready(&self.questions)?;
+        self.questions
+            .iter()
+            .map(Question::project_answer)
+            .collect()
     }
+}
 
-    fn check_sent_answers(&self) -> Result<(), OperationRefusal> {
-        let empty: Vec<_> = self
-            .questions
+// Report all questions with the highest-priority refusal, in their original order.
+fn check_ready(questions: &[Question]) -> Result<(), OperationRefusal> {
+    let matching = |fails: fn(&Answer) -> bool| {
+        questions
             .iter()
-            .filter(|q| q.answer.empty_custom_body())
+            .filter(|q| fails(&q.answer))
             .map(|q| q.id.clone())
-            .collect();
-        if !empty.is_empty() {
-            return Err(OperationRefusal::EmptyFreeText { questions: empty });
-        }
-        let unchosen: Vec<_> = self
-            .questions
-            .iter()
-            .filter(|q| q.answer.no_choice())
-            .map(|q| q.id.clone())
-            .collect();
-        if !unchosen.is_empty() {
-            return Err(OperationRefusal::NoChoice {
-                questions: unchosen,
-            });
-        }
-        let unstamped: Vec<_> = self
-            .questions
-            .iter()
-            .filter(|q| q.answer.stamp.is_none())
-            .map(|q| q.id.clone())
-            .collect();
-        if !unstamped.is_empty() {
-            return Err(OperationRefusal::Unstamped {
-                questions: unstamped,
-            });
-        }
-        for question in &self.questions {
-            question.check_answer()?;
-        }
-        Ok(())
+            .collect::<Vec<_>>()
+    };
+    let empty = matching(Answer::empty_custom_body);
+    if !empty.is_empty() {
+        return Err(OperationRefusal::EmptyFreeText { questions: empty });
     }
+    let unchosen = matching(Answer::no_choice);
+    if !unchosen.is_empty() {
+        return Err(OperationRefusal::NoChoice {
+            questions: unchosen,
+        });
+    }
+    let unstamped = matching(|answer| answer.stamp.is_none());
+    if !unstamped.is_empty() {
+        return Err(OperationRefusal::Unstamped {
+            questions: unstamped,
+        });
+    }
+    Ok(())
 }
 
 impl Answer {
@@ -59,16 +54,11 @@ impl Answer {
 
 impl Question {
     pub(crate) fn sent_answer(&self) -> Result<SentAnswer, OperationRefusal> {
-        if self.answer.empty_custom_body() {
-            return Err(OperationRefusal::EmptyFreeText {
-                questions: vec![self.id.clone()],
-            });
-        }
-        if self.answer.no_choice() {
-            return Err(OperationRefusal::NoChoice {
-                questions: vec![self.id.clone()],
-            });
-        }
+        check_ready(std::slice::from_ref(self))?;
+        self.project_answer()
+    }
+
+    fn project_answer(&self) -> Result<SentAnswer, OperationRefusal> {
         let stamp = self
             .answer
             .stamp
@@ -137,28 +127,33 @@ impl SentAnswer {
 
 impl Topic {
     pub(crate) fn validate_answers(&self) -> Result<(), OperationRefusal> {
+        let mut submissions = HashMap::new();
+        for event in &self.events {
+            if let EventKind::Submitted { round, .. } = &event.kind {
+                submissions.entry(*round).or_insert_with(HashMap::new);
+            }
+        }
         for round in &self.rounds {
             for q in &round.questions {
                 q.check_answer()?;
             }
             if round.submitted {
-                round.check_sent_answers()?;
+                check_ready(&round.questions)?;
+            }
+            if let Some(counts) = submissions.get_mut(&round.number) {
+                for q in &round.questions {
+                    counts.entry(&q.id).or_insert(q.options.len());
+                }
             }
         }
         for event in &self.events {
             if let EventKind::Submitted { round, answers } = &event.kind {
                 for answer in answers {
                     answer.validate()?;
-                    let q = self
-                        .rounds
-                        .iter()
-                        .filter(|candidate| candidate.number == *round)
-                        .flat_map(|candidate| &candidate.questions)
-                        .find(|q| q.id == answer.question)
-                        .ok_or_else(|| OperationRefusal::InvalidAnswer {
-                            question: answer.question.clone(),
-                        })?;
-                    if answer.choice.is_some_and(|i| i >= q.options.len()) {
+                    let count = submissions
+                        .get(round)
+                        .and_then(|counts| counts.get(&answer.question));
+                    if count.is_none_or(|count| answer.choice.is_some_and(|i| i >= *count)) {
                         return Err(OperationRefusal::InvalidAnswer {
                             question: answer.question.clone(),
                         });

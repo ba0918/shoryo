@@ -345,11 +345,7 @@ impl Topic {
         {
             return Err(OperationRefusal::NotCurrentRound { round: made_on });
         }
-        self.open_round()?;
-        let answers = self
-            .current_round()
-            .ok_or(OperationRefusal::NoRound)?
-            .sent_answers()?;
+        let answers = self.open_round()?.sent_answers()?;
         if let Some(expected) = expected {
             for answer in expected {
                 answer.validate()?;
