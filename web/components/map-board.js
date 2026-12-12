@@ -220,9 +220,59 @@ function wire({ edge, start, end, first, bypass, last }) {
     "g",
     { class: "map-edge", "data-map-edge": `${from}->${to}`, "data-from": from, "data-to": to },
     svg("path", { d, "marker-end": "url(#map-arrow)" }),
+    svg("path", { d, class: "edge-hit" }),
     svg("circle", { cx: x, cy: y, r: start.radius }),
     text(x, y + 4, String(count), "edge-label", "middle"),
   );
+}
+
+function highlightConnections(content, selection) {
+  const cards = new Map([...content.querySelectorAll(":scope > .map-card > .map-node")]
+    .map((node) => [node.dataset.mapNode, node]));
+  const edges = [...content.querySelectorAll(".map-edge")];
+  const pinned = cards.get(selection?.key);
+  let active;
+  function paint(target) {
+    if (target === active) return;
+    active = target;
+    const key = target?.dataset.mapNode;
+    const roles = new Map();
+    for (const edge of edges) {
+      const { from, to } = edge.dataset;
+      let direction;
+      if (edge === target) {
+        roles.set(from, "in");
+        roles.set(to, "out");
+        direction = "out";
+      } else if (key === to || key === from) {
+        direction = key === to ? "in" : "out";
+        const peer = key === to ? from : to;
+        roles.set(peer, roles.has(peer) ? "both" : direction);
+      }
+      if (direction) edge.dataset.direction = direction;
+      else delete edge.dataset.direction;
+    }
+    content.classList.toggle("tracing", roles.size > 0);
+    for (const [id, node] of cards) {
+      if (roles.has(id)) node.dataset.peer = roles.get(id);
+      else delete node.dataset.peer;
+    }
+  }
+
+  if (pinned) return paint(pinned);
+  function connectionAt(el) {
+    const area = el.closest(".map-card, .map-edge");
+    if (area?.parentNode !== content) return null;
+    return area.matches(".map-edge") ? area : area.querySelector(".map-node");
+  }
+  content.addEventListener("pointerover", (event) => {
+    if (event.pointerType !== "touch") paint(connectionAt(event.target));
+  });
+  content.addEventListener("pointerleave", () => paint(null));
+  content.addEventListener("focusin", ({ target }) => {
+    if (target.matches(":focus-visible")) paint(connectionAt(target));
+  });
+  content.addEventListener("focusout", () => paint(null));
 }
 
 export function board(map, t, handlers, narrow) {
@@ -233,14 +283,18 @@ export function board(map, t, handlers, narrow) {
     svg(
       "defs",
       {},
-      svg(
+      svg("linearGradient", { id: "map-both" },
+        svg("stop", { offset: "50%", "stop-color": "var(--premise)" }),
+        svg("stop", { offset: "50%", "stop-color": "var(--dependent)" })),
+      ...[["map-arrow", "--muted"], ["map-in", "--premise"], ["map-out", "--dependent"]].map(([id, color]) => svg(
         "marker",
-        { id: "map-arrow", markerWidth: 8, markerHeight: 8, refX: 7, refY: 4, orient: "auto" },
-        svg("path", { d: "M0 0 L8 4 L0 8Z", fill: "var(--muted)" }),
-      ),
+        { id, markerUnits: "userSpaceOnUse", markerWidth: 12, markerHeight: 12, refX: 11, refY: 6, orient: "auto" },
+        svg("path", { d: "M0 0 L12 6 L0 12Z", fill: `var(${color})` }),
+      )),
     ),
     routes.map(wire),
     boxes.map((box) => drawCard(box, t, handlers)),
   );
+  if (map.edges.length && map.mode === "detail") highlightConnections(content, map.selection);
   return { content, size, svg: svg("svg", { class: "map", width: "100%", height: "100%" }, content) };
 }

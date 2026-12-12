@@ -2349,10 +2349,40 @@ svg.map .node-mark.recheck {
   fill: var(--warn);
 }
 
+svg.map, .map-hint {
+  --premise: light-dark(#165ac6, #68b7ff);
+  --dependent: light-dark(#b54a00, #ffa052);
+}
+
+svg.map .map-edge { opacity: .65; }
+svg.map .tracing .map-edge { opacity: .13; }
+svg.map .tracing .map-edge[data-direction] { opacity: 1; }
+svg.map [data-direction=in], svg.map [data-peer=in], .map-hint .premise { color: var(--premise); }
+svg.map [data-direction=out], svg.map [data-peer=out], .map-hint .dependent { color: var(--dependent); }
+svg.map .map-node[data-peer] rect {
+  stroke: currentColor;
+  stroke-width: 3;
+}
+svg.map .map-node[data-peer=both] rect { stroke: url(#map-both); }
+
 svg.map .map-edge path {
   fill: none;
   stroke: var(--muted);
   stroke-width: 1.5;
+}
+
+svg.map [data-direction=in] path:first-child { marker-end: url(#map-in); }
+svg.map [data-direction=out] path:first-child { marker-end: url(#map-out); }
+svg.map .map-edge[data-direction] path:first-child,
+svg.map .map-edge[data-direction] circle {
+  stroke: currentColor;
+  stroke-width: 3;
+}
+svg.map .map-edge[data-direction] .edge-label { fill: currentColor; font-weight: 700; }
+svg.map .map-edge .edge-hit {
+  stroke: transparent;
+  stroke-width: 10;
+  pointer-events: stroke;
 }
 
 svg.map .map-edge circle {

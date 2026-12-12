@@ -226,7 +226,9 @@ export class MapTab extends Component {
         this.controls.el,
       ),
       h("div", { class: "map-body" }, this.wrap, this.details),
-      h("span", { class: "map-hint" }, t("map.legend")),
+      h("span", { class: "map-hint" },
+        h("b", { class: "premise" }, t("map.related-path")), " → ",
+        h("b", { class: "dependent" }, t("map.related-impact")), " · ", t("map.legend")),
     );
   }
 

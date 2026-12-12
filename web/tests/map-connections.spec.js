@@ -1,6 +1,6 @@
 import { expect, test } from "./fixtures.js";
 import { decision, question } from "./rounds.js";
-import { action, tab } from "./screen.js";
+import { action, node, tab } from "./screen.js";
 
 const connections = [[1, 5, 1], [2, 6, 2], [1, 4, 3], [2, 3, 4], [5, 1, 5], [4, 1, 2], [3, 2, 3]];
 
@@ -29,6 +29,34 @@ async function sixIssues(shoryo, page) {
   await page.goto(shoryo.url);
   await tab(page, "map").click();
 }
+
+test("Hover and selection distinguish incoming and outgoing connections; a count isolates one arrow", async ({ shoryo, page }) => {
+  await sixIssues(shoryo, page);
+  await action(page, "map-fit").click();
+  const edge = (a, b) => page.locator(`[data-map-edge="g:${a}->g:${b}"]`);
+  const stroke = (el) => el.evaluate((item) => getComputedStyle(item).stroke);
+  const opacity = (el) => el.evaluate((item) => Number(getComputedStyle(item).opacity));
+  const incoming = edge(3, 2), outgoing = edge(2, 6), other = edge(1, 5);
+  const normal = await opacity(other);
+  const card = node(page, "g:2");
+  await card.hover();
+  expect(await opacity(other)).toBeLessThan(normal);
+  const blue = await stroke(incoming.locator("path").first());
+  const orange = await stroke(outgoing.locator("path").first());
+  expect(blue).not.toBe(orange);
+  expect(await stroke(node(page, "g:6").locator("rect"))).toBe(orange);
+  await outgoing.locator("text").hover();
+  expect(await opacity(incoming)).toBeLessThan(await opacity(outgoing));
+  expect(await stroke(card.locator("rect"))).toBe(blue);
+  await card.click();
+  await tab(page, "map").hover();
+  expect(await opacity(other)).toBeLessThan(normal);
+  await action(page, "close-details").click();
+  expect(await opacity(other)).toBe(normal);
+  await card.focus();
+  await page.keyboard.press("Tab");
+  expect(await opacity(other)).toBeLessThan(normal);
+});
 
 async function readableConnections(page) {
   await action(page, "map-fit").click();
