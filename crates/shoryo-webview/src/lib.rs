@@ -44,8 +44,6 @@ mod tests {
     #[test]
     fn media_types_follow_the_file_extension() {
         for (path, expected) in [
-            ("index.html", "text/html; charset=utf-8"),
-            ("style.css", "text/css; charset=utf-8"),
             ("components/card.js", "text/javascript; charset=utf-8"),
             ("icon.svg", "image/svg+xml"),
             ("data.json", "application/json"),
@@ -58,10 +56,6 @@ mod tests {
 
     #[test]
     fn every_embedded_asset_is_served_with_a_known_media_type() {
-        assert!(
-            Screen::iter().next().is_some(),
-            "the binary must contain the screen"
-        );
         // Browsers refuse module scripts and style sheets sent as octet-stream.
         for path in Screen::iter() {
             let asset = file(&path).expect("every embedded asset is retrievable");
@@ -70,10 +64,19 @@ mod tests {
                 "unknown media type: {path}"
             );
         }
-        assert_eq!(
-            file("index.html").map(|asset| asset.content_type),
-            Some("text/html; charset=utf-8")
-        );
+    }
+
+    #[test]
+    fn the_embedded_page_includes_its_script_and_stylesheet() {
+        for (path, expected) in [
+            ("index.html", "text/html; charset=utf-8"),
+            ("app.js", "text/javascript; charset=utf-8"),
+            ("style.css", "text/css; charset=utf-8"),
+        ] {
+            let asset = file(path).unwrap_or_else(|| panic!("missing: {path}"));
+            assert!(!asset.bytes.is_empty(), "empty: {path}");
+            assert_eq!(asset.content_type, expected, "{path}");
+        }
     }
 
     #[test]
