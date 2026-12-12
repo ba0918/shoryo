@@ -31,12 +31,17 @@ function fresh() {
 
 const revision = draft => draft ? draft.revision ?? "legacy" : null;
 
+function retainAttachedEdit(draft) {
+  if (draft.edit && !draft.images.some(image => image.label === draft.edit.label)) draft.edit = null;
+}
+
 export class AskDrafts {
   records = new Map();
   busy = new Set();
   errors = new Map();
   unsaved = new Set();
   committed = new Map();
+  removals = new Map();
   mode = "near";
 
   constructor(topic, round, notify) {
@@ -78,6 +83,7 @@ export class AskDrafts {
 
   reset(id, draft) {
     for (const image of this.records.get(id).images) URL.revokeObjectURL(image.url);
+    if (draft) retainAttachedEdit(draft);
     for (const image of draft?.images ?? []) image.url = URL.createObjectURL(image.file);
     this.records.set(id, draft ? { ...draft, revision: revision(draft) } : fresh());
     this.errors.delete(id);
@@ -90,6 +96,8 @@ export class AskDrafts {
   save(id, changes) {
     const draft = this.records.get(id);
     Object.assign(draft, changes, { revision: crypto.getRandomValues(new Uint32Array(4)).join("-") });
+    retainAttachedEdit(draft);
+    if (changes.images) return this.write([this.scope, id], draft);
     const latest = draft.revision;
     // A superseded paste can exhaust quota and delay the replacement past page unload.
     queueMicrotask(() => {
@@ -114,7 +122,10 @@ export class AskDrafts {
         const request = store.get(key);
         request.onsuccess = () => {
           // The previous write may still have been pending when this transaction was queued.
-          if (revision(request.result) === (this.committed.get(id) ?? null)) return;
+          if (revision(request.result) === (this.committed.get(id) ?? null)) {
+            transaction.commit();
+            return;
+          }
           superseded = value === null;
           transaction.abort();
           if (superseded && this.records.get(id).revision === null) this.replace(id, request.result);
@@ -155,6 +166,7 @@ export class AskDrafts {
   }
 
   async attach(id, files, t) {
+    if (this.removals.has(id)) await this.removals.get(id);
     if (this.submitting || this.busy.has(id)) return;
     const draft = this.records.get(id);
     this.errors.delete(id);
@@ -182,11 +194,20 @@ export class AskDrafts {
     }
   }
 
-  remove(id, label) {
+  async remove(id, label) {
+    if (this.busy.has(id) || this.submitting) return;
     const draft = this.records.get(id);
-    URL.revokeObjectURL(draft.images.find(i => i.label === label).url);
+    const removed = draft.images.find(i => i.label === label);
+    this.busy.add(id);
+    this.notify();
     this.errors.delete(id);
-    this.save(id, { images: draft.images.filter(i => i.label !== label) });
+    const pending = this.save(id, { images: draft.images.filter(i => i !== removed) });
+    this.removals.set(id, pending);
+    await pending;
+    this.removals.delete(id);
+    URL.revokeObjectURL(removed.url);
+    this.busy.delete(id);
+    this.notify();
   }
 
   edit(id, edit, mode) {

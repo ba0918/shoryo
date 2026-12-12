@@ -716,8 +716,7 @@ function handle(event) {
     case "attach":
       return drafts.attach(event.id, event.files, translator(ui.config.language));
     case "remove-image":
-      drafts.remove(event.id, event.label);
-      break;
+      return drafts.remove(event.id, event.label);
     case "send-ask":
       return sendAsk(event.id);
     case "edit-image":

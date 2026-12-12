@@ -334,6 +334,26 @@ test("a successful ask cannot delete another tab's newer draft", async ({page,co
   await expect(field(page)).toHaveValue("second");
 });
 
+test("deleting an image being edited in another tab leaves the remaining draft usable", async ({page,context,shoryo}) => {
+  await stampAll(shoryo);
+  const writer = await context.newPage();
+  await writer.goto(shoryo.url);
+  await field(writer).fill("keep this");
+  await attach(writer,await file(writer),await file(writer));
+  await preview(writer,"A").click();
+  await draw(writer,"point",.5,.5);
+  await action(page,"send").click();
+  await action(page,"cancel-send").click();
+  await page.locator("[data-delete-image=A]").click();
+  await expect(preview(page,"A")).toHaveCount(0);
+  await page.reload();
+  await expect(field(page)).toHaveValue("keep this");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(preview(page,"A")).toHaveCount(0);
+  await preview(page,"B").click();
+  await expect(page.locator("#screen")).toBeVisible();
+});
+
 test("submission in another tab retires the editor before the next round", async ({page,context,shoryo}) => {
   await stampAll(shoryo);
   const sender = await context.newPage();
