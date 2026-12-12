@@ -1,139 +1,18 @@
 //! The shoryo command: starts a topic's server and runs the agent's commands against it.
 
+mod cli;
 mod client;
+mod ps;
+
+use cli::{Cli, Commands};
 
 use std::io::Read;
-use std::net::{IpAddr, Ipv4Addr};
 use std::path::PathBuf;
 use std::process::ExitCode;
 
-use clap::{Args, Parser, Subcommand, ValueEnum};
-use shoryo_server::listing;
-use shoryo_server::location::{self, TopicLocation, TopicName};
-use shoryo_server::{AskId, DecisionId, QuestionId, ResultSelection, ServeOptions, serve};
-
-/// Run brainstorm rounds on a local browser screen instead of the chat.
-#[derive(Parser)]
-#[command(version, about)]
-struct Cli {
-    #[command(subcommand)]
-    command: Commands,
-}
-
-#[derive(Subcommand)]
-enum Commands {
-    /// Start the topic's server and keep it running; prints the page's URL.
-    Start {
-        topic: String,
-        /// The address to listen on; anything but 127.0.0.1 serves plain HTTP to others.
-        #[arg(long, default_value_t = IpAddr::V4(Ipv4Addr::LOCALHOST))]
-        bind: IpAddr,
-        /// A fixed port; without it a free port is used.
-        #[arg(long)]
-        port: Option<u16>,
-    },
-    /// Put the next round on the screen; reads the round as JSON from FILE or stdin.
-    Round {
-        topic: String,
-        file: Option<PathBuf>,
-    },
-    /// Wait for events on the screen and print them as JSON.
-    Wait {
-        topic: String,
-        /// Ids of the events received last time, comma-separated.
-        #[arg(long, value_delimiter = ',')]
-        ack: Vec<u64>,
-        /// Return with no events after this many seconds.
-        #[arg(long)]
-        timeout: Option<u64>,
-    },
-    /// Reply to an ask; reads the reply as JSON from FILE or stdin.
-    Reply {
-        topic: String,
-        ask: u64,
-        file: Option<PathBuf>,
-    },
-    /// End the topic.
-    End { topic: String },
-    /// Print current records, selected history, or the whole topic as JSON.
-    Result(ResultArgs),
-    /// Stop the topic's server.
-    Stop { topic: String },
-    /// List the topics of this repository and their servers' PIDs and page URLs.
-    ///
-    /// Reads the topics' files only and never asks a server, so it works from any directory.
-    /// Prints a table for people by default, unlike wait and result, which print JSON.
-    Ps(PsArgs),
-}
-
-#[derive(Args)]
-struct PsArgs {
-    /// Also list stopped topics.
-    #[arg(short = 'a', long)]
-    all: bool,
-    /// List every repository's topics, not only this repository's.
-    #[arg(long)]
-    all_repos: bool,
-    /// text: a table for people, whose look may change. json: an array other tools may read.
-    #[arg(long, value_enum, default_value_t = Format::Text)]
-    format: Format,
-}
-
-#[derive(Clone, Copy, ValueEnum)]
-enum Format {
-    Text,
-    Json,
-}
-
-#[derive(Args)]
-#[group(skip)]
-#[command(group(clap::ArgGroup::new("selection").args(["current", "round", "decision", "answer", "question", "ask"]).multiple(false)))]
-struct ResultArgs {
-    topic: String,
-    /// Print current records without questions, explanations or old decision versions.
-    #[arg(long)]
-    current: bool,
-    /// Print one complete round, including its questions, answers and explanations.
-    #[arg(long)]
-    round: Option<u32>,
-    /// Print one decision with its full content history.
-    #[arg(long)]
-    decision: Option<String>,
-    /// Print only a question's sent answer and links to related asks.
-    #[arg(long)]
-    answer: Option<String>,
-    /// Print one complete question, including its background, options and drafts.
-    #[arg(long)]
-    question: Option<String>,
-    /// Print one ask and its reply, without expanding follow-up chains.
-    #[arg(long)]
-    ask: Option<u64>,
-}
-
-impl ResultArgs {
-    fn into_request(self) -> (String, Option<ResultSelection>) {
-        let selection = if self.current {
-            Some(ResultSelection::Current {})
-        } else if let Some(number) = self.round {
-            Some(ResultSelection::Round { number })
-        } else if let Some(id) = self.decision {
-            Some(ResultSelection::Decision {
-                id: DecisionId::new(id),
-            })
-        } else if let Some(id) = self.answer {
-            Some(ResultSelection::Answer {
-                id: QuestionId::new(id),
-            })
-        } else if let Some(id) = self.question {
-            Some(ResultSelection::Question {
-                id: QuestionId::new(id),
-            })
-        } else {
-            self.ask.map(|id| ResultSelection::Ask { id: AskId(id) })
-        };
-        (self.topic, selection)
-    }
-}
+use clap::Parser;
+use shoryo_server::location::{TopicLocation, TopicName};
+use shoryo_server::{ServeOptions, serve};
 
 fn main() -> ExitCode {
     match run(Cli::parse().command) {
@@ -206,41 +85,8 @@ fn run(command: Commands) -> Result<(), String> {
             client::connect(&locate(&topic)?)?.post("stop", String::new())?;
             Ok(())
         }
-        Commands::Ps(args) => ps(&args),
+        Commands::Ps(args) => ps::run(&args),
     }
-}
-
-fn ps(args: &PsArgs) -> Result<(), String> {
-    let start = current_dir()?;
-    let current = location::repository_dir(&start).map_err(|error| error.to_string())?;
-    let root = location::data_root().map_err(|error| error.to_string())?;
-    let range = if args.all_repos {
-        listing::Range::AllRepositories
-    } else {
-        listing::Range::Repository(current)
-    };
-    let target = if args.all {
-        listing::Target::All
-    } else {
-        listing::Target::Running
-    };
-    let listed = listing::list(&root, &range, target).map_err(|error| error.to_string())?;
-    for warning in &listed.unreadable_repositories {
-        eprintln!("shoryo: warning: {warning}");
-    }
-    let selection = listed.selection;
-    for warning in selection
-        .topics
-        .iter()
-        .filter_map(listing::ListedTopic::warning)
-    {
-        eprintln!("shoryo: warning: {warning}");
-    }
-    match args.format {
-        Format::Text => print!("{}", listing::render_text(&selection, &range, target)),
-        Format::Json => println!("{}", listing::render_json(&selection.topics)),
-    }
-    Ok(())
 }
 
 fn current_dir() -> Result<PathBuf, String> {
