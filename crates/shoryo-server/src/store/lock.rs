@@ -36,27 +36,17 @@ impl Lock {
         }
         let guard = crate::files::open_lock(&guard_path)
             .map_err(|error| ServerError::io(&guard_path, error))?;
-        let mut attempts = 0;
-        loop {
-            match guard.try_lock() {
-                Ok(()) => break,
-                Err(TryLockError::Error(error)) => {
-                    return Err(ServerError::io(&guard_path, error));
+        match lock_after_probes(&guard, std::thread::sleep) {
+            Ok(()) => {}
+            Err(TryLockError::Error(error)) => return Err(ServerError::io(&guard_path, error)),
+            Err(TryLockError::WouldBlock) => {
+                if let Ok(Some(pid)) = lock_pid(&path) {
+                    return Err(already_running(location, pid));
                 }
-                // A command checking whether the topic runs holds the guard for an instant.
-                Err(TryLockError::WouldBlock) if attempts < PROBE_RETRIES => {
-                    attempts += 1;
-                    std::thread::sleep(PROBE_WAIT);
-                }
-                Err(TryLockError::WouldBlock) => {
-                    if let Ok(Some(pid)) = lock_pid(&path) {
-                        return Err(already_running(location, pid));
-                    }
-                    return Err(ServerError::io(
-                        &path,
-                        std::io::Error::other("another server is acquiring the topic lock"),
-                    ));
-                }
+                return Err(ServerError::io(
+                    &path,
+                    std::io::Error::other("another server is acquiring the topic lock"),
+                ));
             }
         }
         let own = std::process::id();
@@ -152,6 +142,16 @@ impl Drop for Lock {
 /// How long and how often `Lock::take` waits for a command that is only checking the guard.
 const PROBE_WAIT: Duration = Duration::from_millis(5);
 const PROBE_RETRIES: u32 = 20;
+
+fn lock_after_probes(guard: &File, mut wait: impl FnMut(Duration)) -> Result<(), TryLockError> {
+    for _ in 0..PROBE_RETRIES {
+        match guard.try_lock() {
+            Err(TryLockError::WouldBlock) => wait(PROBE_WAIT),
+            result => return result,
+        }
+    }
+    guard.try_lock()
+}
 
 /// Whether a server runs for the topic whose guard and lock are at `guard` and `lock`: its
 /// guard is locked. Checking takes a shared lock for an instant, which `Lock::take` waits out.
@@ -287,17 +287,13 @@ mod tests {
     fn a_start_is_not_refused_while_another_command_checks_the_lock() {
         let dir = tempfile::tempdir().unwrap();
         let location = location_in(dir.path());
-        let probe = crate::files::open_lock(&dir.path().join("lock.guard")).unwrap();
+        let probe = crate::files::open_lock(&location.guard_file()).unwrap();
         probe.try_lock_shared().unwrap();
-        let release = std::thread::spawn(move || {
-            std::thread::sleep(std::time::Duration::from_millis(5));
-            drop(probe);
-        });
-
-        let taken = Lock::take(&location);
-        release.join().unwrap();
+        let guard = crate::files::open_lock(&location.guard_file()).unwrap();
+        let taken = lock_after_probes(&guard, |_| probe.unlock().unwrap());
 
         assert!(taken.is_ok(), "{:?}", taken.err());
+        assert!(is_running(&location.guard_file(), &location.lock_file()).unwrap());
     }
 
     #[test]
