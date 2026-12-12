@@ -171,7 +171,8 @@ mod tests {
 
     fn new_topic(dir: &std::path::Path) -> Arc<Shared> {
         let location = store::location_in(dir);
-        let (state, loaded) = store::load(&location).unwrap();
+        let (state, loaded) =
+            store::load(&location).expect("the empty directory starts a new topic");
         Shared::new(
             state,
             loaded,

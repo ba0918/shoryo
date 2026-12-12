@@ -142,7 +142,7 @@ mod tests {
         ureq::http::Response::builder()
             .status(status)
             .body(ureq::Body::builder().data(body))
-            .unwrap()
+            .expect("the test uses a valid HTTP status")
     }
 
     #[test]

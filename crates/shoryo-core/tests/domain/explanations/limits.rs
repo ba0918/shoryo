@@ -250,7 +250,7 @@ fn check_round_and_reply(part: Value, valid: bool) {
     let mut topic = accept(json!([]));
     topic
         .ask(QuestionId::new("q1"), "Why?".into(), None, vec![])
-        .unwrap();
+        .expect("the first question is open for an ask");
     let before = topic.clone();
     let reply = serde_json::from_value::<Reply>(json!({"parts":parts}));
     let accepted = reply.is_ok_and(|reply| topic.reply(AskId(1), reply).is_ok());
