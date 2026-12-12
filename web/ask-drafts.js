@@ -30,6 +30,7 @@ function fresh() {
 }
 
 const revision = draft => draft ? draft.revision ?? "legacy" : null;
+const newRevision = () => crypto.getRandomValues(new Uint32Array(4)).join("-");
 
 function retainAttachedEdit(draft) {
   if (draft.edit && !draft.images.some(image => image.label === draft.edit.label)) draft.edit = null;
@@ -132,7 +133,7 @@ export class AskDrafts {
 
   save(id, changes) {
     const draft = this.records.get(id);
-    Object.assign(draft, changes, { revision: crypto.getRandomValues(new Uint32Array(4)).join("-") });
+    Object.assign(draft, changes, { revision: newRevision() });
     retainAttachedEdit(draft);
     if (changes.images) return this.write([this.scope, id], draft);
     const latest = draft.revision;
@@ -228,7 +229,11 @@ export class AskDrafts {
       const images = files.map((file, i) => ({
         file, url: URL.createObjectURL(file), label: imageLabel(draft.next + i), annotations: [], next: 1,
       }));
-      this.save(id, { images: draft.images.concat(images), next: draft.next + images.length });
+      // An unrelated render must not expose files that a reload cannot yet recover.
+      const attached = { ...draft, images: draft.images.concat(images),
+        next: draft.next + images.length, revision: newRevision() };
+      await this.write([this.scope, id], attached);
+      this.records.set(id, attached);
     } catch (error) {
       this.errors.set(id, error.message);
     } finally {

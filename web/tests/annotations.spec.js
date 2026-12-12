@@ -127,6 +127,63 @@ test("numbers, selection and cancellation survive draft recovery", async ({ page
   expect(ask.text).toBe("画像Bの③");
 });
 
+async function pasteLargeImage(page) {
+  await field(page).evaluate(async input => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 1600;
+    canvas.height = 1000;
+    const ctx = canvas.getContext("2d");
+    const pixels = ctx.createImageData(canvas.width,canvas.height);
+    for (let i = 0; i < pixels.data.length; i++) pixels.data[i] = (i * (i >> 9) ^ (i >> 3)) & 255;
+    ctx.putImageData(pixels,0,0);
+    const blob = await new Promise(resolve => canvas.toBlob(resolve));
+    const transfer = new DataTransfer();
+    transfer.items.add(new File([blob],"screen.png",{type:blob.type}));
+    input.dispatchEvent(new ClipboardEvent("paste",{clipboardData:transfer,bubbles:true}));
+  });
+}
+
+test("an attachment exceeding browser storage stays editable in memory", async ({page}) => {
+  await limitStorage(page);
+  await pasteLargeImage(page);
+  await expect(page.locator(".ask-box:visible").getByRole("status")).toBeVisible();
+  await preview(page,"A").click();
+  await draw(page,"point",.5,.5);
+  await page.locator("#note").fill("kept");
+  await page.locator("#done").click();
+  await expect(page.locator("[data-mark-link=A-1]")).toContainText("kept");
+});
+
+test("editing B as soon as C appears preserves both attachments and the comment on reload", async ({page}) => {
+  await attach(page,await file(page),await file(page));
+  await preview(page,"B").click();
+  await draw(page,"point",.5,.5);
+  await page.locator("#note").fill("original");
+  await page.locator("#done").click();
+  await page.locator("[data-delete-image=A]").click();
+  await expect(preview(page,"A")).toHaveCount(0);
+  const loaded = page.waitForEvent("load");
+  await page.evaluate(() => {
+    const ready = new MutationObserver(() => {
+      if (!document.querySelector('[data-preview=C]:enabled')) return;
+      ready.disconnect();
+      document.querySelector("[data-mark-link=B-1]").click();
+      const note = document.querySelector("#note");
+      note.focus();
+      note.select();
+      document.execCommand("insertText",false,"new comment");
+      location.reload();
+    });
+    ready.observe(document.body,{childList:true,subtree:true,attributes:true});
+  });
+  await pasteLargeImage(page);
+  await loaded;
+  await expect(page.locator("#note")).toHaveValue("new comment");
+  await page.locator("#cancel").click();
+  await expect(page.locator("[data-mark-link=B-1]")).toContainText("original");
+  await expect(preview(page,"C")).toBeVisible();
+});
+
 test("reloading immediately after rapid comment input restores the last edit and its cancel point", async ({page}) => {
   await attach(page);
   await preview(page,"A").click();
