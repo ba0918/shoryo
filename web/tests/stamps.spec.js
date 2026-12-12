@@ -28,15 +28,24 @@ test.describe("on a round with questions", () => {
     await page.goto(shoryo.url);
   });
 
-  test("send_is_disabled_until_every_question_is_stamped", async ({ page }) => {
-    await expect(action(page, "send")).toBeDisabled();
-    await stamp(card(page, "q2")).click();
-    await expect(action(page, "send")).toBeDisabled();
-
+  test("the final stamp replaces Next with confirmation even outside the last card", async ({ page }) => {
+    const first = card(page, "q2");
+    const next = action(first, "next-question");
+    const before = await next.boundingBox();
     await page.locator("[data-select-question=q4]").click();
     await stamp(card(page, "q4")).click();
-
-    await expect(action(page, "send")).toBeEnabled();
+    await expect(page.locator("[data-unstamped-count]")).toContainText("1");
+    await expect(action(page, "send")).toHaveCount(0);
+    await page.locator("[data-unstamped-count]").click();
+    await stamp(first).click();
+    const send = action(first, "send");
+    await expect(send).toBeEnabled();
+    await expect(next).toHaveCount(0);
+    const after = await send.boundingBox();
+    expect(after.x + after.width).toBeCloseTo(before.x + before.width, 0);
+    await stamp(first).click();
+    await expect(next).toBeVisible();
+    await expect(action(page, "send")).toHaveCount(0);
   });
 
   test("unstamped_count_jumps_to_first_unstamped_question", async ({ page }) => {

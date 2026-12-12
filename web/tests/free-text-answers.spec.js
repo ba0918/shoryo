@@ -523,7 +523,7 @@ test("changing another tab without restamping returns the sender to answering", 
   await confirm(page).locator('[data-action="confirm-send"]').click();
   await expect(confirm(page)).toHaveCount(0);
   await expect(q(page).locator('[data-action="stamp"]')).toHaveAttribute("data-stamp", "none");
-  await expect(page.locator('[data-action="send"]')).toBeDisabled();
+  await expect(page.locator('[data-action="send"]')).toHaveCount(0);
 });
 
 test("keyboard Other selection keeps the custom field through saved SSE and class moves", async ({ shoryo, page }) => {

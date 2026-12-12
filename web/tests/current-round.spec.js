@@ -18,7 +18,7 @@ test("four_tabs_with_english_fixed_text", async ({ page }) => {
   await expect(tabs).toHaveCount(4);
   const fixed = [
     ...(await tabs.all()),
-    action(page, "send"),
+    page.locator("[data-unstamped-count]"),
     action(page, "finished-picture"),
     action(card(page, "q2"), "open"),
     action(card(page, "q2"), "swap"),
@@ -38,7 +38,7 @@ test("next follows the original question order including provisional answers", a
   await expect(card(page, "q3")).toBeVisible();
   await action(card(page, "q3"), "next-question").click();
   await expect(card(page, "q4")).toBeVisible();
-  await expect(action(page, "send")).toBeDisabled();
+  await expect(action(page, "send")).toHaveCount(0);
 });
 
 test("card_starts_folded_and_opens_to_premise_and_option_details", async ({ page }) => {

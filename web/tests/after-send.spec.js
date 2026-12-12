@@ -118,7 +118,7 @@ test("review_request_wait_survives_stopping_review_and_history_keeps_how_the_res
   await shoryo.round({ subject: "Revisit", questions: [question("q5", "Anything else?")] });
   await expect(notice(page)).not.toBeVisible();
   await page.locator('[data-tab=current]').click();
-  await expect(action(page, "send")).toBeVisible();
+  await expect(page.locator("[data-unstamped-count]")).toBeVisible();
 });
 
 test("delayed_reply_and_agent_wait_do_not_clear_the_latest_submission_wait", async ({ shoryo, page }) => {

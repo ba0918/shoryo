@@ -61,31 +61,17 @@ class RecoverableDrafts extends Component {
 
 class SendBar extends Component {
   draw(bar) {
+    if (!bar) return h("div", { hidden: true });
     const t = translator(bar.lang);
-    const status = bar.unstamped > 0
-        ? h(
-            "button",
-            {
-              type: "button",
-              class: "send-status warn link-like",
-              "data-unstamped-count": true,
-              title: t("send.go-unstamped"),
-              onclick: () => this.emit({ type: "go-unstamped" }),
-            },
-            t("send.unstamped", { count: bar.unstamped }),
-          )
-        : h("p", { class: "send-status" }, bar.locked || bar.result ? "" : t("send.ready"));
     return h(
       "div",
       { class: "send-bar" },
-      status,
       h(
         "button",
         {
           type: "button",
           class: "btn primary",
           "data-action": "send",
-          disabled: bar.locked || bar.unstamped > 0,
           onclick: () => this.emit({ type: "confirm-send" }),
         },
         t(bar.label),
@@ -167,7 +153,11 @@ export class CurrentRound {
       key: q.id,
       data: {
         ...q, active: selected === q.id, chatOpen: selected === q.id && chatOpen, number: i + 1, total: entries.length,
-        next: selected === q.id && !q.locked && questions[i + 1]?.id,
+        navigation: selected === q.id && !q.locked ? {
+          lang,
+          remaining: round.send.unstamped,
+          next: questions[i + 1]?.id,
+        } : null,
       },
     })));
     const active = new Set(questions.map(q => q.id));
@@ -180,7 +170,6 @@ export class CurrentRound {
     this.recovery.update({ lang, entries: [...this.drafts.values()]
       .filter(drafts => !drafts.available)
       .flatMap(drafts => [...drafts.dirty].map(([kind, text]) => ({ question: drafts.question.text, kind, text }))) });
-    this.send.update(round ? round.send : { round: 0, locked: true, unstamped: 0, label: "send.all", lang });
-    this.send.el.hidden = !round?.showSend;
+    this.send.update(round?.result && round.showSend ? round.send : null);
   }
 }

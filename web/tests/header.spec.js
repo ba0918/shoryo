@@ -19,7 +19,7 @@ test.describe("with a readable config", () => {
 
     await expect(tab(page, "current")).toHaveText("今のラウンド");
     await expect(tab(page, "map")).toHaveText("地図");
-    await expect(action(page, "send")).toHaveText("送信内容を確認");
+    await expect(action(page, "next-question")).toContainText("次の問いへ");
     await expect(card(page, "q2").getByRole("heading")).toHaveText("Where does the data live?");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(roundOne.title);
   });

@@ -582,7 +582,8 @@ test("sending answers discards unsent asks only after success",async ({page,cont
   await action(page,"confirm-send").click();
   await expect(field(page)).toHaveCount(0);
   await page.reload();
-  await expect(action(page,"send")).toBeDisabled();
+  await expect(page.locator("[data-wait-footer]")).toBeVisible();
+  await expect(action(page,"send")).toHaveCount(0);
   const events=await shoryo.wait();
   expect(events.at(-1).kind).toBe("submitted");
   expect(JSON.stringify(events)).not.toContain("private draft");

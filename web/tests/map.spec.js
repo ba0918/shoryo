@@ -180,9 +180,11 @@ test("switching_tabs_or_changing_the_map_does_not_show_back", async ({ page }) =
 test("unstamped_button_can_be_returned_from_with_back", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 420 });
   await tab(page, "current").click();
+  const remaining = page.locator("[data-unstamped-count]");
+  await remaining.scrollIntoViewIfNeeded();
   const before = await page.evaluate(() => window.scrollY);
 
-  await page.locator("[data-unstamped-count]").click();
+  await remaining.click();
   await expect(page.locator('[data-card="q5"]')).toHaveAttribute("data-landed", "");
   await expect.poll(() => page.evaluate(() => window.scrollY)).not.toBe(before);
   await action(page, "back").click();

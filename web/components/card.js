@@ -1,7 +1,7 @@
 // A human question's card: folded at first, opened to the prerequisites, background and
 // option details (docs/spec/screen.md, "たたんだカード"). The question, its options with the
 // consequence, the note and the stamp share the answer pane. History keeps its inline thread.
-import { h } from "../dom.js";
+import { Component, h } from "../dom.js";
 import { inlineCode } from "./formatted-text.js";
 import { translator } from "../strings.js";
 import {
@@ -17,8 +17,31 @@ import {
 } from "./question-parts.js";
 import { QuestionComponent } from "./question-component.js";
 
+class RoundActions extends Component {
+  draw(navigation) {
+    if (!navigation) return h("div", { hidden: true });
+    const t = translator(navigation.lang);
+    if (!navigation.remaining) return h("button", {
+      type: "button", class: "btn primary", "data-action": "send",
+      onclick: () => this.emit({ type: "confirm-send" }),
+    }, t("send.all"));
+    return h("div", { class: "round-actions" },
+      h("button", {
+        type: "button", class: "send-status warn link-like", "data-unstamped-count": true,
+        title: t("send.go-unstamped"), onclick: () => this.emit({ type: "go-unstamped" }),
+      }, t("send.unstamped", { count: navigation.remaining })),
+      navigation.next ? h("button", {
+        type: "button", class: "btn", "data-action": "next-question",
+        onclick: () => this.emit({ type: "select-question", question: navigation.next }),
+      }, t("focus.next"), " →") : null);
+  }
+}
+
 export class Card extends QuestionComponent {
-  update(data) {
+  actions = new RoundActions(this.emit);
+
+  update({ navigation, ...data }) {
+    this.actions.update(navigation);
     if (data.stamp) {
       this.approved = true;
       this.changed = false;
@@ -113,11 +136,7 @@ export class Card extends QuestionComponent {
           this.past ? null : deferSwitch(question, this.emit),
           this.past ? null : h("div", { class: "approval-message", role: "status" }),
         ),
-        h("div", { class: "card-stamp" }, this.stamp.el,
-          question.next ? h("button", {
-            class: "btn", "data-action": "next-question",
-            onclick: () => this.emit({ type: "select-question", question: question.next }),
-          }, t("focus.next"), " →") : null),
+        h("div", { class: "card-stamp" }, this.stamp.el, this.actions.el),
       ),
       pastAnswer(question, this.emit),
       this.past ? h("footer", { class: "card-foot" }, thread) : null,
