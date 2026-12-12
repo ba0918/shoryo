@@ -304,12 +304,12 @@ impl Drop for Server {
 
 /// The events `wait` printed.
 pub fn events(output: &Output) -> Vec<Value> {
-    let parsed: Value =
+    let mut parsed: Value =
         serde_json::from_slice(&output.stdout).expect("wait prints the events as JSON");
-    parsed["events"]
-        .as_array()
-        .expect("the events are a list")
-        .clone()
+    let Value::Array(events) = parsed["events"].take() else {
+        panic!("the events are a list");
+    };
+    events
 }
 
 pub fn text(output: &Output) -> String {
