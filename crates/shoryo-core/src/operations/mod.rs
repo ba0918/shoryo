@@ -3,6 +3,7 @@
 //! `docs/spec/screen.md`, "今のラウンド").
 
 mod answers;
+mod editing;
 mod interactions;
 mod refusal;
 
@@ -174,59 +175,24 @@ impl Topic {
         }
         match operation {
             Operation::AnswerMethod { question, method } => {
-                let q = self.open_question(&question)?;
-                if q.answer.method != method {
-                    q.answer.method = method;
-                    q.answer.set_stamp(None, now);
-                }
+                self.open_question(&question)?
+                    .answer
+                    .change_method(method, now);
             }
             Operation::FreeText { question, text } => {
-                let q = self.open_question(&question)?;
-                if q.answer.free_text != text {
-                    q.answer.free_text = text;
-                    q.answer.set_stamp(None, now);
-                }
+                self.open_question(&question)?.answer.edit_text(text, now);
             }
             Operation::Choose { question, option } => {
-                let q = self.open_question(&question)?;
-                if option >= q.options.len() {
-                    return Err(OperationRefusal::UnknownOption { option });
-                }
-                // A changed answer needs stamping again; the same answer keeps its stamp.
-                if q.answer.selected != Some(option) || q.answer.method != AnswerMethod::Choice {
-                    q.answer.selected = Some(option);
-                    q.answer.method = AnswerMethod::Choice;
-                    q.answer.set_stamp(None, now);
-                }
+                self.open_question(&question)?.choose(option, now)?;
             }
             Operation::Note { question, text } => {
                 self.open_question(&question)?.answer.note = text;
             }
             Operation::Defer { question, deferred } => {
-                let q = self.open_question(&question)?;
-                if q.answer.deferred != deferred {
-                    q.answer.deferred = deferred;
-                    q.answer.set_stamp(None, now);
-                }
+                self.open_question(&question)?.answer.defer(deferred, now);
             }
             Operation::Stamp { question, stamped } => {
-                let q = self.open_question(&question)?;
-                if stamped && q.answer.empty_custom_body() {
-                    return Err(OperationRefusal::EmptyFreeText {
-                        questions: vec![question],
-                    });
-                }
-                if stamped && q.answer.no_choice() {
-                    return Err(OperationRefusal::NoChoice {
-                        questions: vec![question],
-                    });
-                }
-                match (stamped, q.answer.stamp) {
-                    (false, _) => q.answer.set_stamp(None, now),
-                    // Pressing a stamp already there keeps it and the time it was pressed.
-                    (true, Some(_)) => {}
-                    (true, None) => q.answer.set_stamp(Some(Stamp::Person), now),
-                }
+                self.open_question(&question)?.stamp(stamped, now)?;
             }
             Operation::SwapClass { question } => self.swap_class(question, now)?,
             Operation::Ask {
@@ -244,8 +210,6 @@ impl Topic {
         Ok(())
     }
 
-    /// Makes a question human or provisional; its selection and stamp start over as the new
-    /// class starts them.
     fn swap_class(&mut self, question: QuestionId, now: Timestamp) -> Result<(), OperationRefusal> {
         // Checked before allocating so a refused swap uses up no event ID, and looked
         // up again because allocating borrows the whole topic.
@@ -255,28 +219,7 @@ impl Topic {
             return Err(OperationRefusal::SwapWithoutRecommendation { question });
         }
         let event = self.allocate_event_id()?;
-        let q = self.open_question(&question)?;
-        q.class = match q.class {
-            Class::Human => Class::Provisional,
-            Class::Provisional => Class::Human,
-        };
-        match q.class {
-            Class::Provisional if q.answer.selected.is_none() => {
-                q.answer.selected = recommended;
-            }
-            // An unverified recommendation must not sit selected on a human question;
-            // an option the person chose stays theirs.
-            Class::Human if q.selects_unverified_recommendation() => {
-                q.answer.selected = None;
-            }
-            Class::Provisional | Class::Human => {}
-        }
-        let stamp = match q.answer.method {
-            AnswerMethod::Choice => Stamp::initial(q.class),
-            AnswerMethod::Custom => None,
-        };
-        q.answer.set_stamp(stamp, now);
-        let class = q.class;
+        let class = self.open_question(&question)?.swap_class(recommended, now);
         self.push_event(event, EventKind::ClassSwapped { question, class });
         Ok(())
     }
