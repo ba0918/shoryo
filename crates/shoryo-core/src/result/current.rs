@@ -1,9 +1,11 @@
 use serde::Serialize;
 
 use super::json;
+use crate::lookup::{Index, Lookup};
 use crate::{DecisionId, Delegated, InReview, Origin, Rejected, SentAs, Topic, Undecided};
 
 pub(super) fn result(topic: &Topic) -> String {
+    let index = Index::new(topic);
     json(&Current {
         title: &topic.title,
         original_request: &topic.original_request,
@@ -26,12 +28,10 @@ pub(super) fn result(topic: &Topic) -> String {
                     text: &decision.current().text,
                     origin: &decision.origin,
                     origin_round: match &decision.origin {
-                        Origin::Question(id) => {
-                            topic.find_question(id).map(|(round, _)| round.number)
-                        }
+                        Origin::Question(id) => index.question(id).map(|(round, _)| round.number),
                         Origin::FixRound(number) => Some(*number),
                     },
-                    pre_approved: topic.decided_pre_approved(&decision.id),
+                    pre_approved: index.pre_approved(&decision.id),
                 })
                 .collect(),
             not_building: &topic.records.not_building,

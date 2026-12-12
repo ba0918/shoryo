@@ -181,6 +181,22 @@ fn review_mark_reaches_direct_dependents_only() {
 }
 
 #[test]
+fn confirmation_covers_same_round_revisions_but_not_a_later_change_to_another_premise() {
+    let mut rounds = rounds_with_revision();
+    rounds[5]["confirmed"] = json!([{ "decision": "d2" }, { "question": "q7" }]);
+    let map = topic_from(rounds.clone()).map();
+    assert!(!map.node("d:d2").unwrap().review_mark);
+    assert!(!map.node("q:q7").unwrap().review_mark);
+
+    rounds.push(json!({
+        "subject": "R7",
+        "questions": [question("q8", &[])],
+        "records": { "decisions": [decision("d9", "q5", "Nine, changed")] }
+    }));
+    assert!(topic_from(rounds).map().node("d:d2").unwrap().review_mark);
+}
+
+#[test]
 fn confirmed_point_clears_review_mark() {
     let mut rounds = rounds_with_revision();
     rounds.push(json!({

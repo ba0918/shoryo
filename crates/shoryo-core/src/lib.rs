@@ -4,6 +4,7 @@
 mod explanation;
 mod explanation_validation;
 mod ids;
+mod lookup;
 mod operations;
 mod result;
 mod round;

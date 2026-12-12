@@ -4,6 +4,7 @@
 use std::collections::BTreeMap;
 
 use crate::ids::{DecisionId, QuestionId};
+use crate::lookup::{Index, Lookup};
 use crate::operations::SentAnswer;
 use crate::state::Topic;
 use crate::views::{ChainLink, Map};
@@ -27,20 +28,26 @@ pub struct ScreenView {
 
 impl Topic {
     pub fn screen_view(&self) -> ScreenView {
+        let index = Index::new(self);
         let chains = self
             .rounds
             .iter()
             .flat_map(|round| &round.questions)
-            .map(|question| (question.id.clone(), self.chains(&question.id)))
+            .map(|question| {
+                (
+                    question.id.clone(),
+                    crate::views::chains(&index, &question.id),
+                )
+            })
             .collect();
         let pre_approved = self
             .records
             .decisions
             .iter()
-            .filter(|decision| self.decided_pre_approved(&decision.id))
+            .filter(|decision| index.pre_approved(&decision.id))
             .map(|decision| decision.id.clone())
             .collect();
-        let map = self.map();
+        let map = self.indexed_map(&index);
         let paths = map.paths();
         ScreenView {
             chains,
