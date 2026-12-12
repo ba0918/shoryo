@@ -1,4 +1,5 @@
 mod composite;
+mod decode;
 
 use super::{ApiError, ApiResult, Shared, parse};
 use axum::{
@@ -6,18 +7,9 @@ use axum::{
     http::{StatusCode, header},
     response::IntoResponse,
 };
-use base64::prelude::*;
-use image::{
-    DynamicImage, ImageDecoder,
-    codecs::{jpeg::JpegDecoder, png::PngDecoder, webp::WebPDecoder},
-};
 use serde::Deserialize;
 use shoryo_core::{Annotation, AskId, AskImage, MarkKind, QuestionId};
-use std::{fs, io::Cursor, sync::Arc};
-
-const MAX_BYTES: usize = 10 * 1024 * 1024;
-const CORRUPT: &str = "invalid or damaged image";
-const STATIC: &str = "only static PNG, JPEG and WebP images are supported";
+use std::{fs, sync::Arc};
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -63,44 +55,6 @@ impl Mark {
     }
 }
 
-fn decode(format: &str, bytes: &[u8]) -> Result<DynamicImage, &'static str> {
-    if bytes.len() > MAX_BYTES {
-        return Err("image exceeds 10 MiB");
-    }
-    let reader = Cursor::new(bytes);
-    let mut decoder: Box<dyn ImageDecoder + '_> = match format {
-        "png" if bytes.ends_with(b"\0\0\0\0IEND\xaeB`\x82") => {
-            let decoder = PngDecoder::new(reader).map_err(|_| CORRUPT)?;
-            if decoder.is_apng().map_err(|_| CORRUPT)? {
-                return Err(STATIC);
-            }
-            Box::new(decoder)
-        }
-        "jpeg" if bytes.ends_with(b"\xff\xd9") => {
-            Box::new(JpegDecoder::new(reader).map_err(|_| CORRUPT)?)
-        }
-        "webp"
-            if bytes.get(4..8) == Some(&((bytes.len().saturating_sub(8)) as u32).to_le_bytes()) =>
-        {
-            let decoder = WebPDecoder::new(reader).map_err(|_| CORRUPT)?;
-            if decoder.has_animation() {
-                return Err(STATIC);
-            }
-            Box::new(decoder)
-        }
-        "png" | "jpeg" | "webp" => return Err(CORRUPT),
-        _ => return Err(STATIC),
-    };
-    let (w, h) = decoder.dimensions();
-    if w > 8192 || h > 8192 || w * h > 8_388_608 {
-        return Err("maximum 8192 px per side and 8388608 pixels total");
-    }
-    let orientation = decoder.orientation().map_err(|_| CORRUPT)?;
-    let mut image = DynamicImage::from_decoder(decoder).map_err(|_| CORRUPT)?;
-    image.apply_orientation(orientation);
-    Ok(image)
-}
-
 fn invalid(reason: impl std::fmt::Display) -> ApiError {
     ApiError::new(StatusCode::UNPROCESSABLE_ENTITY, reason)
 }
@@ -123,14 +77,13 @@ impl Upload {
                 "invalid annotation numbers or positions (maximum 4096 annotations)",
             ));
         }
-        let (format, encoded) = self
-            .data
-            .strip_prefix("data:image/")
-            .and_then(|s| s.split_once(";base64,"))
-            .ok_or_else(|| bad(STATIC))?;
-        let bytes = BASE64_STANDARD.decode(encoded).map_err(|_| bad(CORRUPT))?;
-        let image = decode(format, &bytes).map_err(bad)?;
+        let decode::Screenshot {
+            format,
+            bytes,
+            image,
+        } = decode::data_url(&self.data).map_err(bad)?;
         let original = dir.join(format!("{label}.{format}"));
+        drop(self.data);
         let io_error = |_| failure(format!("Image {label}: cannot save image"));
         fs::write(&original, bytes).map_err(io_error)?;
         let original = original.display().to_string();
@@ -161,13 +114,12 @@ impl Upload {
     }
 }
 
-fn save(shared: &Shared, body: &str) -> Result<(), ApiError> {
-    let request: Request = parse(body)?;
-    if !(1..=4).contains(&request.images.len()) {
+fn validate_batch(images: &[Upload]) -> Result<(), ApiError> {
+    if !(1..=4).contains(&images.len()) {
         return Err(invalid("attach 1–4 images"));
     }
     let mut labels = std::collections::HashSet::new();
-    for image in &request.images {
+    for image in images {
         if image.label.is_empty()
             || image.label.len() > 16
             || !image.label.bytes().all(|b| b.is_ascii_uppercase())
@@ -176,6 +128,11 @@ fn save(shared: &Shared, body: &str) -> Result<(), ApiError> {
             return Err(invalid("invalid or duplicate image label"));
         }
     }
+    Ok(())
+}
+
+fn save_ask(shared: &Shared, request: Request) -> Result<(), ApiError> {
+    validate_batch(&request.images)?;
     let root = shared.location.dir.join("images");
     fs::create_dir_all(&root).map_err(failure)?;
     // A failed state write must discard the entire batch, even after the files were written.
@@ -199,9 +156,13 @@ fn save(shared: &Shared, body: &str) -> Result<(), ApiError> {
 
 pub(super) async fn ask(State(shared): State<Arc<Shared>>, body: String) -> ApiResult {
     let target = shared.clone();
-    tokio::task::spawn_blocking(move || save(&target, &body))
-        .await
-        .map_err(failure)??;
+    tokio::task::spawn_blocking(move || {
+        let request = parse(&body)?;
+        drop(body);
+        save_ask(&target, request)
+    })
+    .await
+    .map_err(failure)??;
     Ok(axum::Json(shared.view()).into_response())
 }
 
@@ -209,22 +170,26 @@ pub(super) async fn get(
     State(shared): State<Arc<Shared>>,
     Path((id, index, version)): Path<(u64, usize, String)>,
 ) -> ApiResult {
+    tokio::task::spawn_blocking(move || read_image(&shared, AskId(id), index, &version))
+        .await
+        .map_err(failure)?
+}
+
+fn read_image(shared: &Shared, id: AskId, index: usize, version: &str) -> ApiResult {
     let state = shared.snapshot();
     let missing = || ApiError::new(StatusCode::NOT_FOUND, "image not found");
     let image = state
         .topic
-        .rounds
-        .iter()
-        .flat_map(|r| &r.asks)
-        .find(|a| a.id == AskId(id))
+        .find_ask(id)
         .and_then(|a| a.images.get(index))
         .ok_or_else(missing)?;
-    let path = match version.as_str() {
+    let path = match version {
         "original" => image.original_path.as_ref().unwrap_or(&image.path),
         "marked" => &image.path,
         _ => return Err(missing()),
     };
     let path = fs::canonicalize(path).map_err(|_| missing())?;
+    drop(state);
     if !path.starts_with(
         shared
             .location
@@ -255,33 +220,11 @@ pub(super) async fn get(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use image::{ImageFormat, RgbImage};
-
-    fn png(w: u32, h: u32) -> Vec<u8> {
-        let mut bytes = Cursor::new(vec![]);
-        RgbImage::new(w, h)
-            .write_to(&mut bytes, ImageFormat::Png)
-            .unwrap();
-        bytes.into_inner()
-    }
-
-    #[test]
-    fn screenshot_limits_precede_pixel_allocation() {
-        assert_eq!(decode("png", &png(8192, 1)).unwrap().width(), 8192);
-        assert!(decode("png", &png(8193, 1)).unwrap_err().contains("8192"));
-        assert!(
-            decode("png", &png(4096, 2049))
-                .unwrap_err()
-                .contains("8388608")
-        );
-        let bytes = vec![0; MAX_BYTES + 1];
-        assert!(decode("png", &bytes).unwrap_err().contains("10 MiB"));
-        assert_eq!(decode("png", &bytes[..MAX_BYTES]).unwrap_err(), CORRUPT);
-    }
+    use image::{DynamicImage, GenericImageView};
 
     #[test]
     fn arrow_remains_on_target_at_maximum_area() {
-        let image = decode("png", &png(4096, 2048)).unwrap();
+        let image = DynamicImage::new_rgb8(4096, 2048);
         let mark = Mark {
             kind: MarkKind::Arrow,
             number: 3,
@@ -291,15 +234,16 @@ mod tests {
             end_x: Some(0.75),
             end_y: Some(0.75),
         };
-        let original = image.to_rgba8();
+        let target = image.get_pixel(3070, 1535);
+        let outside = image.get_pixel(3070, 1500);
         let marked = composite::draw(image, &[mark]).unwrap();
-        assert_ne!(marked.get_pixel(3070, 1535), original.get_pixel(3070, 1535));
-        assert_eq!(marked.get_pixel(3070, 1500), original.get_pixel(3070, 1500));
+        assert_ne!(*marked.get_pixel(3070, 1535), target);
+        assert_eq!(*marked.get_pixel(3070, 1500), outside);
     }
 
     #[test]
     fn inset_pins_still_point_to_each_corner() {
-        let image = decode("png", &png(1200, 600)).unwrap();
+        let image = DynamicImage::new_rgb8(1200, 600);
         let original = image.to_rgba8();
         let corners = [(1, 0., 0.), (2, 1., 0.), (3, 0., 1.), (4, 1., 1.)];
         let pins = corners.map(|(number, x, y)| Mark {
@@ -321,7 +265,7 @@ mod tests {
 
     #[test]
     fn a_pin_at_the_right_edge_shows_the_whole_number() {
-        let image = decode("png", &png(1200, 600)).unwrap();
+        let image = DynamicImage::new_rgb8(1200, 600);
         let pin = |x| Mark {
             kind: MarkKind::Pin,
             number: 3,

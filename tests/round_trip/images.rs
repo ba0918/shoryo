@@ -1,4 +1,4 @@
-use super::harness::{Env, first_round};
+use super::harness::{Env, Server, block_state_writes, first_round};
 use serde_json::{Value, json};
 use std::fs;
 
@@ -52,6 +52,20 @@ fn image_references_survive_redelivery_shutdown_and_restart() {
     assert_eq!(original, read(&images[1]["original_path"]));
     let marked = read(&images[1]["path"]);
     assert_ne!(original, marked);
+    for (index, version, expected) in [
+        (0, "original", &original),
+        (0, "marked", &original),
+        (1, "original", &original),
+        (1, "marked", &marked),
+    ] {
+        let mut response = Server::agent()
+            .get(format!("{}api/image/1/{index}/{version}", server.url))
+            .call()
+            .unwrap();
+        assert_eq!(response.status(), 200);
+        assert_eq!(response.headers()["content-type"], "image/png");
+        assert_eq!(&response.body_mut().read_to_vec().unwrap(), expected);
+    }
     let verify = || {
         let ask = env.result("images", &["--ask", "1"]);
         assert_eq!(ask["images"], *images);
@@ -65,6 +79,28 @@ fn image_references_survive_redelivery_shutdown_and_restart() {
     let _restarted = env.start("images", &[]);
     assert_eq!(event, wait());
     verify();
+}
+
+#[test]
+fn failed_state_write_discards_all_attachments_and_allows_retry() {
+    let env = Env::new();
+    let server = env.start("images", &[]);
+    assert!(
+        env.run(&["round", "images"], &first_round())
+            .status
+            .success()
+    );
+    let state = env.state_file("images");
+    let request = json!({"question":"q1","text":"","images":[image("A"),image("B")]});
+    let before = server.view()["topic"].take();
+    let blocked = block_state_writes(&state);
+    assert_eq!(server.post("ask", &request).status(), 500);
+    assert_eq!(server.view()["topic"], before);
+    let images = state.parent().unwrap().join("images");
+    assert!(!images.exists() || fs::read_dir(images).unwrap().next().is_none());
+    drop(blocked);
+    assert_eq!(server.post("ask", &request).status(), 200);
+    assert_eq!(server.view()["topic"]["events"][0]["ask"], 1);
 }
 
 #[test]

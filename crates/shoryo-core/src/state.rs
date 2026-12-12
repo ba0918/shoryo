@@ -282,7 +282,7 @@ impl Topic {
     }
 
     /// The ask with `id`, in whichever round it was asked.
-    pub(crate) fn find_ask(&self, id: AskId) -> Option<&Ask> {
+    pub fn find_ask(&self, id: AskId) -> Option<&Ask> {
         self.rounds
             .iter()
             .flat_map(|round| &round.asks)
