@@ -448,6 +448,7 @@ test("confirmation stays frozen across a second page edit and stale send require
   await custom(q(page)).fill("original body");
   await q(page).locator('[data-action="stamp"]').click();
   await page.locator('[data-action="send"]').click();
+  await expect(confirm(page)).toBeVisible();
   await expect(confirm(page)).toContainText("original body");
   const second = await context.newPage();
   await second.goto(shoryo.url);
@@ -516,6 +517,8 @@ test("changing another tab without restamping returns the sender to answering", 
   await other(q(page)).check(); await custom(q(page)).fill("old");
   await q(page).locator('[data-action="stamp"]').click();
   await page.locator('[data-action="send"]').click();
+  await expect(confirm(page)).toBeVisible();
+  await expect(confirm(page)).toContainText("old");
   await shoryo.op({ op: "free_text", question: "q1", text: "not yet confirmed" });
   await confirm(page).locator('[data-action="confirm-send"]').click();
   await expect(confirm(page)).toHaveCount(0);
