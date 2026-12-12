@@ -145,7 +145,7 @@ test("a note being composed when another client submits shows only the actual se
   await cdp.detach();
 });
 
-test("a replacement editor after real IME class migration displays the latest body before stamping", async ({ shoryo, page, context }) => {
+test("ending an autosaved IME conversion after a class change cannot overwrite a newer answer", async ({ shoryo, page, context }) => {
   await setup(shoryo, page);
   await shoryo.op({ op: "answer_method", question: "q1", method: "custom" });
   await shoryo.op({ op: "free_text", question: "q1", text: "base" });
@@ -157,9 +157,17 @@ test("a replacement editor after real IME class migration displays the latest bo
   await expect.poll(async () => (await storedView(shoryo)).topic.rounds[0].questions[0].answer.free_text).toBe("baseにほん");
   await shoryo.op({ op: "swap_class", question: "q1" });
   await expect(page.locator('[data-card="q1"] [data-mark=provisional]')).toBeVisible();
+  // Opening details blurs the editor. Any save triggered by that blur must arrive
+  // after the other tab's update, even on a fast local connection.
+  const { held, release } = holdPoint();
+  await page.route("**/api/op", async route => {
+    if (route.request().postDataJSON().op === "free_text") await held;
+    await route.continue();
+  });
   await q(page).locator('[data-action="open"]').click();
   await expect(field).toHaveValue("baseにほん"); await field.focus();
   await shoryo.op({ op: "free_text", question: "q1", text: "remote answer" });
+  release();
   await shoryo.op({ op: "ask", question: "q1", text: "Update after migration reached this page" });
   await expect(q(page)).toContainText("Update after migration reached this page");
   await expect(field).toHaveValue("remote answer");

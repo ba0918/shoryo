@@ -276,8 +276,9 @@ export class AnswerDrafts {
         "data-sync-value": !this.dirty.has("free_text"),
         "data-focus": `free-text-${question.id}`,
         "aria-describedby": question.emptyCustom ? `empty-${question.id}` : undefined,
+        // Blur can end composition without changing the autosaved text. Re-saving it
+        // on compositionend could overwrite a newer answer from another tab.
         oninput: event => this.edit("free_text", event.target.value), onchange: () => this.save(),
-        oncompositionend: event => this.edit("free_text", event.target.value),
       })),
       question.emptyCustom ? h("p", { id: `empty-${question.id}`, "data-empty-answer": true }, t("card.empty-answer")) : null);
   }

@@ -5,6 +5,11 @@ All notable changes to shoryo are recorded here. The version follows
 
 ## [Unreleased]
 
+### Fixed
+
+- Ending an IME conversion without changing the autosaved text no longer resends the
+  free-text answer and overwrites a newer answer from another tab.
+
 ## [0.5.0] - 2026-12-12
 
 ### Added
