@@ -35,15 +35,24 @@ struct PathIndex<'a> {
     nodes: HashMap<&'a str, &'a MapNode>,
     /// The prerequisites of each node, in the order of the map's solid edges.
     prerequisites: HashMap<&'a str, Vec<&'a str>>,
-    /// The rejected options in map order, with the question each was rejected in.
-    rejected: Vec<(&'a QuestionId, &'a str)>,
+    /// Map positions preserve order across rejections from different questions.
+    rejected: HashMap<&'a QuestionId, Vec<(usize, &'a str)>>,
 }
 
 impl<'a> PathIndex<'a> {
     fn new(map: &'a Map) -> Self {
         let mut nodes = HashMap::new();
-        for node in &map.nodes {
+        let mut rejected = HashMap::<_, Vec<_>>::new();
+        for (position, node) in map.nodes.iter().enumerate() {
             nodes.entry(node.key.as_str()).or_insert(node);
+            if node.kind == NodeKind::Rejected
+                && let Some(question) = &node.question_id
+            {
+                rejected
+                    .entry(question)
+                    .or_default()
+                    .push((position, node.key.as_str()));
+            }
         }
         let mut prerequisites: HashMap<&str, Vec<&str>> = HashMap::new();
         for edge in &map.edges {
@@ -54,12 +63,6 @@ impl<'a> PathIndex<'a> {
                     .push(&edge.from);
             }
         }
-        let rejected = map
-            .nodes
-            .iter()
-            .filter(|node| node.kind == NodeKind::Rejected)
-            .filter_map(|node| Some((node.question_id.as_ref()?, node.key.as_str())))
-            .collect();
         Self {
             nodes,
             prerequisites,
@@ -69,31 +72,30 @@ impl<'a> PathIndex<'a> {
 
     fn path<'s>(&'s self, selected: &'s str) -> Vec<String> {
         let mut visited = HashSet::new();
+        let mut questions = HashSet::new();
+        let mut rejected = Vec::new();
         let mut on_path = Vec::new();
         let mut stack = vec![selected];
         while let Some(key) = stack.pop() {
-            if !self.nodes.contains_key(key) || !visited.insert(key) {
+            let Some(node) = self.nodes.get(key) else {
                 continue;
+            };
+            if !visited.insert(key) {
+                continue;
+            }
+            if let Some(question) = &node.question_id
+                && let Some(options) = self.rejected.get(question)
+                && questions.insert(question)
+            {
+                rejected.extend_from_slice(options);
             }
             if let Some(previous) = self.prerequisites.get(key) {
                 stack.extend(previous.iter().copied());
             }
-            on_path.push(key);
+            on_path.push(key.to_owned());
         }
-        let questions: HashSet<&QuestionId> = on_path
-            .iter()
-            .filter_map(|key| self.nodes.get(key))
-            .filter_map(|node| node.question_id.as_ref())
-            .collect();
-        let rejected = self
-            .rejected
-            .iter()
-            .filter(|(question, _)| questions.contains(question))
-            .map(|(_, key)| *key);
+        rejected.sort_unstable_by_key(|&(position, _)| position);
+        on_path.extend(rejected.into_iter().map(|(_, key)| key.to_owned()));
         on_path
-            .into_iter()
-            .chain(rejected)
-            .map(str::to_owned)
-            .collect()
     }
 }

@@ -292,6 +292,23 @@ fn path_preserves_prerequisite_order_and_appends_only_related_rejections() {
 }
 
 #[test]
+fn rejections_follow_map_order_even_when_questions_recur_along_the_path() {
+    use NodeKind::{Decision, Rejected};
+    let map = graph(
+        &[
+            ("a", Decision, "qa"),
+            ("b", Decision, "qb"),
+            ("c", Decision, "qa"),
+            ("r1", Rejected, "qb"),
+            ("r2", Rejected, "qa"),
+            ("r3", Rejected, "qb"),
+        ],
+        &[("a", "b", false), ("b", "c", false)],
+    );
+    assert_eq!(map.path("c"), ["c", "b", "a", "r1", "r2", "r3"]);
+}
+
+#[test]
 fn path_visits_cycles_and_repeated_edges_only_once() {
     let map = graph(
         &[
