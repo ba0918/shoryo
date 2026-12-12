@@ -402,6 +402,50 @@ test("answer confirmation reads another tab's draft and requires reconfirmation 
   expect((await storedTopic(shoryo)).rounds.at(-1).submitted).toBe(false);
 });
 
+async function typeAndReload(page, follow = false) {
+  const loaded = page.waitForEvent("load");
+  await field(page).evaluate(async (input, follow) => {
+    for (const letter of "latest question before reload") {
+      input.value += letter;
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+      await Promise.resolve();
+    }
+    if (follow) document.querySelector('[data-action="follow-up"]').click();
+    location.reload();
+  }, follow);
+  await loaded;
+}
+
+test("the first text-only draft survives reload during input", async ({page}) => {
+  await typeAndReload(page);
+  await expect(field(page)).toHaveValue("latest question before reload");
+});
+
+test("reload keeps the latest question and follow-up with its attachment", async ({page,shoryo}) => {
+  await field(page).fill("first");
+  await field(page).press("Enter");
+  const first = (await shoryo.wait()).find(e => e.kind === "ask");
+  await shoryo.reply(first.ask,{text:"More?"});
+  await expect(action(page,"follow-up")).toBeVisible();
+  await attach(page);
+  await expect(preview(page,"A")).toBeVisible();
+  await typeAndReload(page,true);
+  await expect(field(page)).toHaveValue("latest question before reload");
+  await expect(action(page,"cancel-follow-up")).toBeVisible();
+  await expect(preview(page,"A")).toBeVisible();
+});
+
+test("a stale first write cannot revive a draft sent in another tab", async ({page,context,shoryo}) => {
+  await field(page).waitFor();
+  const writer = await context.newPage();
+  await writer.goto(shoryo.url);
+  await field(writer).fill("sent elsewhere");
+  await field(writer).press("Enter");
+  await expect(field(writer)).toHaveValue("");
+  await typeAndReload(page);
+  await expect(field(page)).toHaveValue("");
+});
+
 test("a stale tab cannot overwrite a newer attachment with a text-only draft", async ({page,context,shoryo}) => {
   const writer = await context.newPage();
   await writer.goto(shoryo.url);

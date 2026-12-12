@@ -70,9 +70,10 @@ export class AskDrafts {
     const edits = [];
     for (const [id, versions] of this.pending) {
       const draft = this.records.get(id);
-      if (!draft.images.length || !versions.has(draft.revision)) continue;
+      if (!versions.has(draft.revision)) continue;
       const images = draft.images.map(({ label, next, annotations }) => ({ label, next, annotations }));
-      edits.push({ id, versions: [this.committed.get(id), ...versions], edit: draft.edit, images });
+      edits.push({ id, versions: [this.committed.get(id) ?? null, ...versions],
+        text: draft.text, follows: draft.follows, edit: draft.edit, images });
     }
     if (!edits.length) return;
     try {
@@ -89,13 +90,14 @@ export class AskDrafts {
       sessionStorage.removeItem("shoryo-pending");
     } catch { return; }
     if (saved?.scope !== this.scope) return;
-    for (const { id, versions, edit, images } of saved.edits) {
+    for (const { id, versions, text, follows, edit, images } of saved.edits) {
       const draft = this.records.get(id);
       // Only our own pending writes can have advanced the shared draft since pagehide.
-      if (!draft?.revision || draft.revision === versions.at(-1) || !versions.includes(draft.revision)) continue;
+      if (!draft || draft.revision === versions.at(-1) || !versions.includes(draft.revision)) continue;
       if (images.length !== draft.images.length ||
           images.some((image, i) => image.label !== draft.images[i].label)) continue;
-      this.save(id, { edit, images: draft.images.map((image, i) => ({ ...image, ...images[i] })) });
+      this.save(id, { text: text ?? draft.text, follows: follows === undefined ? draft.follows : follows,
+        edit, images: draft.images.map((image, i) => ({ ...image, ...images[i] })) });
     }
   }
 
@@ -145,7 +147,8 @@ export class AskDrafts {
 
   write(key, value) {
     const id = key === "mode" ? null : key[1];
-    const written = revision(value);
+    // A missing key would let a stale tab mistake a sent draft for a first write.
+    const written = value === null ? newRevision() : revision(value);
     const failed = () => {
       this.unsaved.add(id);
       if (this.unavailable) return;
@@ -170,8 +173,7 @@ export class AskDrafts {
         };
       }
       // Queue input immediately: a reload can interrupt a read callback before it queues the write.
-      if (value === null) store.delete(key);
-      else store.put(value, key);
+      store.put(value ?? { ...fresh(), revision: written }, key);
       if (id !== null && value !== null) {
         if (!this.pending.has(id)) this.pending.set(id, new Set());
         this.pending.get(id).add(written);
@@ -187,6 +189,7 @@ export class AskDrafts {
         transaction.oncomplete = () => {
           this.pending.get(id)?.delete(written);
           if (id !== null) this.committed.set(id, written);
+          if (value === null && this.records.get(id).revision === null) this.records.get(id).revision = written;
           saved();
         };
         transaction.onabort = () => {
