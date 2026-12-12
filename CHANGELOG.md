@@ -5,6 +5,30 @@ All notable changes to shoryo are recorded here. The version follows
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-12
+
+### Added
+
+- Expand the chat alongside the answer or open it full screen. Switching views keeps your
+  draft and reading position. Diagrams fit the chat panel and can be opened at a larger
+  size. Code opens in a separate dialog where you can copy it.
+
+### Changed
+
+- Answer one question at a time with the options and the agent's replies side by side.
+  The question list shows which answers are stamped. Move to the next question without
+  changing the current answer, or jump back from the confirmation screen to edit it.
+  The whole round is still sent together.
+- Provisional questions stay in their original position. Choosing “Make provisional” or
+  “Decide myself” keeps the same card and chat open.
+- Large topics take less work to display. The server shares a saved snapshot across readers
+  and can accept updates while it computes the map.
+
+### Fixed
+
+- Stamping an answer no longer moves the scroll position.
+- Sent free-text answers are now marked as the selected answer.
+
 ## [0.4.0] - 2026-12-01
 
 ### Added
@@ -283,7 +307,8 @@ The first release.
 - Releases carry a static Linux x86_64 binary that mise's github backend can install
   (`mise use -g github:ba0918/shoryo`).
 
-[Unreleased]: https://github.com/ba0918/shoryo/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/ba0918/shoryo/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/ba0918/shoryo/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/ba0918/shoryo/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/ba0918/shoryo/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/ba0918/shoryo/compare/v0.1.4...v0.2.0
