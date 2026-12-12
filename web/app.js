@@ -70,6 +70,7 @@ let toastTimer = null;
 let waitTimer = null;
 let view = null;
 let drafts = null;
+window.addEventListener("pagehide", () => drafts?.rememberEdits());
 /// Where the focus was when the open dialog opened, so closing it can return there.
 let dialogOpener = null;
 let pendingExplanationFocus = null;

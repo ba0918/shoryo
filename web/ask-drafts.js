@@ -41,6 +41,7 @@ export class AskDrafts {
   errors = new Map();
   unsaved = new Set();
   committed = new Map();
+  pending = new Map();
   removals = new Map();
   mode = "near";
 
@@ -56,8 +57,44 @@ export class AskDrafts {
       this.db = await database();
       this.mode = await read(this.db.transaction("drafts").objectStore("drafts"), "mode") ?? "near";
       await this.refresh();
+      this.resumeEdits();
     } catch {
       this.unavailable = true;
+    }
+  }
+
+  // IndexedDB may abort queued transactions when the document goes away. Keep only
+  // pending edits in this tab; the files themselves stay in IndexedDB.
+  rememberEdits() {
+    const edits = [];
+    for (const [id, versions] of this.pending) {
+      const draft = this.records.get(id);
+      if (!draft.images.length || !versions.has(draft.revision)) continue;
+      const images = draft.images.map(({ label, next, annotations }) => ({ label, next, annotations }));
+      edits.push({ id, versions: [this.committed.get(id), ...versions], edit: draft.edit, images });
+    }
+    if (!edits.length) return;
+    try {
+      sessionStorage.setItem("shoryo-pending", JSON.stringify({ scope: this.scope, edits }));
+    } catch {
+      // Storage can be denied even when IndexedDB is available.
+    }
+  }
+
+  resumeEdits() {
+    let saved;
+    try {
+      saved = JSON.parse(sessionStorage.getItem("shoryo-pending"));
+      sessionStorage.removeItem("shoryo-pending");
+    } catch { return; }
+    if (saved?.scope !== this.scope) return;
+    for (const { id, versions, edit, images } of saved.edits) {
+      const draft = this.records.get(id);
+      // Only our own pending writes can have advanced the shared draft since pagehide.
+      if (!draft?.revision || draft.revision === versions.at(-1) || !versions.includes(draft.revision)) continue;
+      if (images.length !== draft.images.length ||
+          images.some((image, i) => image.label !== draft.images[i].label)) continue;
+      this.save(id, { edit, images: draft.images.map((image, i) => ({ ...image, ...images[i] })) });
     }
   }
 
@@ -134,6 +171,10 @@ export class AskDrafts {
       // Queue input immediately: a reload can interrupt a read callback before it queues the write.
       if (value === null) store.delete(key);
       else store.put(value, key);
+      if (id !== null && value !== null) {
+        if (!this.pending.has(id)) this.pending.set(id, new Set());
+        this.pending.get(id).add(written);
+      }
       return new Promise(resolve => {
         const saved = () => {
           if (this.unsaved.delete(id) && !this.unsaved.size) {
@@ -143,10 +184,12 @@ export class AskDrafts {
           resolve();
         };
         transaction.oncomplete = () => {
+          this.pending.get(id)?.delete(written);
           if (id !== null) this.committed.set(id, written);
           saved();
         };
         transaction.onabort = () => {
+          this.pending.get(id)?.delete(written);
           if (superseded) saved();
           else { failed(); resolve(); }
         };

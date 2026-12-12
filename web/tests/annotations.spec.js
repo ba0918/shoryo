@@ -127,6 +127,45 @@ test("numbers, selection and cancellation survive draft recovery", async ({ page
   expect(ask.text).toBe("画像Bの③");
 });
 
+test("reloading immediately after rapid comment input restores the last edit and its cancel point", async ({page}) => {
+  await attach(page);
+  await preview(page,"A").click();
+  await draw(page,"point",.5,.5);
+  await page.locator("#note").fill("original");
+  await page.locator("#done").click();
+  await page.locator("[data-mark-link=A-1]").click();
+  const text = "A longer replacement comment typed before reload";
+  const loaded = page.waitForEvent("load");
+  await page.locator("#note").evaluate((note,text) => {
+    note.select();
+    for (const letter of text) document.execCommand("insertText", false, letter);
+    location.reload();
+  }, text);
+  await loaded;
+  await expect(page.locator("#note")).toHaveValue(text);
+  await page.locator("#cancel").click();
+  await expect(page.locator("[data-mark-link=A-1]")).toContainText("original");
+});
+
+test("an immediate reload cannot replay a stale comment over another tab's saved edit", async ({page,context,shoryo}) => {
+  await attach(page);
+  await preview(page,"A").click();
+  await draw(page,"point",.5,.5);
+  await page.locator("#note").fill("shared");
+  const writer = await context.newPage();
+  await writer.goto(shoryo.url);
+  await expect(writer.locator("#note")).toHaveValue("shared");
+  await writer.locator("#note").fill("newer edit");
+  const loaded = page.waitForEvent("load");
+  await page.locator("#note").evaluate(note => {
+    note.select();
+    document.execCommand("insertText", false, "stale edit");
+    location.reload();
+  });
+  await loaded;
+  await expect(page.locator("#note")).toHaveValue("newer edit");
+});
+
 test("zoom anchors the pointer and sends a mark at the same source pixel after panning", async ({ page }) => {
   const source = await file(page);
   await attach(page,source);
