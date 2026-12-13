@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+  <title>shoryo</title>
+  <rect width="64" height="64" rx="16" fill="#ce402e"/>
+  <g fill="#fff">
+    <path d="M50 8v8a5 5 0 0 1-5 5H26a3.5 3.5 0 0 0 0 7h6l-6 8a11.5 11.5 0 0 1 0-23h17Z"/>
+    <path d="M14 56v-8a5 5 0 0 1 5-5h19a3.5 3.5 0 0 0 0-7h-6l6-8a11.5 11.5 0 0 1 0 23H21Z"/>
+  </g>
+</svg>

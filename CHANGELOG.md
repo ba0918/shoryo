@@ -5,6 +5,11 @@ All notable changes to shoryo are recorded here. The version follows
 
 ## [Unreleased]
 
+### Changed
+
+- A new red speech-bubble logo makes shoryo easier to spot in browser tabs.
+  The landing page and both READMEs use the same logo.
+
 ## [0.7.0] - 2026-12-13
 
 ### Changed

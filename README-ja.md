@@ -1,4 +1,4 @@
-# shoryo
+# ![shoryo](web/assets/shoryo-logo.svg)
 
 [English](README.md)
 
