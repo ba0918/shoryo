@@ -5,6 +5,12 @@ All notable changes to shoryo are recorded here. The version follows
 
 ## [Unreleased]
 
+### Fixed
+
+- In sequence diagrams, a long label on a self call (a message to the same participant) no
+  longer turns into a narrow column of one or two characters per line. It now starts just
+  right of its lifeline and gets as much width as a message to the next participant.
+
 ## [0.7.1] - 2026-12-14
 
 ### Changed

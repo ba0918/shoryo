@@ -58,6 +58,27 @@ test("sequence_returns_self_calls_and_frames_are_distinct", async ({ shoryo, pag
   expect(condition.x + condition.width).toBeLessThanOrEqual(frame.x + frame.width - 16 + 0.5);
 });
 
+test("self_call_labels_get_the_room_of_a_message_and_stay_right_of_their_lifeline", async ({ shoryo, page }) => {
+  const label = "指されたファイルを読んで行を切り出す";
+  const scope = await show(shoryo, page, [sequence({ events: [message("a", "a", label), { type: "loop", condition: "Again", messages: [message("b", "b", label)] }] })]);
+  const svg = scope.locator('svg[role="img"]');
+  await expect(svg).toBeVisible();
+  await expect(scope.locator("[data-layout-failure]")).toHaveCount(0);
+  const lifelines = await svg.locator(".explanation-lifeline").evaluateAll(nodes => nodes.map(n => Number(n.getAttribute("x1"))).sort((a, b) => a - b));
+  const canvasWidth = Number(await svg.getAttribute("width"));
+  const frame = await box(svg.locator('[data-frame="loop"]'));
+  for (const [i, lifeline] of lifelines.entries()) {
+    const text = svg.locator("[data-message-label]").nth(i);
+    expect(await text.locator("tspan").count()).toBeLessThanOrEqual(2);
+    const drawn = await box(text);
+    expect(drawn.width).toBeGreaterThan(drawn.height);
+    expect(drawn.x).toBeGreaterThanOrEqual(lifeline);
+    expect(drawn.x + drawn.width).toBeLessThanOrEqual(canvasWidth);
+  }
+  const inLoop = await box(svg.locator("[data-message-label]").nth(1));
+  expect(inLoop.x + inLoop.width).toBeLessThanOrEqual(frame.x + frame.width);
+});
+
 test("sequence_defaults_are_stable_across_viewport_widths", async ({ shoryo, page }) => {
   const scope = await show(shoryo, page, [sequence()]);
   await expect(scope.locator('svg[role="img"]')).toBeVisible();
