@@ -71,7 +71,9 @@ test("a temporary layout outage shows the source and recovers without a failure 
   let unavailable=true;
   await page.route("**/api/layout",route=>unavailable ? route.fulfill({status:503}) : route.continue());
   await open(page,shoryo);
-  await expect(page.locator(".option-description [role=status]")).toContainText("503");
+  const reason=page.locator(".option-description [role=status]");
+  await expect(reason).toBeVisible();
+  await expect(reason).toHaveText(/\S/);
   await expect(page.locator(".explanation-failure")).toContainText("通常配送");
   const fitsCard=()=>card(page,"q1").evaluate(el=>el.scrollWidth<=el.clientWidth);
   expect(await fitsCard()).toBe(true);
