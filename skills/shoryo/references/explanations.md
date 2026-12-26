@@ -105,7 +105,9 @@ returns dashed; `to` is the arrow target, including self calls. `layout` has onl
 `participant_gap`, `event_gap`, `self_loop_width`, defaulting to 220, 72, 48 drawing units.
 Headers are 160 wide, labels wrap within 136. The first message starts 48 below the common header
 bottom. Message labels wrap losslessly, then arrows start 12 below their text; self calls go
-right by the self-loop width and down 32. The next row starts after the occupied arrow bottom
+right by the self-loop width and down 32. A self call's label starts 8 right of its lifeline and
+wraps within the room of a message to the next participant (participant gap minus 24, at most
+280), independent of the loop width. The next row starts after the occupied arrow bottom
 plus the supplied/default gap. Frame bands retain every condition, marker and message gap;
 content determines the enclosing frame, never participant movement.
 
