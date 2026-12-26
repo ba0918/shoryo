@@ -188,8 +188,7 @@ pub(crate) fn validate_question(
 
 /// A reply's parts: at least one, with a byte budget of its own.
 pub(crate) fn validate_reply(parts: &[Part], path: &str) -> Checked {
-    validate_parts(parts, path, 1, &mut 0)?;
-    preflight(parts, path)
+    validate_parts(parts, path, 1, &mut 0)
 }
 
 pub(crate) fn preflight(parts: &[Part], path: &str) -> Checked {

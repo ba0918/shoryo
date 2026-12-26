@@ -9,6 +9,7 @@ impl Topic {
             return Err(OperationRefusal::TopicEnded);
         }
         crate::explanation_validation::validate_reply(&reply.parts, "reply")
+            .and_then(|()| crate::explanation_validation::preflight(&reply.parts, "reply"))
             .map_err(OperationRefusal::Explanation)?;
         let found = self
             .rounds
