@@ -53,7 +53,23 @@ test("fixed and generated routes at the same scale",async({page,shoryo},info)=>{
   for(const [i,max] of [[3,4],[5,1]]){
     const paths=drawings.nth(i).locator("[data-edge]");
     await expect(paths).toHaveCount(examples[i].edges.length);
-    expect(await paths.evaluateAll(items=>items.reduce((n,path)=>n+path.getAttribute("d").split("L").length-2,0))).toBeLessThanOrEqual(max);
+    const bends=await paths.evaluateAll(items=>{
+      let count=0;
+      for(const path of items){
+        // Automatic routes are orthogonal with integer vertices, so each unit has one direction.
+        let point=path.getPointAtLength(0), direction;
+        const length=Math.round(path.getTotalLength());
+        for(let step=1;step<=length;step++){
+          const next=path.getPointAtLength(step);
+          const angle=Math.atan2(Math.round(next.y)-Math.round(point.y),Math.round(next.x)-Math.round(point.x));
+          if(direction!==undefined && angle!==direction) count++;
+          direction=angle;
+          point=next;
+        }
+      }
+      return count;
+    });
+    expect(bends).toBeLessThanOrEqual(max);
   }
   await drawings.evaluateAll(svgs=>{
     const grid=document.createElement("div");
