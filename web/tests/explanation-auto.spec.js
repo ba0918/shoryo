@@ -64,18 +64,22 @@ test("the measured drawing keeps text clear of lines and heads at both font size
 });
 
 test("a temporary layout outage shows the source and recovers without a failure event",async({page,shoryo})=>{
-  const q=question("q1","Which route?");q.background=[flow()];
+  await page.setViewportSize({width:320,height:800});
+  const q=question("q1","Which route?");q.options[0].description=[flow()];
   await shoryo.round({subject:"Orders",questions:[q]});
   await page.clock.install();
   let unavailable=true;
   await page.route("**/api/layout",route=>unavailable ? route.fulfill({status:503}) : route.continue());
   await open(page,shoryo);
-  await expect(page.locator(".context [role=status]")).toContainText("503");
+  await expect(page.locator(".option-description [role=status]")).toContainText("503");
   await expect(page.locator(".explanation-failure")).toContainText("通常配送");
+  const fitsCard=()=>card(page,"q1").evaluate(el=>el.scrollWidth<=el.clientWidth);
+  expect(await fitsCard()).toBe(true);
   unavailable=false;
   await page.clock.fastForward(30000);
-  await expect(page.locator(".context [data-node=a]")).toHaveCount(2);
+  await expect(page.locator(".option-description [data-node=a]")).toHaveCount(2);
   await expect(page.locator(".explanation-failure")).toHaveCount(0);
+  expect(await fitsCard()).toBe(true);
   expect(await shoryo.waitAfter([],0)).toEqual([]);
 });
 
