@@ -12,15 +12,23 @@ export function sequenceDrawing(part, draw) {
     draw.shape({ id: p.id, kind: "process", x: p.x, y: 24 + headerHeight / 2, width: 160, height: headerHeight }, svgElement("rect", { x: p.x - 80, y: 24, width: 160, height: headerHeight, "data-header": p.id }));
     draw.text(p.block, p.x - p.block.width / 2, 24 + (headerHeight - p.block.height) / 2, { "data-header-label": p.id }, p.id);
   }
+  function selfCallLayout(from) {
+    const next = participants.find(p => p.x > from.x);
+    const turnX = from.x + layout.self_loop_width;
+    if (!next) return { turnX, span: Math.max(layout.self_loop_width - 16, layout.participant_gap - 24) };
+    // Let layout validation report overlapping 160-unit headers before text fitting fails.
+    const right = Math.max(from.x + 160, next.x) - 16;
+    return { turnX: Math.min(turnX, right), span: right - (from.x + 8) };
+  }
   function message(event, top) {
     const from = byId.get(event.from), to = byId.get(event.to);
-    const self = from.id === to.id;
-    const span = self ? Math.max(layout.self_loop_width - 16, layout.participant_gap - 24) : Math.abs(to.x - from.x) - 24;
+    const self = from.id === to.id ? selfCallLayout(from) : null;
+    const span = self ? self.span : Math.abs(to.x - from.x) - 24;
     const block = m.wrap(event.label, Math.max(1, Math.min(280, span)));
     const left = self ? from.x + 8 : (from.x + to.x) / 2 - block.width / 2;
     draw.text(block, left, top, { "data-message-label": true });
     const arrowY = top + block.height + 12 * s;
-    const points = self ? [{ x: from.x, y: arrowY }, { x: from.x + layout.self_loop_width, y: arrowY }, { x: from.x + layout.self_loop_width, y: arrowY + 32 }, { x: from.x, y: arrowY + 32 }] : [{ x: from.x, y: arrowY }, { x: to.x, y: arrowY }];
+    const points = self ? [{ x: from.x, y: arrowY }, { x: self.turnX, y: arrowY }, { x: self.turnX, y: arrowY + 32 }, { x: from.x, y: arrowY + 32 }] : [{ x: from.x, y: arrowY }, { x: to.x, y: arrowY }];
     draw.arrow(points, { "data-message": true, ...(event.kind === "return" ? { "stroke-dasharray": "6 4" } : {}) });
     return points.at(-1).y;
   }

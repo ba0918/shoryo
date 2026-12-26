@@ -79,6 +79,30 @@ test("self_call_labels_get_the_room_of_a_message_and_stay_right_of_their_lifelin
   expect(inLoop.x + inLoop.width).toBeLessThanOrEqual(frame.x + frame.width);
 });
 
+for (const width of [48, 300]) {
+  test(`self_call_labels_and_arrows_fit_before_the_next_explicit_lifeline_with_loop_width_${width}`, async ({ shoryo, page }) => {
+    const label = "読み込んだファイルの内容を確認する".repeat(3);
+    const scope = await show(shoryo, page, [sequence({
+      participants: [{ id: "a", label: "First", x: 150 }, { id: "b", label: "Second", x: 330 }],
+      layout: { self_loop_width: width },
+      events: [message("a", "a", label), message("a", "b", label), message("b", "b", label)],
+    })]);
+    const labels = scope.locator("[data-message-label]");
+    await expect(labels).toHaveCount(3);
+    const first = await box(labels.first());
+    expect(first.x + first.width).toBeLessThanOrEqual(330 - 16 + 0.5);
+    const lines = text => text.locator("tspan").allTextContents();
+    expect(await lines(labels.first())).toEqual(await lines(labels.nth(1)));
+    const last = await box(labels.last());
+    expect(last.width).toBeGreaterThan(width === 300 ? 250 : 165);
+    expect(last.width).toBeLessThanOrEqual(width === 300 ? 280.5 : 196.5);
+    const arrows = scope.locator("[data-message]");
+    const loop = await box(arrows.first());
+    expect(loop.x + loop.width).toBe(width === 300 ? 314 : 198);
+    expect((await box(arrows.last())).width).toBe(width);
+  });
+}
+
 test("sequence_defaults_are_stable_across_viewport_widths", async ({ shoryo, page }) => {
   const scope = await show(shoryo, page, [sequence()]);
   await expect(scope.locator('svg[role="img"]')).toBeVisible();
