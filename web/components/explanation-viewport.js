@@ -89,7 +89,17 @@ export class ExplanationViewport extends Component {
         enlarge.hidden = false;
         this.emit?.({ type: 'explanation-ready', identity });
       },
-      onFailure: () => { svg = null; enlarge.hidden = true; surface.style.height = ''; surface.classList.add('failed'); zoom.cancelGesture(); },
+      onFailure: () => {
+        svg = null;
+        enlarge.hidden = true;
+        surface.style.height = '';
+        if (this.chat && part.location) {
+          surface.style.aspectRatio = '';
+          surface.style.maxHeight = '';
+        }
+        surface.classList.add('failed');
+        zoom.cancelGesture();
+      },
     };
     const host = part.location
       ? (this.group ?? new AutoFlow(part,lang,true)).region(part.page,options)
