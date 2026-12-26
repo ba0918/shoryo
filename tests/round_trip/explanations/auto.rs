@@ -4,6 +4,39 @@ fn failure(part: &str, revision: u8) -> Value {
     json!({"round":1,"question":"q1","part":part,"revision":revision,"reason":"edge 2 overlaps"})
 }
 #[test]
+fn both_commands_accept_inferred_and_explicit_trunks_at_the_group_limit() {
+    let env = Env::new();
+    let server = env.start("store", &[]);
+    let mut part = flow();
+    part.as_object_mut().unwrap().remove("main_path");
+    part["edges"] = json!(vec![part["edges"][0].clone(); 64]);
+    part["edge_groups"] = json!((1..=64).map(|n| vec![n]).collect::<Vec<_>>());
+    let parts = json!([part, flow()]);
+    let mut data: Value = serde_json::from_str(&first_round()).unwrap();
+    data["questions"][0]["background"] = parts.clone();
+    let receipt = env.run(&["round", "store"], &data.to_string());
+    assert!(receipt.status.success(), "{}", text(&receipt));
+    assert!(
+        String::from_utf8(receipt.stdout)
+            .unwrap()
+            .starts_with("Round 1 is on the screen: ")
+    );
+    let id = ask(&server, None);
+    let out = env.run(
+        &["reply", "store", &id.to_string()],
+        &json!({"parts":parts}).to_string(),
+    );
+    assert!(
+        out.status.success() && out.stdout.is_empty(),
+        "{}",
+        text(&out)
+    );
+    assert_eq!(
+        server.view()["topic"]["rounds"][0]["asks"][0]["state"]["parts"],
+        parts
+    );
+}
+#[test]
 fn device_dimensions_resolve_the_saved_location_without_advancing_state() {
     let env = Env::new();
     let server = env.start("store", &[]);

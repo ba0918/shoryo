@@ -80,6 +80,44 @@ fn only_straight_interior_crossings_are_legal() {
     }
     assert_eq!(pair(&line, &route(&[(100, 0), (100, 200)])), Ok(1));
 }
+
+#[test]
+fn one_crossing_passes_for_three_edges_with_an_aligned_trunk() {
+    let nodes = [(400, 100), (400, 600), (100, 300), (700, 300), (400, 900)]
+        .into_iter()
+        .enumerate()
+        .map(|(index, center)| Node {
+            index,
+            center,
+            size: (120, 80),
+            kind: FlowKind::Process,
+            column: 0,
+        })
+        .collect::<Vec<_>>();
+    let routes = [
+        route(&[(400, 140), (400, 560)]),
+        Route {
+            index: 1,
+            from: 2,
+            to: 3,
+            ..route(&[(160, 300), (640, 300)])
+        },
+        Route {
+            index: 2,
+            from: 1,
+            to: 4,
+            ..route(&[(400, 640), (400, 860)])
+        },
+    ];
+    for (i, r) in routes.iter().enumerate() {
+        check_route(&nodes, &routes[..i], r).unwrap();
+    }
+    assert_eq!(
+        score(&nodes, &routes, &[0, 1, 4], true).unwrap().crossings,
+        1
+    );
+    assert!(score(&nodes, &routes[..2], &[0, 1], true).is_err());
+}
 fn route(p: &[(i32, i32)]) -> Route {
     Route {
         index: 0,
