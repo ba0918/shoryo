@@ -199,7 +199,9 @@ the area derives from content plus 24, bounded at 8192 per dimension; negative e
 Fonts/text enlargement may make accepted geometry fail. Nodes, labels, arrows, strokes and
 arrowheads must fit; shape/text overlap, text outside its own shape, and routes entering node
 interiors fail. Fixed placements never move to fix a failure. Automatic flows are laid out
-again with measured text. Only interior straight crossings and proper connections may touch.
+again with measured text. Only `layout:"auto"` flows require that separate arrows cross
+strictly inside straight segments, away from corners and arrowheads. This extra restriction
+does not apply to fixed flows or sequence diagrams.
 
 - Structural refusal: the CLI exits 1, explaining the field/rule. The whole request is refused;
   correct the input before resending. Schema failures are HTTP 422; domain refusals are 409.
