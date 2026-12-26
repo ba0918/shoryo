@@ -1,3 +1,4 @@
+mod auto;
 mod limits;
 
 use serde_json::{Value, json};

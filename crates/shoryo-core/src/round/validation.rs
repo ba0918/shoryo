@@ -46,6 +46,18 @@ impl Topic {
         }
 
         for question in &input.questions {
+            crate::explanation_validation::preflight(
+                &question.background,
+                &format!("question {} background", question.id),
+            )
+            .map_err(RoundRefusal::Explanation)?;
+            for (i, option) in question.options.iter().enumerate() {
+                crate::explanation_validation::preflight(
+                    &option.description,
+                    &format!("question {} option {i} description", question.id),
+                )
+                .map_err(RoundRefusal::Explanation)?;
+            }
             if !used.insert(&question.id) {
                 return Err(RoundRefusal::QuestionIdReused {
                     question: question.id.clone(),
