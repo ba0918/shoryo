@@ -1,24 +1,35 @@
 use super::*;
 
+#[derive(Debug, PartialEq, Eq)]
+pub(super) struct Exhausted {
+    pub(super) attempts: usize,
+    pub(super) reason: String,
+}
+
 pub(super) fn place(
     group: &Group,
     input: &[FlowNode],
     m: &Measurements,
     folded_only: bool,
-) -> Result<Vec<Page>, String> {
+) -> Result<Vec<Page>, Exhausted> {
     let mut pages = vec![];
+    let mut attempts = 0;
     let mut last = String::new();
     for variant in (if folded_only { 16 } else { 0 })..32 {
         if variant == 16 && !pages.is_empty() {
             break;
         }
+        attempts += 1;
         match candidate(group, input, m, variant) {
             Ok(page) => pages.push(page),
             Err(e) => last = e,
         }
     }
     if pages.is_empty() {
-        return Err(format!("{last}; search exhausted after 32 placements"));
+        return Err(Exhausted {
+            attempts,
+            reason: last,
+        });
     }
     pages.sort_by(|a, b| a.score.cmp(&b.score));
     Ok(pages)

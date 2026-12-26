@@ -212,8 +212,14 @@ pub(crate) fn search_groups(
         .enumerate()
         .filter(|(g, _)| fold_group.is_none_or(|i| i == *g))
         .map(|(g, group)| {
-            search::place(group, nodes, &m, fold_group.is_some())
-                .map_err(|e| format!("group {}: {e}", g + 1))
+            search::place(group, nodes, &m, fold_group.is_some()).map_err(|e| {
+                format!(
+                    "group {}: {}; search exhausted after {} placements",
+                    g + 1,
+                    e.reason,
+                    e.attempts
+                )
+            })
         })
         .collect()
 }

@@ -60,11 +60,24 @@ fn long_trunk_snakes_and_dense_search_is_bounded() {
     let mut links = (0..31).map(|i| (i, i + 1, 0)).collect::<Vec<_>>();
     let long = graph(&[156; 32], &links, &path);
     assert!(layout(&long, None).unwrap()[0][0].score.folds > 0);
-    links.resize(64, (0, 1, 2));
+    links.push((31, 0, 2));
+    links.extend((0..32).map(|i| (i, (i + 16) % 32, 2)));
     let dense = graph(&[1; 32], &links, &path);
-    let err = layout(&dense, None).unwrap_err();
-    assert!(err.contains("32 placements"), "{err}");
-    assert_eq!(layout(&dense, None).unwrap_err(), err);
+    let Part::Flow {
+        nodes,
+        edges,
+        main_path,
+        ..
+    } = &dense
+    else {
+        unreachable!()
+    };
+    let groups = groups(nodes, edges, main_path.as_deref(), None).unwrap();
+    let sizes = dimensions(nodes, edges);
+    let run = || search::place(&groups[0], nodes, &sizes, false).unwrap_err();
+    let failure = run();
+    assert!((1..=32).contains(&failure.attempts));
+    assert_eq!(run(), failure);
 }
 
 #[test]
