@@ -56,6 +56,7 @@ pub fn router(shared: Arc<Shared>, secret: &str) -> Router {
         )
         .route(&format!("{base}/api/end"), post(agent::end))
         .route(&format!("{base}/api/layout-failed"), post(agent::failed))
+        .route(&format!("{base}/api/layout"), post(agent::layout))
         .route(&format!("{base}/api/relayout"), post(agent::relayout))
         .route(
             &format!("{base}/api/result"),

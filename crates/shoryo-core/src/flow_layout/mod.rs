@@ -10,6 +10,7 @@ pub struct Measurements {
 }
 #[derive(Debug, Serialize)]
 pub struct Page {
+    folded_search: bool,
     nodes: Vec<Node>,
     routes: Vec<Route>,
     width: i32,
@@ -173,6 +174,13 @@ pub(crate) fn layout(
     part: &Part,
     measured: Option<Measurements>,
 ) -> Result<Vec<Vec<Page>>, String> {
+    search_groups(part, measured, None)
+}
+pub(crate) fn search_groups(
+    part: &Part,
+    measured: Option<Measurements>,
+    fold_group: Option<usize>,
+) -> Result<Vec<Vec<Page>>, String> {
     let Part::Flow {
         layout: Some(_),
         nodes,
@@ -185,6 +193,9 @@ pub(crate) fn layout(
         return Err("expected automatic flow".into());
     };
     let groups = groups(nodes, edges, main_path.as_deref(), edge_groups.as_deref())?;
+    if fold_group.is_some_and(|i| i >= groups.len()) {
+        return Err("unknown group".into());
+    }
     let m = measured.unwrap_or_else(|| dimensions(nodes, edges));
     if m.nodes.len() != nodes.len() || m.edges.len() != edges.len() {
         return Err("incorrect measurement count".into());
@@ -199,8 +210,10 @@ pub(crate) fn layout(
     groups
         .iter()
         .enumerate()
+        .filter(|(g, _)| fold_group.is_none_or(|i| i == *g))
         .map(|(g, group)| {
-            search::place(group, nodes, &m).map_err(|e| format!("group {}: {e}", g + 1))
+            search::place(group, nodes, &m, fold_group.is_some())
+                .map_err(|e| format!("group {}: {e}", g + 1))
         })
         .collect()
 }

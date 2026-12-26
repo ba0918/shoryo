@@ -4,10 +4,11 @@ pub(super) fn place(
     group: &Group,
     input: &[FlowNode],
     m: &Measurements,
+    folded_only: bool,
 ) -> Result<Vec<Page>, String> {
     let mut pages = vec![];
     let mut last = String::new();
-    for variant in 0..32 {
+    for variant in (if folded_only { 16 } else { 0 })..32 {
         if variant == 16 && !pages.is_empty() {
             break;
         }
@@ -144,6 +145,13 @@ fn candidate(g: &Group, input: &[FlowNode], m: &Measurements, v: usize) -> Resul
         let mut reason = String::new();
         let mut best = None;
         for points in paths {
+            let points = match normalize(&points) {
+                Ok(points) => points,
+                Err(e) => {
+                    reason = e;
+                    continue;
+                }
+            };
             let mut r = Route {
                 index,
                 from,
@@ -188,6 +196,7 @@ fn candidate(g: &Group, input: &[FlowNode], m: &Measurements, v: usize) -> Resul
     routes.sort_by_key(|r| r.index);
     let score = score(&nodes, &routes, &g.trunk, g.explicit)?;
     fit(Page {
+        folded_search: v >= 16,
         nodes,
         routes,
         width: 0,

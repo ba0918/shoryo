@@ -4,6 +4,38 @@ fn failure(part: &str, revision: u8) -> Value {
     json!({"round":1,"question":"q1","part":part,"revision":revision,"reason":"edge 2 overlaps"})
 }
 #[test]
+fn device_dimensions_resolve_the_saved_location_without_advancing_state() {
+    let env = Env::new();
+    let server = env.start("store", &[]);
+    let mut data: Value = serde_json::from_str(&first_round()).unwrap();
+    data["questions"][0]["options"][0]["description"] = json!([flow()]);
+    assert!(
+        env.run(&["round", "store"], &data.to_string())
+            .status
+            .success()
+    );
+    let before = server.view()["topic"].clone();
+    let mut request = json!({"location":{"round":1,"question":"q1","part":"option[0].description[0]","revision":0},"dimensions":{"nodes":[[400,120],[240,96],[240,80]],"edges":[[64,22],[64,22],null]}});
+    let read = |v: &Value| {
+        server
+            .post("layout", v)
+            .body_mut()
+            .read_json::<Value>()
+            .unwrap()
+    };
+    let pages = read(&request);
+    assert_eq!(pages["pages"].as_array().unwrap().len(), 2);
+    assert_eq!(pages["pages"][0][0]["nodes"][0]["size"], json!([400, 120]));
+    request["fold_group"] = json!(0);
+    let folded = read(&request);
+    assert_eq!(folded["pages"][0][0]["nodes"][1]["column"], 1, "{folded}");
+    request["dimensions"]["nodes"] = json!([]);
+    assert!(read(&request)["reason"].is_string());
+    request["location"]["revision"] = json!(1);
+    assert_eq!(post(&server, "layout", request), 409);
+    assert_eq!(server.view()["topic"], before);
+}
+#[test]
 fn layout_failures_survive_ack_and_only_one_repair_wins() {
     let env = Env::new();
     let server = env.start("store", &[]);

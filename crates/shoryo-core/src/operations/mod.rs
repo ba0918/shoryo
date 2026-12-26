@@ -7,7 +7,7 @@ mod editing;
 mod interactions;
 mod layouts;
 pub(crate) use layouts::Failure;
-pub use layouts::Location;
+pub use layouts::{Location, MeasuredLayout};
 mod refusal;
 mod reviews;
 mod submission;

@@ -1,5 +1,26 @@
 use super::{FlowKind, Node, Point, Route, length};
 type P = (f64, f64);
+pub(super) fn normalize(points: &[Point]) -> Result<Vec<Point>, String> {
+    let mut clean: Vec<Point> = Vec::with_capacity(points.len());
+    for &p in points {
+        if clean.last() == Some(&p) {
+            continue;
+        }
+        if let [.., a, b] = clean.as_slice()
+            && ((a.0 == b.0 && b.0 == p.0) || (a.1 == b.1 && b.1 == p.1))
+        {
+            if length(*a, *b) + length(*b, p) != length(*a, p) {
+                return Err("route doubles back".into());
+            }
+            clean.pop();
+        }
+        clean.push(p);
+    }
+    if clean.len() < 2 {
+        return Err("empty route".into());
+    }
+    Ok(clean)
+}
 fn delta(a: P, b: P) -> P {
     (a.0 - b.0, a.1 - b.1)
 }

@@ -45,8 +45,19 @@ function stampedAt(round, answer) {
 
 /// A question as its card or row draws it. `asOf` is the round whose content the
 /// prerequisites are shown with; by default their current content.
+export function flowData(topic, original, {round, question, part}) {
+  const history = topic.layout_failures ?? [];
+  const matches = f => f.round === round && f.question === question && f.part === part;
+  const groups = history.find(f => matches(f) && f.revision === 0)?.edge_groups;
+  const revision = groups ? 1 : 0;
+  return { ...original, original, groups: groups ?? original.edge_groups, location: {round, question, part, revision},
+    report: !topic.ended && !history.some(f => matches(f) && f.revision === revision) };
+}
+
 export function questionData(view, round, question, locked, landed = null, asOf = Infinity) {
   const topic = view.topic;
+  const parts = (items, area) => items.map((p,i) => p.type === "flow" && p.layout === "auto"
+    ? flowData(topic,p,{round:round.number,question:question.id,part:`${area}[${i}]`}) : p);
   const sent = sentAnswer(view, round, question);
   return {
     lang: view.lang,
@@ -54,14 +65,14 @@ export function questionData(view, round, question, locked, landed = null, asOf 
     id: question.id,
     text: question.text,
     why_now: question.why_now,
-    background: question.background,
+    background: parts(question.background,"background"),
     chains: view.chains[question.id] ?? [],
     premises: question.premises.map((id) => {
       const decision = findDecision(topic, id);
       const content = decision ? decisionContent(decision, asOf) : null;
       return { id, name: content?.name ?? id, text: content?.text ?? "" };
     }),
-    options: question.options.map((option, index) => ({ index, ...option })),
+    options: question.options.map((option, index) => ({ index, ...option, description: parts(option.description,`option[${index}].description`) })),
     selected: question.answer.selected ?? null,
     method: question.answer.method ?? "choice",
     noRecommendation: question.no_recommendation ?? null,
@@ -77,7 +88,7 @@ export function questionData(view, round, question, locked, landed = null, asOf 
     deferred: question.answer.deferred,
     stamp: question.answer.stamp,
     stampedAt: stampedAt(round, question.answer),
-    asks: questionAsks(round, question.id, view.lang),
+    asks: questionAsks(round, question.id, view.lang,parts),
     locked,
     landed: question.id === landed,
   };
@@ -276,7 +287,7 @@ function firstPartQuote(part, lang) {
   }
 }
 
-function askData(ask, lang) {
+function askData(ask, lang,parts) {
   const replied = ask.state.status === "replied";
   return {
     id: ask.id,
@@ -287,15 +298,15 @@ function askData(ask, lang) {
     text: ask.text,
     follows: ask.follows,
     status: ask.state.status,
-    reply: replied ? { parts: ask.state.parts } : null,
+    reply: replied ? { parts: parts(ask.state.parts,`reply[${ask.id}]`) } : null,
     excerpt: replied ? firstPartQuote(ask.state.parts[0], lang) : null,
   };
 }
 
 /// A question's exchanges in the order they were asked; a follow-up carries the quote of the
 /// reply it continues.
-function questionAsks(round, questionId, lang) {
-  const asks = round.asks.filter((ask) => ask.question === questionId).map(ask => askData(ask, lang));
+function questionAsks(round, questionId, lang,parts) {
+  const asks = round.asks.filter((ask) => ask.question === questionId).map(ask => askData(ask, lang, parts));
   const byId = new Map(asks.map((ask) => [ask.id, ask]));
   return asks.map((ask) => ({ ...ask, quote: byId.get(ask.follows)?.excerpt ?? null }));
 }

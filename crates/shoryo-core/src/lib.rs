@@ -15,9 +15,10 @@ mod views;
 
 pub use explanation::{Part, Role};
 pub use explanation_validation::{EXPLANATION_BUDGET_BYTES, ExplanationError, ExplanationRule};
+pub use flow_layout::Measurements;
 pub use ids::{AskId, DecisionId, EventId, IdExhaustion, QuestionId};
-pub use operations::Location as LayoutLocation;
 pub use operations::{Event, EventKind, Operation, OperationRefusal, SentAnswer};
+pub use operations::{Location as LayoutLocation, MeasuredLayout};
 pub use result::{ResultReadError, ResultSelection};
 pub use round::{
     DecidedBy, DecisionInput, FixInput, InputError, QuestionInput, RecordsInput, RoundInput,

@@ -99,6 +99,32 @@ fn four_units_between_visible_edges() {
     assert!(check_route(&[], &[], &r).is_err());
 }
 
+#[test]
+fn redundant_points_do_not_hide_an_overlap_or_create_a_corner() {
+    let clean = normalize(&[(0, 0), (0, 5), (0, 5), (0, 100)]).unwrap();
+    assert_eq!(clean, [(0, 0), (0, 100)]);
+    assert!(normalize(&[(0, 0), (0, 100), (0, 10)]).is_err());
+}
+
+#[test]
+fn a_route_must_keep_clear_of_unrelated_shapes_and_text() {
+    for kind in [FlowKind::Decision, FlowKind::Start, FlowKind::Process] {
+        let n = Node {
+            index: 2,
+            center: (100, 100),
+            size: (120, 80),
+            kind,
+            column: 0,
+        };
+        let mut r = route(&[(0, 100), (200, 100)]);
+        assert!(check_route(std::slice::from_ref(&n), &[], &r).is_err());
+        r.points = vec![(0, 150), (200, 150)];
+        check_route(std::slice::from_ref(&n), &[], &r).unwrap();
+        r.label = Some(((100, 132), (32, 20)));
+        assert!(check_route(&[n], &[], &r).is_err());
+    }
+}
+
 fn fixed(
     positions: &[(i32, i32)],
     paths: &[&[(i32, i32)]],

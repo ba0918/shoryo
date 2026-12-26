@@ -27,6 +27,7 @@ import {
   currentRoundData,
   decisionDetail,
   decisionsTabData,
+  flowData,
   mapData,
   pastRoundsData,
   placeReachable,
@@ -570,6 +571,14 @@ async function accept(next) {
   if (!view || next.version >= view.version) {
     pendingArrivals.push(...arrivalsBetween(view, next));
     view = next;
+    if (ui.dialog?.kind === "explanation" && ui.dialog.part.location) {
+      const { original, location, page } = ui.dialog.part;
+      const updated = flowData(next.topic, original, location);
+      if (updated.location.revision !== location.revision) {
+        const index = Math.min(page, updated.groups.length - 1);
+        ui.dialog = { ...ui.dialog, identity:ui.dialog.identity.replace(/-page-\d+$/, `-page-${index}`), part:{ ...updated, page:index } };
+      }
+    }
     if (round?.submitted || round?.number !== drafts?.round) {
       if (ui.dialog?.kind === "confirm-send" || ui.dialog?.data?.edit) ui.dialog = null;
       drafts = owner;

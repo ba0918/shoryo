@@ -101,6 +101,7 @@ export const test = base.extend({
         await start();
       },
       round: (body) => run(dirs, ["round", "topic"], JSON.stringify(body)),
+      relayout: (event, edge_groups) => run(dirs, ["relayout", "topic", String(event)], JSON.stringify({ edge_groups })),
       reply: (ask, body) => {
         const parts = body.parts ?? [
           ...(body.text === undefined ? [] : [{ type: "text", body: body.text }]),

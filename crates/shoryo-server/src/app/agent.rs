@@ -9,6 +9,26 @@ use serde_json::json;
 use shoryo_core::{AskId, Event, EventId, Reply, RoundInput};
 
 use super::{ApiError, ApiResult, Shared, ok, parse};
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Measure {
+    location: shoryo_core::LayoutLocation,
+    dimensions: shoryo_core::Measurements,
+    fold_group: Option<usize>,
+}
+pub(super) async fn layout(State(shared): State<Arc<Shared>>, body: String) -> ApiResult {
+    let Measure {
+        location,
+        dimensions,
+        fold_group,
+    } = parse(&body)?;
+    let result = shared
+        .snapshot()
+        .topic
+        .measured_flow(&location, dimensions, fold_group)
+        .map_err(|e| ApiError::refused(&e))?;
+    ok(result)
+}
 
 #[derive(Deserialize)]
 struct Report {

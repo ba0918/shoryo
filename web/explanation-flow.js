@@ -7,11 +7,10 @@ function fitHeight(shape, boxes) {
   return height;
 }
 
-export function flowDrawing(part, draw, t) {
-  const { metrics: m } = draw;
+export function flowNodes(part, m, t) {
   const s = m.scale;
-  const nodes = part.nodes.map((node, i) => {
-    const width = node.width ?? (node.kind === "decision" ? 220 : 180);
+  return part.nodes.map((node, i) => {
+    const width = node.width ?? (part.layout === "auto" ? (node.kind === "decision" ? 400 : 240) : (node.kind === "decision" ? 220 : 180));
     const terminal = node.kind === "start" || node.kind === "end";
     const block = m.wrap(node.label, (node.kind === "decision" ? width / 2 : width) - 24 * s);
     const marker = terminal ? m.wrap(t(`part.node.${node.kind}`), width - 24 * s) : null;
@@ -27,7 +26,8 @@ export function flowDrawing(part, draw, t) {
     if (height > 640) throw new Error(`Node ${node.id} derived height exceeds 640`);
     return { ...node, x: node.position?.x ?? 160, y: node.position?.y ?? 100 + i * 160, width, height, block, marker, markerTop, blockTop };
   });
-  const byId = new Map(nodes.map(n => [n.id, n]));
+}
+export function drawNodes(nodes,draw) {
   for (const node of nodes) {
     const { x, y, width: w, height: h } = node;
     const attrs = { "data-node": node.id, "data-kind": node.kind };
@@ -38,6 +38,13 @@ export function flowDrawing(part, draw, t) {
     if (node.marker) draw.text(node.marker, x - node.marker.width / 2, y + node.markerTop, { "data-terminal-marker": node.id }, node.id);
     draw.text(node.block, x - node.block.width / 2, y + node.blockTop, { "data-node-label": node.id }, node.id);
   }
+}
+export function flowDrawing(part, draw, t) {
+  const { metrics: m } = draw;
+  const s = m.scale;
+  const nodes = flowNodes(part,m,t);
+  const byId = new Map(nodes.map(n => [n.id, n]));
+  drawNodes(nodes,draw);
   function port(node, name) {
     switch (name) {
       case "north": return { x: node.x, y: node.y - node.height / 2 };

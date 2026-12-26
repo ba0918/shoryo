@@ -2,6 +2,7 @@ import { Component, h } from '../dom.js';
 import { PanZoom, wheelHintKey } from '../pan-zoom.js';
 import { translator } from '../strings.js';
 import { explanationDiagram } from './explanation-diagram.js';
+import { AutoFlow } from '../explanation-auto.js';
 import { operationIcon } from './operation-icon.js';
 import { operationButton, zoomControls } from './diagram-controls.js';
 
@@ -20,7 +21,7 @@ export class DiagramParts {
     let component = this.items.get(identity);
     if (!component || JSON.stringify(component.data.part) !== JSON.stringify(part)) {
       component?.dispose();
-      component = new ExplanationViewport(this.emit, { chat });
+      component = part.location ? new FlowPages(this.emit, chat) : new ExplanationViewport(this.emit, { chat });
       this.items.set(identity, component);
     }
     return component.update({ part, lang, identity }).el;
@@ -32,9 +33,23 @@ export class DiagramParts {
   }
 }
 
+class FlowPages extends Component {
+  constructor(emit, chat) { super(emit); this.chat = chat; }
+  dispose() { this.pages?.forEach(page => page.dispose()); }
+  draw({part,lang,identity}) {
+    this.dispose();
+    const group = new AutoFlow(part,lang);
+    this.pages = Array.from({length:part.groups?.length ?? 1}, () => new ExplanationViewport(this.emit,{chat:this.chat,group}));
+    return h('div', {class:'flow-pages'}, this.pages.map((viewer,page) => viewer.update({
+      part:{...part,page}, identity:`${identity}-page-${page}`, lang
+    }).el));
+  }
+}
+
 export class ExplanationViewport extends Component {
-  constructor(emit, { modal = false, chat = false } = {}) {
+  constructor(emit, { modal = false, chat = false, group } = {}) {
     super(emit);
+    this.group = group;
     this.modal = modal;
     this.chat = chat;
     this.fitted = modal || chat;
@@ -55,7 +70,7 @@ export class ExplanationViewport extends Component {
     };
     const whole = () => { this.fitted = true; fit(); };
     const enlarge = h('button', { type: 'button', class: 'operation-button', hidden: true, 'aria-label': t('part.enlarge'), title: t('part.enlarge'), 'data-focus': `enlarge-${identity}`, onclick: () => this.emit({ type: 'show-explanation', part, identity }) }, operationIcon('enlarge'));
-    const host = explanationDiagram(part, lang, {
+    const options = {
       signal: lifetime.signal,
       onReady: result => {
         svg = result;
@@ -71,7 +86,10 @@ export class ExplanationViewport extends Component {
         this.emit?.({ type: 'explanation-ready', identity });
       },
       onFailure: () => { svg = null; enlarge.hidden = true; surface.style.height = ''; surface.classList.add('failed'); zoom.cancelGesture(); },
-    });
+    };
+    const host = part.location
+      ? (this.group ?? new AutoFlow(part,lang,true)).region(part.page,options)
+      : explanationDiagram(part, lang, options);
     const surface = h('div', { class: this.modal ? 'explanation-viewer-surface' : 'explanation-inline-surface', role: 'group', 'aria-label': t(this.modal ? 'part.viewer' : 'part.inline-viewport'), tabindex: '0', 'data-focus': `${this.modal ? 'viewer' : 'inline'}-${identity}`, 'data-explanation-viewer': this.modal ? identity : null }, host);
     const zoom = new PanZoom(surface, this.view, view => {
       if (!fitting) this.fitted = false;
@@ -128,7 +146,8 @@ export class ExplanationViewport extends Component {
     requestAnimationFrame(() => { if (!lifetime.signal.aborted) { resize.observe(surface); removal.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden', 'style'] }); } });
     const cleanup = () => { lifetime.abort(); zoom.destroy(); resize.disconnect(); removal.disconnect(); };
     this.cleanup = cleanup;
-    const heading = h('header', { class: 'explanation-block-header' }, h('div', { class: 'part-metadata' }, h(this.modal ? 'h2' : 'strong', { class: this.modal ? 'dialog-title' : null }, part.title), h('span', { class: 'badge' }, t(`part.role.${part.role}`))), this.modal ? null : enlarge);
+    const title = part.groups?.length > 1 ? `${part.title} (${part.page + 1}/${part.groups.length})` : part.title;
+    const heading = h('header', { class: 'explanation-block-header' }, h('div', { class: 'part-metadata' }, h(this.modal ? 'h2' : 'strong', { class: this.modal ? 'dialog-title' : null }, title), h('span', { class: 'badge' }, t(`part.role.${part.role}`))), this.modal ? null : enlarge);
     return h(this.modal ? 'div' : 'section', { class: this.modal ? 'explanation-viewer' : 'explanation-block', 'data-part': this.modal ? null : part.type, onpointerdown: dismissOutside },
       heading, this.chat ? [surface, strip] : [strip, surface], this.modal ? null : hint);
   }

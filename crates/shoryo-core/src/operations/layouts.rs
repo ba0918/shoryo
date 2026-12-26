@@ -67,6 +67,20 @@ fn refusal(reason: &str) -> OperationRefusal {
     }
 }
 impl Topic {
+    pub fn measured_flow(
+        &self,
+        location: &Location,
+        dimensions: flow_layout::Measurements,
+        fold_group: Option<usize>,
+    ) -> Result<MeasuredLayout, OperationRefusal> {
+        let part = self.effective_flow(location)?;
+        Ok(
+            match flow_layout::search_groups(&part, Some(dimensions), fold_group) {
+                Ok(pages) => MeasuredLayout::Ready { pages },
+                Err(reason) => MeasuredLayout::Failed { reason },
+            },
+        )
+    }
     fn correction(&self, location: &Location) -> Option<&Vec<Vec<usize>>> {
         self.layout_failures
             .iter()
@@ -159,4 +173,10 @@ impl Topic {
             }
         }
     }
+}
+#[derive(Serialize)]
+#[serde(untagged)]
+pub enum MeasuredLayout {
+    Ready { pages: Vec<Vec<flow_layout::Page>> },
+    Failed { reason: String },
 }
