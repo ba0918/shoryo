@@ -5,6 +5,9 @@
 mod answers;
 mod editing;
 mod interactions;
+mod layouts;
+pub(crate) use layouts::Failure;
+pub use layouts::Location;
 mod refusal;
 mod reviews;
 mod submission;
@@ -80,6 +83,11 @@ pub struct Event {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum EventKind {
+    LayoutFailed {
+        #[serde(flatten)]
+        location: Location,
+        reason: String,
+    },
     Ask {
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         images: Vec<crate::AskImage>,

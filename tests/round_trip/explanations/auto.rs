@@ -1,4 +1,98 @@
 use super::*;
+use crate::harness::{block_state_writes, events};
+fn failure(part: &str, revision: u8) -> Value {
+    json!({"round":1,"question":"q1","part":part,"revision":revision,"reason":"edge 2 overlaps"})
+}
+#[test]
+fn layout_failures_survive_ack_and_only_one_repair_wins() {
+    let env = Env::new();
+    let server = env.start("store", &[]);
+    let mut data: Value = serde_json::from_str(&first_round()).unwrap();
+    data["questions"][0]["background"] = json!([flow(), flow()]);
+    assert!(
+        env.run(&["round", "store"], &data.to_string())
+            .status
+            .success()
+    );
+    assert_eq!(server.submit(), 200);
+    let notify = |part, rev| post(&server, "layout-failed", failure(part, rev));
+    assert_eq!(notify("background[2]", 0), 409);
+    assert_eq!(notify("background[0]", 1), 409);
+    for _ in 0..2 {
+        assert_eq!(notify("background[0]", 0), 200)
+    }
+    assert_eq!(notify("background[1]", 0), 200);
+    let wait = || events(&env.run(&["wait", "store", "--timeout", "0"], ""));
+    let batch = wait();
+    assert_eq!(batch.len(), 3);
+    assert_eq!(batch, wait());
+    assert_eq!(batch[1]["kind"], "layout_failed");
+    assert_eq!(env.run(&["end", "store"], "").status.code(), Some(1));
+    let read = || {
+        serde_json::from_slice::<Value>(&env.run(&["result", "store", "--layout", "2"], "").stdout)
+            .unwrap()
+    };
+    let repair = |id: &str, body: &str| env.run(&["relayout", "store", id], body);
+    let good = r#"{"edge_groups":[[1,2,3]]}"#;
+    for id in ["1", "99"] {
+        assert_eq!(repair(id, good).status.code(), Some(1))
+    }
+    let before = read();
+    assert_eq!(before["original"], flow());
+    assert_eq!(before["rejected"], false);
+    let blocked = block_state_writes(&env.state_file("store"));
+    for body in [good, "{}"] {
+        assert_eq!(repair("2", body).status.code(), Some(1));
+        assert_eq!(read(), before)
+    }
+    drop(blocked);
+    assert_eq!(repair("2", r#"{"other":true}"#).status.code(), Some(1));
+    assert_eq!(read()["rejected"], true);
+    assert!(
+        events(&env.run(&["wait", "store", "--ack", "1,2,3", "--timeout", "0"], "")).is_empty()
+    );
+    assert_eq!(notify("background[0]", 0), 200);
+    assert!(wait().is_empty());
+    let results = std::thread::scope(|s| {
+        let a = s.spawn(|| repair("2", good));
+        let b = repair("2", good);
+        [a.join().unwrap(), b]
+    });
+    assert_eq!(
+        results
+            .iter()
+            .filter(|o| o.status.success() && o.stdout.is_empty())
+            .count(),
+        1
+    );
+    assert_eq!(read()["edge_groups"], json!([[1, 2, 3]]));
+    assert_eq!(notify("background[0]", 0), 409);
+    for _ in 0..2 {
+        assert_eq!(notify("background[0]", 1), 200)
+    }
+    assert_eq!(wait().len(), 1);
+    assert_eq!(wait()[0]["revision"], 1);
+    assert_eq!(repair("4", good).status.code(), Some(1));
+    env.run(&["wait", "store", "--ack", "4", "--timeout", "0"], "");
+    assert!(env.run(&["end", "store"], "").status.success());
+    assert_eq!(notify("background[1]", 0), 409);
+    assert_eq!(repair("3", good).status.code(), Some(1));
+    let saved = read();
+    assert!(env.run(&["stop", "store"], "").status.success());
+    server.finish();
+    assert_eq!(read(), saved);
+    let again = env.start("store", &[]);
+    assert!(
+        env.run(&["round", "store"], r#"{"subject":"Next","questions":[]}"#)
+            .status
+            .success()
+    );
+    assert!(repair("3", good).status.success());
+    assert_eq!(
+        again.view()["topic"]["rounds"][0]["questions"][0]["background"][0],
+        flow()
+    );
+}
 fn flow() -> Value {
     json!({"type":"flow","layout":"auto","title":"Route","role":"example","main_path":["A","B"],"nodes":[{"id":"A","kind":"decision","label":"条件"},{"id":"B","kind":"end","label":"完了"},{"id":"C","kind":"process","label":"確認"}],"edges":[{"from":"A","to":"B","label":{"text":"条件一"}},{"from":"A","to":"B","label":{"text":"条件二"}},{"from":"C","to":"A"}],"edge_groups":[[1,2],[3]]})
 }

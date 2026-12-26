@@ -28,6 +28,16 @@ fn main() -> ExitCode {
 fn run(command: Commands) -> Result<(), String> {
     match command {
         Commands::Start { topic, bind, port } => start(&topic, bind, port),
+        Commands::Relayout { topic, event, file } => {
+            let proposal: serde_json::Value =
+                serde_json::from_str(&read_input(file)?).map_err(|e| e.to_string())?;
+            post(
+                &topic,
+                "relayout",
+                serde_json::json!({"event":event,"proposal":proposal}).to_string(),
+            )?;
+            Ok(())
+        }
         Commands::Round { topic, file } => {
             let receipt = post(&topic, "round", read_input(file)?)?;
             println!("{}", round_notice(&receipt)?);

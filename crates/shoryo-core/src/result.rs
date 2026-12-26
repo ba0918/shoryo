@@ -8,6 +8,7 @@ use crate::{AskId, DecisionId, OperationRefusal, QuestionId, Topic};
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum ResultSelection {
+    Layout { id: u64 },
     Current {},
     Round { number: u32 },
     Decision { id: DecisionId },
@@ -18,6 +19,7 @@ pub enum ResultSelection {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ResultReadError {
+    LayoutNotFound(u64),
     RoundNotFound(u32),
     DecisionNotFound(DecisionId),
     QuestionNotFound(QuestionId),
@@ -28,6 +30,7 @@ pub enum ResultReadError {
 impl std::fmt::Display for ResultReadError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
+            Self::LayoutNotFound(id) => write!(f, "layout failure {id} does not exist"),
             Self::RoundNotFound(number) => write!(f, "round {number} does not exist"),
             Self::DecisionNotFound(id) => write!(f, "decision {id} does not exist"),
             Self::QuestionNotFound(id) => write!(f, "question {id} does not exist"),
@@ -42,6 +45,10 @@ impl std::error::Error for ResultReadError {}
 impl Topic {
     pub fn selected_result(&self, selection: &ResultSelection) -> Result<String, ResultReadError> {
         match selection {
+            ResultSelection::Layout { id } => self
+                .layout_result(crate::EventId(*id))
+                .map(|v| json(&v))
+                .ok_or(ResultReadError::LayoutNotFound(*id)),
             ResultSelection::Current {} => Ok(current::result(self)),
             ResultSelection::Round { number } => self
                 .rounds

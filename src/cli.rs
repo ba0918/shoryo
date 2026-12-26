@@ -47,6 +47,12 @@ pub(super) enum Commands {
     },
     /// End the topic.
     End { topic: String },
+    /// Repair a failed automatic flow with edge groups from FILE or stdin.
+    Relayout {
+        topic: String,
+        event: u64,
+        file: Option<PathBuf>,
+    },
     /// Print current records, selected history, or the whole topic as JSON.
     Result(ResultArgs),
     /// Stop the topic's server.
@@ -60,7 +66,7 @@ pub(super) enum Commands {
 
 #[derive(Args)]
 #[group(skip)]
-#[command(group(clap::ArgGroup::new("selection").args(["current", "round", "decision", "answer", "question", "ask"]).multiple(false)))]
+#[command(group(clap::ArgGroup::new("selection").args(["current", "round", "decision", "answer", "question", "ask","layout"]).multiple(false)))]
 pub(super) struct ResultArgs {
     topic: String,
     /// Print current records without questions, explanations or old decision versions.
@@ -81,6 +87,9 @@ pub(super) struct ResultArgs {
     /// Print one ask and its reply, without expanding follow-up chains.
     #[arg(long)]
     ask: Option<u64>,
+    /// Read a failed flow and its correction by event ID.
+    #[arg(long)]
+    layout: Option<u64>,
 }
 
 impl ResultArgs {
@@ -101,6 +110,8 @@ impl ResultArgs {
             Some(ResultSelection::Question {
                 id: QuestionId::new(id),
             })
+        } else if let Some(id) = self.layout {
+            Some(ResultSelection::Layout { id })
         } else {
             self.ask.map(|id| ResultSelection::Ask { id: AskId(id) })
         };

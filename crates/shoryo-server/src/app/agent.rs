@@ -10,6 +10,32 @@ use shoryo_core::{AskId, Event, EventId, Reply, RoundInput};
 
 use super::{ApiError, ApiResult, Shared, ok, parse};
 
+#[derive(Deserialize)]
+struct Report {
+    #[serde(flatten)]
+    location: shoryo_core::LayoutLocation,
+    reason: String,
+}
+pub(super) async fn failed(State(shared): State<Arc<Shared>>, body: String) -> ApiResult {
+    let Report { location, reason } = parse(&body)?;
+    shared.change(|s| s.topic.report_layout(location, reason))?;
+    ok(json!({}))
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Repair {
+    event: EventId,
+    proposal: serde_json::Value,
+}
+pub(super) async fn relayout(State(shared): State<Arc<Shared>>, body: String) -> ApiResult {
+    let Repair { event, proposal } = parse(&body)?;
+    shared.heard_from_agent();
+    if let Some(error) = shared.change(|s| s.topic.relayout(event, proposal))? {
+        return Err(ApiError::refused(&error));
+    }
+    ok(json!({}))
+}
+
 pub(super) async fn round(State(shared): State<Arc<Shared>>, body: String) -> ApiResult {
     shared.heard_from_agent();
     let input = RoundInput::from_json(&body)
@@ -125,6 +151,7 @@ pub(super) async fn selected_result(State(shared): State<Arc<Shared>>, body: Str
                 shoryo_core::ResultReadError::RoundNotFound(_)
                 | shoryo_core::ResultReadError::DecisionNotFound(_)
                 | shoryo_core::ResultReadError::QuestionNotFound(_)
+                | shoryo_core::ResultReadError::LayoutNotFound(_)
                 | shoryo_core::ResultReadError::AskNotFound(_) => StatusCode::NOT_FOUND,
             };
             ApiError::new(status, error)

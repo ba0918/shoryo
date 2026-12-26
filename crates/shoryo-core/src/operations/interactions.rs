@@ -29,6 +29,15 @@ impl Topic {
 
     /// Ends the topic; asks still waiting get "no reply".
     pub fn end(&mut self) -> Result<(), OperationRefusal> {
+        if self
+            .events
+            .iter()
+            .any(|e| matches!(e.kind, EventKind::LayoutFailed { .. }))
+        {
+            return Err(OperationRefusal::Layout {
+                reason: "acknowledge layout_failed with wait --ack before ending".into(),
+            });
+        }
         if let Some(round) = self.current_round()
             && !round.submitted
         {

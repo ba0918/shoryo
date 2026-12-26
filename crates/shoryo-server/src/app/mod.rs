@@ -55,6 +55,8 @@ pub fn router(shared: Arc<Shared>, secret: &str) -> Router {
             post(agent::reply).layer(DefaultBodyLimit::max(EXPLANATION_REQUEST_BYTES)),
         )
         .route(&format!("{base}/api/end"), post(agent::end))
+        .route(&format!("{base}/api/layout-failed"), post(agent::failed))
+        .route(&format!("{base}/api/relayout"), post(agent::relayout))
         .route(
             &format!("{base}/api/result"),
             get(agent::result).post(agent::selected_result),

@@ -11,6 +11,9 @@ use crate::ids::{AskId, DecisionId, IdExhaustion, QuestionId};
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum OperationRefusal {
+    Layout {
+        reason: String,
+    },
     EmptyAsk,
     IdExhausted {
         counter: IdExhaustion,
@@ -72,6 +75,7 @@ pub enum OperationRefusal {
 impl fmt::Display for OperationRefusal {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
+            Self::Layout { reason } => f.write_str(reason),
             Self::EmptyAsk => write!(f, "an ask requires text or an image"),
             Self::IdExhausted { counter } => counter.fmt(f),
             Self::AnswersChanged => write!(

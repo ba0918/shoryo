@@ -19,6 +19,8 @@ pub struct Topic {
     pub finished_picture: Option<String>,
     /// Events the agent has not acknowledged yet.
     pub(crate) events: Vec<Event>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub(crate) layout_failures: Vec<crate::operations::Failure>,
     next_ask: u64,
     next_event: u64,
 }
@@ -228,6 +230,7 @@ impl Topic {
             records: Records::default(),
             finished_picture: None,
             events: Vec::new(),
+            layout_failures: Vec::new(),
             next_ask: 1,
             next_event: 1,
         }
