@@ -4,6 +4,40 @@ import { drawing, svgElement, textMetrics } from "./explanation-svg.js";
 import { drawNodes, flowNodes } from "./explanation-flow.js";
 import { validateDrawing } from "./explanation-layout-validation.js";
 
+function transient(status) {
+  return !status || status === 408 || status === 429 || status >= 500;
+}
+
+function retryLater(retry, delay, signal) {
+  const timer = setTimeout(resume, delay);
+  window.addEventListener("online", resume);
+  signal?.addEventListener("abort", cancel);
+  function cancel() {
+    clearTimeout(timer);
+    window.removeEventListener("online", resume);
+    signal?.removeEventListener("abort", cancel);
+  }
+  function resume() {
+    cancel();
+    retry(Math.min(delay * 2, 30000));
+  }
+}
+
+// Closing the card cancels measurements, but the topic still needs the confirmed failure.
+const pendingReports = new Set();
+function reportFailure(location, reason) {
+  const key = JSON.stringify(location);
+  if (pendingReports.has(key)) return;
+  pendingReports.add(key);
+  const body = JSON.stringify({...location, reason});
+  async function send(delay) {
+    const response = await fetch("./api/layout-failed", {method:"POST", body}).catch(()=>null);
+    if (transient(response?.status)) retryLater(send, delay);
+    else pendingReports.delete(key);
+  }
+  send(1000);
+}
+
 function measure(part, metrics, t) {
   const nodes = flowNodes(part, metrics, t);
   const labels = part.edges.map((edge,index) => {
@@ -74,7 +108,10 @@ export class AutoFlow {
       const current=++generation;
       if (!key) return;
       const valid=()=>current===generation && key===signature() && document.fonts.status==="loaded";
-      document.fonts.ready.then(()=>{ if (valid()) this.render(valid,signal); });
+      const render=delay=>{
+        if (valid()) this.render(valid,signal,()=>retryLater(render,delay,signal));
+      };
+      document.fonts.ready.then(()=>render(1000));
     };
     const refresh=()=>{previous=null;check();};
     const resize=new ResizeObserver(check);
@@ -84,12 +121,11 @@ export class AutoFlow {
     observer.observe(document.documentElement,{attributes:true});
     for(let p=host;p;p=p.parentElement) observer.observe(p,{attributes:true,attributeFilter:["class","hidden","style"]});
     document.addEventListener("visibilitychange",check,{signal});
-    window.addEventListener("online",refresh,{signal});
     document.fonts.addEventListener("loadingdone",refresh,{signal});
     signal.addEventListener("abort",()=>{observer.disconnect();resize.disconnect();},{once:true});
     check();
   }
-  async render(valid,signal) {
+  async render(valid,signal,retry) {
     const {part,regions}=this;
     const {location}=part;
     const staging=regions.map(({host})=>{
@@ -97,7 +133,7 @@ export class AutoFlow {
       host.append(svg);
       return svg;
     });
-    let network=false;
+    let network=false, status;
     try {
       const metrics=textMetrics(staging[0]);
       const measured=measure(part,metrics,this.t);
@@ -106,7 +142,11 @@ export class AutoFlow {
       const request=async fold_group=>{
         network=true;
         const response=await fetch("./api/layout",{method:"POST",body:JSON.stringify({location,dimensions:measured.dimensions,fold_group}),signal});
-        if (!response.ok || !valid()) return;
+        if (!response.ok) {
+          status=response.status;
+          throw new Error(`HTTP ${status}`);
+        }
+        if (!valid()) return;
         const {pages,reason}=await response.json();
         if (!valid()) return;
         network=false;
@@ -139,16 +179,20 @@ export class AutoFlow {
       });
       staging.length=0;
     } catch(error) {
-      if (network || !valid()) return;
+      if (!valid()) return;
+      const message=network
+        ? this.t("part.layout-unavailable") + (status ? ` (HTTP ${status})` : "")
+        : error.message;
       regions.forEach(({host,options},i)=>{
         host.replaceChildren();
-        if (!i) host.append(h("p",{role:"status","data-layout-failure":true},error.message),
+        if (!i) host.append(h("p",{role:"status","data-layout-failure":!network},message),
           h("pre",{class:"explanation-failure"},JSON.stringify(part.original,null,2)));
         options.onFailure();
       });
-      if (!this.modal && part.report && valid()) {
-        const reason=[...error.message].slice(0,512).join("");
-        await fetch("./api/layout-failed",{method:"POST",body:JSON.stringify({...location,reason}),signal}).catch(()=>{});
+      if (network) {
+        if (transient(status)) retry();
+      } else if (!this.modal && part.report && valid()) {
+        reportFailure(location,[...message].slice(0,512).join(""));
       }
     } finally {
       staging.forEach(svg=>svg.remove());

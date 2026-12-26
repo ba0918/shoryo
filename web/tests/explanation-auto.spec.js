@@ -63,6 +63,49 @@ test("the measured drawing keeps text clear of lines and heads at both font size
   expect(await shoryo.waitAfter([],0)).toEqual([]);
 });
 
+test("a temporary layout outage shows the source and recovers without a failure event",async({page,shoryo})=>{
+  const q=question("q1","Which route?");q.background=[flow()];
+  await shoryo.round({subject:"Orders",questions:[q]});
+  await page.clock.install();
+  let unavailable=true;
+  await page.route("**/api/layout",route=>unavailable ? route.fulfill({status:503}) : route.continue());
+  await open(page,shoryo);
+  await expect(page.locator(".context [role=status]")).toContainText("503");
+  await expect(page.locator(".explanation-failure")).toContainText("通常配送");
+  unavailable=false;
+  await page.clock.fastForward(30000);
+  await expect(page.locator(".context [data-node=a]")).toHaveCount(2);
+  await expect(page.locator(".explanation-failure")).toHaveCount(0);
+  expect(await shoryo.waitAfter([],0)).toEqual([]);
+});
+
+test("closing a card during a temporary report outage still blocks end until acknowledgement",async({page,shoryo})=>{
+  const q=question("q1","Which route?");q.background=[flow()];
+  await shoryo.round({subject:"Orders",questions:[q]});
+  await page.clock.install();
+  await open(page,shoryo);
+  let release;
+  const gate=new Promise(resolve=>{release=resolve;});
+  await page.route("**/api/layout-failed",async route=>{
+    await gate;
+    await route.fulfill({status:500});
+  },{times:1});
+  const pending=page.waitForRequest("**/api/layout-failed");
+  await page.addStyleTag({content:".explanation-diagram text{font-size:420px}"});
+  const request=await pending;
+  try { await action(card(page,"q1"),"open").click(); }
+  finally { release(); }
+  await request.response();
+  await page.clock.fastForward(30000);
+  const events=await shoryo.wait();
+  expect(events).toHaveLength(1);
+  expect(events[0]).toMatchObject({kind:"layout_failed",revision:0,part:"background[0]"});
+  await shoryo.submit();
+  await expect(shoryo.end()).rejects.toThrow();
+  await shoryo.waitAfter([events[0].id],0);
+  await shoryo.end();
+});
+
 test("a hidden card waits for visible measurements before reporting",async({page,shoryo})=>{
   const q=question("q1","Which route?");q.background=[flow()];
   await shoryo.round({subject:"Orders",questions:[q]});
