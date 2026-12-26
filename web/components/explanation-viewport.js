@@ -19,12 +19,15 @@ export class DiagramParts {
   render(part, lang, identity, chat = false) {
     this.shown.add(identity);
     let component = this.items.get(identity);
-    if (!component || JSON.stringify(component.data.part) !== JSON.stringify(part)) {
+    const drawing = part.location ? { ...part, report: undefined } : part;
+    if (!component || JSON.stringify(component.data.part) !== JSON.stringify(drawing)) {
       component?.dispose();
       component = part.location ? new FlowPages(this.emit, chat) : new ExplanationViewport(this.emit, { chat });
       this.items.set(identity, component);
     }
-    return component.update({ part, lang, identity }).el;
+    component.update({ part: drawing, lang, identity });
+    if (part.location) component.group.setReporting(part.report);
+    return component.el;
   }
   end() {
     for (const [identity, component] of this.items) if (!this.shown.has(identity)) {
@@ -39,6 +42,7 @@ class FlowPages extends Component {
   draw({part,lang,identity}) {
     this.dispose();
     const group = new AutoFlow(part,lang);
+    this.group = group;
     this.pages = Array.from({length:part.groups?.length ?? 1}, () => new ExplanationViewport(this.emit,{chat:this.chat,group}));
     return h('div', {class:'flow-pages'}, this.pages.map((viewer,page) => viewer.update({
       part:{...part,page}, identity:`${identity}-page-${page}`, lang

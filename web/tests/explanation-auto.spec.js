@@ -179,6 +179,9 @@ test("only a visible failure is reported and a repair reaches both browsers and 
   await open(page,shoryo);await open(other,shoryo);
   const graphs=p=>p.locator(".context svg.explanation-diagram:visible");
   await expect(graphs(page).locator("[data-edge]")).toHaveCount(4);
+  await page.locator(".context .explanation-inline-surface").press("ArrowRight");
+  const position=()=>graphs(page).evaluate(svg=>svg.style.transform);
+  const moved=await position();
   const large=await other.addStyleTag({content:".explanation-diagram text {font-size:28px}"});
   await expect(graphs(other).locator("[data-node=a]")).toBeVisible();
   await expect.poll(()=>graphs(other).locator("text").first().evaluate(el=>getComputedStyle(el).fontSize)).toBe("28px");
@@ -189,6 +192,10 @@ test("only a visible failure is reported and a repair reaches both browsers and 
   await expect(other.locator(".explanation-failure")).toContainText("通常配送");
   const events=await shoryo.wait();expect(events).toHaveLength(1);
   expect(events[0]).toMatchObject({kind:"layout_failed",revision:0,part:"background[1]"});
+  await shoryo.op({op:"stamp",question:"q1",stamped:false});
+  await expect(page.locator("[data-stamp=person]")).toHaveCount(0);
+  expect(await position()).toBe(moved);
+  await shoryo.op({op:"stamp",question:"q1",stamped:true});
   await extreme.evaluate(el=>el.remove());await large.evaluate(el=>el.remove());
   await shoryo.relayout(events[0].id,flow().edge_groups);
   for(const p of [page,other])await expect(graphs(p)).toHaveCount(2);

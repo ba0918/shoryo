@@ -83,6 +83,11 @@ export class AutoFlow {
     this.modal=modal;
     this.regions=[];
   }
+  setReporting(enabled) {
+    const resumed=enabled && this.reporting===false;
+    this.reporting=enabled;
+    if (resumed) this.refresh?.();
+  }
   region(index,options) {
     const host=h("div",{class:"explanation-diagram-region"});
     this.regions.push({host,index,options});
@@ -114,6 +119,7 @@ export class AutoFlow {
       document.fonts.ready.then(()=>render(1000));
     };
     const refresh=()=>{previous=null;check();};
+    this.refresh=refresh;
     const resize=new ResizeObserver(check);
     resize.observe(host);
     const observer=new MutationObserver(check);
@@ -191,7 +197,7 @@ export class AutoFlow {
       });
       if (network) {
         if (transient(status)) retry();
-      } else if (!this.modal && part.report && valid()) {
+      } else if (!this.modal && this.reporting && valid()) {
         reportFailure(location,[...message].slice(0,512).join(""));
       }
     } finally {
