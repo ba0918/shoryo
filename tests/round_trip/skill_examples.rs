@@ -112,6 +112,44 @@ fn group_changes_survive_restart_without_rewriting_previous_rounds() {
 }
 
 #[test]
+fn failed_flow_examples_recover_the_original_and_apply_the_documented_split() {
+    let env = Env::new();
+    let server = env.start("layout", &[]);
+    let reply = skill_examples("json reply")
+        .into_iter()
+        .find(|s| s.contains("main_path"))
+        .expect("automatic flow example");
+    let original = serde_json::from_str::<Value>(&reply).unwrap()["parts"][0].clone();
+    let mut round: Value = serde_json::from_str(&first_round()).unwrap();
+    round["questions"][0]["background"] = json!([original]);
+    assert!(
+        env.run(&["round", "layout"], &round.to_string())
+            .status
+            .success()
+    );
+    let example: Value = serde_json::from_str(&skill_examples("json layout-event")[0]).unwrap();
+    let mut report = example["events"][0].clone();
+    report.as_object_mut().unwrap().remove("id");
+    report.as_object_mut().unwrap().remove("kind");
+    assert_eq!(server.post("layout-failed", &report).status().as_u16(), 200);
+    let batch = events(&env.run(&["wait", "layout", "--timeout", "0"], ""));
+    assert_eq!(batch, example["events"].as_array().unwrap().clone());
+    assert_eq!(
+        env.result("layout", &["--layout", "1"])["original"],
+        original
+    );
+    for proposal in skill_examples("json relayout") {
+        let out = env.run(&["relayout", "layout", "1"], &proposal);
+        assert!(out.status.success(), "{}", text(&out));
+        assert!(out.stdout.is_empty());
+    }
+    assert_eq!(env.result("layout", &["--layout", "1"])["corrected"], true);
+    assert_eq!(server.submit(), 200);
+    assert_eq!(env.run(&["end", "layout"], "").status.code(), Some(1));
+    env.run(&["wait", "layout", "--ack", "1", "--timeout", "0"], "");
+    assert!(env.run(&["end", "layout"], "").status.success());
+}
+#[test]
 fn skill_examples_are_accepted() {
     let rounds = skill_examples("json round");
     let replies = skill_examples("json reply");

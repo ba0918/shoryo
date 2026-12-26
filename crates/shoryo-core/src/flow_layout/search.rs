@@ -233,7 +233,25 @@ fn paths(a: &Node, b: &Node, w: i32, v: usize) -> Vec<Vec<Point>> {
             } else {
                 p[0].1.min(q[0].1) - gap
             };
-            if a.index == b.index {
+            if x != u && y != z && gap == 112 {
+                let side = if x < u {
+                    x - w / 2 - 40
+                } else {
+                    x + w / 2 + 40
+                };
+                let outer = if y < z { q[2].1 + 40 } else { q[0].1 - 40 };
+                if sign == 1 {
+                    paths.push(vec![p[4 - i], (side, y), (side, outer), (u, outer), q[j]]);
+                } else {
+                    let outer = if y < z { p[0].1 - 40 } else { p[2].1 + 40 };
+                    let side = if x < u {
+                        u + w / 2 + 40
+                    } else {
+                        u - w / 2 - 40
+                    };
+                    paths.push(vec![p[2 - j], (x, outer), (side, outer), (side, z), q[i]]);
+                }
+            } else if a.index == b.index {
                 paths.push(vec![p[k], (side, y), (side, outer), (x, outer), q[k2]])
             } else {
                 if y != z {

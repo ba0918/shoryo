@@ -13,7 +13,9 @@ A topic name uses letters, digits, `.`, `_` and `-` only.
 | `shoryo round <topic> [FILE]` | Puts the next round on the screen. Reads the round JSON from FILE, or from stdin. | `Round N is on the screen: <URL>` — never the round's content. |
 | `shoryo wait <topic> [--ack ID,ID…] [--timeout SECONDS]` | Acknowledges the events with the given ids, then waits until there is at least one unacknowledged event and prints all of them. With `--timeout`, returns `{"events":[]}` when nothing happens in time; without it, waits as long as it takes. | `{"events":[…]}` |
 | `shoryo reply <topic> <ASK_ID> [FILE]` | Replies to an ask. Reads the reply JSON from FILE, or from stdin. The reply appears on the open page at once. Accepted for asks of a round already sent. | Nothing. |
-| `shoryo end <topic>` | Ends the topic. Refused while a round has not been sent. The page stays open and shows the ended state. | Nothing. |
+| `shoryo result <topic> --layout EVENT_ID` | Read the original flow, reason, failed revision, correction and rejection status even after acknowledgment or server stop. | JSON; see `events-and-replies.md`. |
+| `shoryo relayout <topic> EVENT_ID [FILE]` | Submit only `edge_groups` for an original layout failure, from FILE or stdin. One successful correction per original. | Nothing. |
+| `shoryo end <topic>` | Ends the topic. Refused while a round is unsent or a layout failure awaits acknowledgment. Handle the event and use `wait --ack IDS --timeout 0` before retrying. | Nothing. |
 | `shoryo result <topic>` | The topic's whole data, from the running server or, when none runs, from the stored file. | The data as JSON. |
 | `shoryo result <topic> --current` | Current record content and agreement state; use first for specification writing or resuming. No question bodies, old versions or picture. | Compact JSON, without summarizing the record text. |
 | `shoryo result <topic> --round N` | One complete round, including questions, answers, asks and the picture snapshot. | That round as JSON. |
@@ -26,8 +28,8 @@ A topic name uses letters, digits, `.`, `_` and `-` only.
 | `shoryo --version` | The installed version. | `shoryo <version>` |
 
 A refused or failed command prints `shoryo: <reason>` on stderr and exits with status 1. `round`,
-`wait`, `reply` and `end` need the server: when it is not running they say so and name the
-`shoryo start` command to run. After `end`, `wait` and `reply` are refused; `round` is accepted
+`wait`, `reply`, `relayout` and `end` need the server: when it is not running they say so and name the
+`shoryo start` command to run. After `end`, `wait`, `relayout` and `reply` are refused; `round` is accepted
 and reopens the topic.
 
 `ps` reads the topics' files only and never asks a server, so it works from any directory and

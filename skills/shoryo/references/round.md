@@ -110,6 +110,11 @@ it as an ordinary `submitted` event with no answers.
 
 ## Refusals
 
+For `flow` backgrounds and descriptions use `layout:"auto"` unless fixed positions are
+essential. `round` checks placement before accepting the round, even with no browser open.
+Follow `explanations.md` to split a refused flow without changing its meaning. Use
+`relayout` only for a saved flow with a `layout_failed` event.
+
 `shoryo round` refuses the round, prints the reason and exits non-zero, leaving the screen as it
 was, when:
 

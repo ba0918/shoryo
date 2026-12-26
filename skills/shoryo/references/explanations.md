@@ -12,8 +12,8 @@ not a fence). A few Markdown formats inside text are shown formatted: see "Forma
   Code is readonly and copyable, never executed; syntax highlighting is not provided.
 - Use a sequence for who communicates with whom, in what order, with call/return/self messages,
   alternative conditions or repetition. Do not use it for free-form graph nesting.
-- Use a flow for conditioned branches, merges and return paths. Supply explicit routes when a
-  return would otherwise run through a node. Do not use it as an automatic graph layouter.
+- Use a flow for conditioned branches, merges and return paths. Choose automatic placement
+  unless the explanation requires a specific position.
 - Use the existing grid diagram for a small arrangement of related things. Its grammar is in
   `diagram.md`; finished pictures continue to use that grammar directly.
 
@@ -38,7 +38,7 @@ Optional fields are omitted, not `null`. Unknown fields at any depth are refused
 | `code` | `body`, `language`, `role` | `title` |
 | `diagram` | `source`, `title`, `role` | none |
 | `sequence` | `title`, `role`, `participants`, `events` | `layout`, `canvas` |
-| `flow` | `title`, `role`, `nodes`, `edges` | `canvas` |
+| `flow` | `title`, `role`, `nodes`, `edges` | `layout:"auto"` with optional `main_path`, `edge_groups`; or manual `canvas` |
 
 `role` is `proposal`, `example` or `confirmed`. Language is shown literally except reserved
 `pseudocode`, localized as Pseudocode. Body/source strings are inert text, not HTML, SVG or URLs
@@ -117,6 +117,29 @@ content determines the enclosing frame, never participant movement.
 
 ## Flow
 
+Start with one `layout:"auto"` flow. Give nodes `{id,kind,label}` and edges `{from,to,label?}`.
+Use `label:{text}` for conditions, required on every edge out of a decision. No canvas, node
+positions or dimensions, ports, via points or label positions. Optionally give `main_path`:
+2–32 distinct node IDs in traversal order, each pair connected in that direction.
+The search can fold a long path within one drawing. It rejects shared lines, ambiguous
+labels and collisions before comparing routes. A bounded search can miss a valid placement.
+
+If `round` or `reply` refuses placement, read the location, object and cause. For a complex
+graph, group shortcuts or alternate entries in supplementary drawings. Add `edge_groups` to
+the same flow and resend the complete request. Number edges from 1 in input order. Each
+number occurs exactly once; groups are nonempty. Omit groups with no edges in the graph.
+Keep all forward edges between consecutive main-path nodes, including parallel conditions,
+in the first group. Isolated nodes stay there too. Each group repeats its endpoints.
+Before resending compare the title, role, node IDs, kinds and full labels, edge order,
+directions, conditions and main path against your previous input. The server retains no
+refused input for comparison. If splitting cannot preserve the explanation, consult the person.
+
+### Fixed positions
+
+Omit `layout`, `main_path` and `edge_groups` only when positions matter, for example when
+two boxes must align with two columns in a companion illustration. Existing flows without
+`layout` keep the following rules.
+
 Nodes: `{id,kind,label,position?,width?,height?}`, where kind is `start`, `end`, `process` or
 `decision`. Position `{x,y}` is the center. Defaults are `(160,100+i*160)`, width 180 (220 for
 decisions); heights derive from wrapped text with minimum 64 (96 for decisions), then grow until
@@ -172,14 +195,17 @@ ceiling. Supplied `canvas:{width,height}` fixes the drawing area at origin `(0,0
 the area derives from content plus 24, bounded at 8192 per dimension; negative extents fail.
 Fonts/text enlargement may make accepted geometry fail. Nodes, labels, arrows, strokes and
 arrowheads must fit; shape/text overlap, text outside its own shape, and routes entering node
-interiors fail. Contact alone and line crossings are legal. Positions never move to fix a failure.
+interiors fail. Fixed placements never move to fix a failure. Automatic flows are laid out
+again with measured text. Only interior straight crossings and proper connections may touch.
 
 - Structural refusal: the CLI exits 1, explaining the field/rule. The whole request is refused;
   correct the input before resending. Schema failures are HTTP 422; domain refusals are 409.
   When a limit is exceeded, split the explanation into smaller explanations that fit the
   per-part, part-count and whole-request limits. Never silently omit excess text, conditions,
   branches or routes. Splitting a body across parts does not increase the round/reply byte budget.
-- Browser layout failure: only that part shows its reason and original pretty JSON, with no
+- Automatic flow failure in the browser: keep the diagram and follow the `layout_failed`
+  procedure in `events-and-replies.md`. Never silently replace it with text or code.
+- Other browser layout failures: only that part shows its reason and original pretty JSON, with no
   incomplete diagram or enlarge control. Check IDs, labels, positions, sizes, gaps and canvas;
   revise the explanation, not an already sent question. Keep the intended meaning unchanged.
   Depending on the cause, use smaller diagram parts or a simpler text/code explanation instead
@@ -214,5 +240,5 @@ Use a flow when the question is about a condition and its next action; the Yes l
 branch condition, not a new decision made by the drawing:
 
 ```json reply
-{"parts":[{"type":"flow","title":"Proposed ready path","role":"proposal","nodes":[{"id":"ready","kind":"decision","label":"Ready?"},{"id":"work","kind":"process","label":"Do the work"},{"id":"done","kind":"end","label":"Done"}],"edges":[{"from":"ready","to":"work","label":{"text":"Yes"}},{"from":"work","to":"done"}]}]}
+{"parts":[{"type":"flow","title":"Proposed ready path","role":"proposal","layout":"auto","main_path":["ready","work","done"],"nodes":[{"id":"ready","kind":"decision","label":"Ready?"},{"id":"work","kind":"process","label":"Do the work"},{"id":"done","kind":"end","label":"Done"},{"id":"later","kind":"process","label":"Queue for later"}],"edges":[{"from":"ready","to":"work","label":{"text":"Yes"}},{"from":"work","to":"done"},{"from":"ready","to":"later","label":{"text":"No"}},{"from":"later","to":"ready"}]}]}
 ```

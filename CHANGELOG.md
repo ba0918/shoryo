@@ -5,6 +5,14 @@ All notable changes to shoryo are recorded here. The version follows
 
 ## [Unreleased]
 
+### Added
+
+- Explanation flows can use `layout: "auto"` with an optional main path and edge groups.
+  The server checks placement before accepting a round or reply, and the browser measures
+  the actual text for a second layout. Existing fixed drawings keep their positions.
+- `wait` reports `layout_failed`. Use `result --layout` to inspect the original and
+  `relayout` to split it once across all browsers. Acknowledge failures before `end`.
+
 ## [0.7.2] - 2026-12-27
 
 ### Fixed

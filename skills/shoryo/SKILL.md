@@ -168,6 +168,9 @@ Before writing backgrounds, option descriptions or replies, read `references/exp
 This changes the former string backgrounds/descriptions and text/diagram replies into ordered
 parts. That reference owns representation selection, role/meaning checks, bounded schema and
 repair. Successful acceptance or drawing alone does not establish meaning or agreement.
+For new flows use `layout: "auto"` unless the positions themselves matter. Try one drawing
+first. If layout is refused, preserve the graph and compare it with the refused input before
+resending with `edge_groups` as described in `references/explanations.md`.
 Its "Formats in text" section lists the Markdown the screen shows formatted: tables, inline
 code, bold, lists, headings, quotes and http/https links in text parts, and only inline code in
 question texts, consequences and decision texts.
@@ -179,6 +182,11 @@ the round is sent. When it returns with no events (after `--timeout`), wait agai
 event:
 
 - `ask`: reply to it (below), in the order received, then wait again.
+- `layout_failed`: fetch `shoryo result <topic> --layout EVENT_ID`, even on redelivery.
+  Acknowledge a corrected original without repairing it again. For a failed correction,
+  a rejected proposal or no meaningful split, consult the person about keeping the diagram.
+  Otherwise attempt `relayout` once. Follow `references/events-and-replies.md` before
+  acknowledging. Process every event in the batch, including those after `submitted`.
 - `review_requested`, `review_stopped`, `class_swapped`: remember it for the next round and wait
   again. Do not go back to the conversation.
 - `submitted`: update the records from the answers and send the next round. For a result round
@@ -293,7 +301,9 @@ Use `--decision ID` for decision history, or `--round N` when the whole round or
 as described in `references/events-and-replies.md`. Do not fetch an entire round for one answer.
 Use the unfiltered `result` only when the task needs the entire stored topic.
 
-When the workflow has finished up to approval, run `shoryo end <topic>`. Sending the last round
+When the workflow has finished up to approval, run `shoryo end <topic>`. If an unacknowledged
+layout failure blocks it, run `wait` again, handle failures, confirm acknowledgment with
+`wait --ack IDS --timeout 0`, handle any new events and retry `end`. Sending the last round
 does not end the topic, and `end` is refused while a round is unsent. After ending, the page
 stays readable; `shoryo result <topic> --current` gives the workflow the current records, and works
 after the server is stopped too. Run `shoryo stop <topic>` when the topic's server is no longer needed. Do

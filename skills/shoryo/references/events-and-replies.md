@@ -16,6 +16,7 @@ between receiving and handling loses nothing.
 | `review_requested` | `decision` | The person wants this decision asked again (見直す). Arrives only while the current round is open, never between sending it and the next round (or ending after proceeding with the result). |
 | `review_stopped` | `decision` | The person withdrew that request. May arrive after the next round, until you send that decision's review conclusion. |
 | `class_swapped` | `question`, `class` | The person moved a question between `human` and `provisional`. You send human questions only, so a provisional question is the person's choice (or comes from a topic stored by an earlier version). It is the person's choice about how they handle that row in that round (they can still change, defer or send it back): never decide the point yourself because of it, and when you ask the question again, send it as `"class": "human"`. |
+| `layout_failed` | `round`, `question`, `part`, `revision`, `reason` | A browser exhausted automatic placement. Follow the recovery procedure below. |
 
 An example of what `wait` prints after an ask, a swap, a review request withdrawn, another
 review request, and a send:
@@ -59,6 +60,34 @@ Clear custom text updates the records directly. If "keep it local" conflicts wit
 cloud-sync decision, ask which policy supersedes the other. If "export regularly" lacks a
 required schedule, ask for that schedule; do not invent one or substitute an existing option.
 Old pending choice and deferred events omit `free_text` and retain their original meaning.
+
+## Recovering an automatic flow
+
+For the ready-path example in `explanations.md`, used as the first background part:
+
+```json layout-event
+{"events":[{"id":1,"kind":"layout_failed","round":1,"question":"q1","part":"background[0]","revision":0,"reason":"edge 4 has no clear route"}]}
+```
+
+Read `shoryo result topic --layout 1` using the **event** ID. `part` uses zero-based indices
+(`background[0]`, `option[0].description[0]`, `reply[7][0]` where 7 is the ask ID).
+Check `original`, `reason`, `revision`, `corrected`, `edge_groups` and `rejected` on every delivery:
+
+1. For revision 0 already corrected, just acknowledge it. For revision 1, a rejected
+   attempt, or no useful split, consult the person about preserving the diagram. No automatic retry.
+2. Otherwise, separate the alternate branch and return, keeping both main steps together.
+   Give `shoryo relayout topic 1 groups.json` only this file:
+
+```json relayout
+{"edge_groups":[[1,2],[3,4]]}
+```
+
+3. On success all browsers use the correction. On failure read the result again before
+   acting: another client may have won. A rejected split leaves only a rejection flag;
+   after consultation an uncorrected original can still be repaired manually. Never repeat
+   an automatic attempt after an error. Acknowledge handled events with the next `wait`.
+   Even after final submission, if `end` reports a pending failure, process it and run
+   `shoryo wait topic --ack 1 --timeout 0`. Handle any returned events before retrying `end`.
 
 ## Attached screenshots
 
