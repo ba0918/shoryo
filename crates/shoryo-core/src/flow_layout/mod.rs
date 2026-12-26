@@ -212,6 +212,19 @@ pub(crate) fn search_groups(
         .enumerate()
         .filter(|(g, _)| fold_group.is_none_or(|i| i == *g))
         .map(|(g, group)| {
+            let mut connections = vec![0; nodes.len()];
+            for &(_, from, to) in &group.links {
+                connections[from] += 1;
+                connections[to] += 1;
+            }
+            for &i in &group.nodes {
+                if connections[i] > PORT_COUNT {
+                    return Err(format!(
+                        "group {}: node {} needs {} connections but has only {PORT_COUNT} distinct ports per drawing; split the edges with edge_groups",
+                        g + 1, nodes[i].id, connections[i]
+                    ));
+                }
+            }
             search::place(group, nodes, &m, fold_group.is_some()).map_err(|e| {
                 format!(
                     "group {}: {}; search exhausted after {} placements",
@@ -251,8 +264,9 @@ fn length(a: Point, b: Point) -> i32 {
 fn mid(a: Point, b: Point) -> Point {
     ((a.0 + b.0) / 2, (a.1 + b.1) / 2)
 }
+const PORT_COUNT: usize = 4;
 impl Node {
-    fn ports(&self) -> [Point; 4] {
+    fn ports(&self) -> [Point; PORT_COUNT] {
         let (x, y) = self.center;
         let (w, h) = self.size;
         [

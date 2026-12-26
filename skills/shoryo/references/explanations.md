@@ -123,6 +123,9 @@ positions or dimensions, ports, via points or label positions. Optionally give `
 2–32 distinct node IDs in traversal order, each pair connected in that direction.
 The search can fold a long path within one drawing. It rejects shared lines, ambiguous
 labels and collisions before comparing routes. A bounded search can miss a valid placement.
+Each node has four ports per drawing. Count incoming and outgoing edges together, counting
+a self-loop twice. If a node needs more than four ports, split the edges across drawings
+with `edge_groups` while keeping the main path intact.
 
 If `round` or `reply` refuses placement, read the location, object and cause. For a complex
 graph, group shortcuts or alternate entries in supplementary drawings. Add `edge_groups` to

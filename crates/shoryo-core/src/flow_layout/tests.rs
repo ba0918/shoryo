@@ -81,6 +81,13 @@ fn long_trunk_snakes_and_dense_search_is_bounded() {
 }
 
 #[test]
+fn five_connections_identify_the_overloaded_node() {
+    let links = [(0, 1, 0), (0, 2, 0), (3, 0, 0), (4, 0, 0), (0, 5, 0)];
+    let err = layout(&graph(&[1; 6], &links, &[0, 1]), None).unwrap_err();
+    assert!(err.contains("step_0"), "{err}");
+}
+
+#[test]
 fn only_straight_interior_crossings_are_legal() {
     let line = route(&[(0, 100), (200, 100)]);
     for path in [
