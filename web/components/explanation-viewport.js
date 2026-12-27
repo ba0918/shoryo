@@ -56,13 +56,13 @@ export class ExplanationViewport extends Component {
     this.group = group;
     this.modal = modal;
     this.chat = chat;
-    this.fitted = modal || chat;
     this.menuOpen = false;
     this.view = { x: 0, y: 0, k: 1 };
   }
   dispose() { this.cleanup?.(); }
   draw({ part, lang, identity }) {
     this.dispose();
+    this.fitted ??= this.modal || this.chat || part.type === 'flow';
     const t = translator(lang), lifetime = new AbortController();
     let svg, size, fitting = false, controls;
     const transform = () => { if (svg) svg.style.transform = `translate(${this.view.x}px, ${this.view.y}px) scale(${this.view.k})`; };

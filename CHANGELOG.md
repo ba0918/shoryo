@@ -13,6 +13,11 @@ All notable changes to shoryo are recorded here. The version follows
 - `wait` reports `layout_failed`. Use `result --layout` to inspect the original and
   `relayout` to split it once across all browsers. Acknowledge failures before `end`.
 
+### Changed
+
+- Flowcharts in question cards now open with the whole diagram in view. Pan or zoom to
+  inspect details, then select Whole to fit the diagram again.
+
 ## [0.7.2] - 2026-12-27
 
 ### Fixed

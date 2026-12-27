@@ -106,27 +106,29 @@ const shortFlow = { ...wideFlow, title: 'Short path', nodes: [wideFlow.nodes[0]]
 const matrix = svg => svg.evaluate(n => { const m = n.getScreenCTM(); return { x: m.e, y: m.f, k: m.a }; });
 const inline = scope => scope.getByRole('group', { name: 'Diagram viewport', exact: true });
 
-test('ui_polish_inline_natural_scale_and_short_height_keep_all_content', async ({ shoryo, page }) => {
-  const scope = await show(shoryo, page, [wideFlow, shortFlow]);
+test('inline flows start with the entire drawing centered and follow the card size', async ({ shoryo, page }) => {
+  const auto = { type: 'flow', layout: 'auto', title: 'Automatic', role: 'example',
+    nodes: wideFlow.nodes.map(({id, kind, label}) => ({id, kind, label})), edges: [{from:'a', to:'b'}] };
+  const scope = await show(shoryo, page, [wideFlow, shortFlow, auto]);
   const surfaces = inline(scope);
-  await expect(surfaces).toHaveCount(2);
+  await expect(surfaces).toHaveCount(3);
   for (const size of [{ width: 1280, height: 800 }, { width: 390, height: 400 }, { width: 320, height: 800 }]) {
     await page.setViewportSize(size);
-    for (const [i, part] of [wideFlow, shortFlow].entries()) {
+    for (const [i, part] of [wideFlow, shortFlow, auto].entries()) {
       const surface = surfaces.nth(i), svg = surface.locator('svg[role=img]');
       await expect(svg).toBeVisible();
-      expect((await matrix(svg)).k).toBe(1);
+      await expect(async () => expect((await expectWhole(surface)).k).toBeLessThanOrEqual(1)).toPass();
       const bounds = await surface.boundingBox();
       expect(bounds.height).toBeLessThanOrEqual(Math.min(360, size.height / 2));
-      expect(bounds.height).toBeLessThanOrEqual(part.canvas.height);
+      expect(bounds.height).toBeLessThanOrEqual(Number(await svg.getAttribute('height')));
       expect(await surface.evaluate(n => getComputedStyle(n).overflow)).toBe('hidden');
-      expect(await svg.getAttribute('width')).toBe(String(part.canvas.width));
+      if (part.canvas) expect(await svg.getAttribute('width')).toBe(String(part.canvas.width));
     }
   }
   const enlarge = scope.getByRole('button', { name: 'Enlarge diagram' }).first();
   await expect(enlarge).toHaveAttribute('title', 'Enlarge diagram');
   await expect(enlarge.locator('svg[aria-hidden=true]')).toHaveCount(1);
-  await expect(scope.locator('[data-node-label]')).toHaveText(['First', 'Last', 'First']);
+  await expect(scope.locator('[data-node-label]')).toHaveText(['First', 'Last', 'First', 'First', 'Last']);
   await expect(scope.getByText(/two.*pinch/i).first()).toBeVisible();
 });
 
@@ -201,8 +203,8 @@ test('ui_polish_inline_drag_and_keys_reach_content_without_selecting_labels', as
   expect(await page.evaluate(() => getSelection().toString())).toBe('');
   await surface.focus(); await surface.press('ArrowLeft');
   expect((await matrix(svg)).x).toBeCloseTo(after.x - 40, 0);
-  await surface.press('+'); expect((await matrix(svg)).k).toBeCloseTo(1.2);
-  await surface.press('-'); expect((await matrix(svg)).k).toBeCloseTo(1);
+  await surface.press('+'); expect((await matrix(svg)).k).toBeCloseTo(before.k * 1.2);
+  await surface.press('-'); expect((await matrix(svg)).k).toBeCloseTo(before.k);
 });
 
 test.describe('inline trusted touch', () => {
@@ -481,7 +483,8 @@ test('ui_polish_dialog_inline_whole_fits_large_canvas_and_move_closes_on_outside
   const scope = await show(shoryo, page, [huge, codePart]);
   await page.setViewportSize({ width: 390, height: 128 });
   const surface = inline(scope), svg = surface.locator('svg[role=img]');
-  await expect(svg).toBeVisible(); expect((await matrix(svg)).k).toBe(1);
+  await expect(svg).toBeVisible();
+  await expect.poll(async () => (await matrix(svg)).k).toBeLessThan(.01);
   await surface.focus(); await surface.press('0');
   const fitted = await expectWhole(surface); expect(fitted.k).toBeLessThan(.01);
   expect((await surface.boundingBox()).height).toBeLessThanOrEqual(64);
