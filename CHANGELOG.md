@@ -5,6 +5,8 @@ All notable changes to shoryo are recorded here. The version follows
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-27
+
 ### Added
 
 - Explanation flows can use `layout: "auto"` with an optional main path and edge groups.
@@ -387,7 +389,8 @@ The first release.
 - Releases carry a static Linux x86_64 binary that mise's github backend can install
   (`mise use -g github:ba0918/shoryo`).
 
-[Unreleased]: https://github.com/ba0918/shoryo/compare/v0.7.2...HEAD
+[Unreleased]: https://github.com/ba0918/shoryo/compare/v0.8.0...HEAD
+[0.8.0]: https://github.com/ba0918/shoryo/compare/v0.7.2...v0.8.0
 [0.7.2]: https://github.com/ba0918/shoryo/compare/v0.7.1...v0.7.2
 [0.7.1]: https://github.com/ba0918/shoryo/compare/v0.7.0...v0.7.1
 [0.7.0]: https://github.com/ba0918/shoryo/compare/v0.6.0...v0.7.0
