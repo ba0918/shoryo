@@ -14,7 +14,7 @@ use std::process::ExitCode;
 
 use clap::Parser;
 use shoryo_server::location::{TopicLocation, TopicName};
-use shoryo_server::{ServeOptions, serve};
+use shoryo_server::{Port, ServeOptions, serve};
 
 fn main() -> ExitCode {
     match run(Cli::parse().command) {
@@ -85,6 +85,11 @@ fn start(topic: &str, bind: Option<IpAddr>, port: Option<u16>) -> Result<(), Str
     let bind = match bind {
         Some(address) => address,
         None => environment::bind()?.unwrap_or(IpAddr::V4(Ipv4Addr::LOCALHOST)),
+    };
+    let port = match port {
+        Some(0) => Port::Free,
+        Some(port) => Port::Fixed(port),
+        None => environment::port_range()?.map_or(Port::Free, Port::LowestFreeIn),
     };
     let options = ServeOptions {
         location: locate(topic)?,

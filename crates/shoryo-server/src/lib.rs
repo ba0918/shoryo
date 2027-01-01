@@ -5,6 +5,7 @@ mod app;
 mod clock;
 mod config;
 mod files;
+mod listen;
 pub mod listing;
 pub mod location;
 pub mod store;
@@ -17,6 +18,7 @@ use config::ConfigFile;
 use location::TopicLocation;
 use store::{Endpoint, EndpointFile, Lock};
 
+pub use listen::{Port, PortRange};
 pub use shoryo_core::{AskId, DecisionId, QuestionId, ResultSelection};
 
 #[derive(Debug)]
@@ -42,6 +44,12 @@ pub enum ServerError {
     },
     Bind {
         address: SocketAddr,
+        error: std::io::Error,
+    },
+    /// No port of the range can be listened on; `error` is the last port's failure.
+    NoFreePort {
+        range: PortRange,
+        bind: IpAddr,
         error: std::io::Error,
     },
     Runtime(std::io::Error),
@@ -79,6 +87,19 @@ impl fmt::Display for ServerError {
             }
             Self::Io { path, error } => write!(f, "{}: {error}", path.display()),
             Self::Bind { address, error } => write!(f, "cannot listen on {address}: {error}"),
+            Self::NoFreePort { range, bind, error } => {
+                write!(
+                    f,
+                    "no free port in SHORYO_PORT_RANGE {range} on {bind}; `shoryo ps \
+                     --all-repos` lists shoryo's servers, and other programs may hold the rest"
+                )?;
+                // An address this machine lacks, or ports it may not use, would otherwise read
+                // as ports in use.
+                if error.kind() != std::io::ErrorKind::AddrInUse {
+                    write!(f, " (port {}: {error})", range.last())?;
+                }
+                Ok(())
+            }
             Self::Runtime(error) => write!(f, "the server could not run: {error}"),
         }
     }
@@ -89,8 +110,7 @@ impl std::error::Error for ServerError {}
 pub struct ServeOptions {
     pub location: TopicLocation,
     pub bind: IpAddr,
-    /// `None` takes a free port.
-    pub port: Option<u16>,
+    pub port: Port,
 }
 
 /// What the binary prints once the server listens.
@@ -113,14 +133,7 @@ pub fn serve(options: ServeOptions, on_started: impl FnOnce(&Started)) -> Result
         .build()
         .map_err(ServerError::Runtime)?;
     runtime.block_on(async move {
-        let address = SocketAddr::new(options.bind, options.port.unwrap_or(0));
-        let listener = tokio::net::TcpListener::bind(address)
-            .await
-            .map_err(|error| ServerError::Bind { address, error })?;
-        let port = listener
-            .local_addr()
-            .map_err(|error| ServerError::Bind { address, error })?
-            .port();
+        let (listener, port) = listen::listen(options.bind, options.port).await?;
         let secret = secret()?;
         let host = page_host(options.bind);
         let url = format!("http://{}/s/{secret}/", SocketAddr::new(host, port));
@@ -220,6 +233,24 @@ mod tests {
             let address: IpAddr = address.parse().unwrap();
             assert_eq!(page_host(address), address);
         }
+    }
+
+    #[test]
+    fn an_exhausted_range_gives_the_reason_only_when_the_ports_are_not_in_use() {
+        let message = |kind: std::io::ErrorKind| {
+            ServerError::NoFreePort {
+                range: PortRange::parse("20-22").unwrap(),
+                bind: IpAddr::V4(Ipv4Addr::LOCALHOST),
+                error: kind.into(),
+            }
+            .to_string()
+        };
+
+        let in_use = message(std::io::ErrorKind::AddrInUse);
+        let denied = message(std::io::ErrorKind::PermissionDenied);
+
+        assert!(in_use.ends_with("other programs may hold the rest"));
+        assert_eq!(denied, format!("{in_use} (port 22: permission denied)"));
     }
 
     #[test]

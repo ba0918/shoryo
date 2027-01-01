@@ -21,7 +21,8 @@ pub(super) enum Commands {
         /// Without it SHORYO_BIND decides, or 127.0.0.1 when that is unset.
         #[arg(long)]
         bind: Option<IpAddr>,
-        /// A fixed port; without it a free port is used.
+        /// A fixed port, or 0 for any free port. Without it the lowest free port of
+        /// SHORYO_PORT_RANGE is used, or any free port when that is unset.
         #[arg(long)]
         port: Option<u16>,
     },

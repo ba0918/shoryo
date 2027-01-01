@@ -3,11 +3,23 @@
 use std::ffi::OsString;
 use std::net::IpAddr;
 
+use shoryo_server::PortRange;
+
 const BIND: &str = "SHORYO_BIND";
+const PORT_RANGE: &str = "SHORYO_PORT_RANGE";
 
 /// The address to listen on when `--bind` is not given.
 pub(super) fn bind() -> Result<Option<IpAddr>, String> {
     read(BIND, "an IP address", |value| value.parse().ok())
+}
+
+/// The ports to choose from when `--port` is not given.
+pub(super) fn port_range() -> Result<Option<PortRange>, String> {
+    read(
+        PORT_RANGE,
+        "a port range N-M (1 to 65535, N not above M)",
+        PortRange::parse,
+    )
 }
 
 fn read<T>(

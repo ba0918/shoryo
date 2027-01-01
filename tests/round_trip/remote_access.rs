@@ -1,11 +1,13 @@
 //! Opening the page from another host: the environment variables `start` reads
 //! (`docs/spec/remote-access.md`).
 
+use std::net::TcpListener;
 use std::process::Output;
 
 use crate::harness::{Env, text};
 
 const BIND: &str = "SHORYO_BIND";
+const PORT_RANGE: &str = "SHORYO_PORT_RANGE";
 
 /// What `start` printed when it refused to serve.
 fn refused(env: &Env, args: &[&str]) -> Output {
@@ -13,6 +15,21 @@ fn refused(env: &Env, args: &[&str]) -> Output {
         Ok(server) => panic!("the server started: {}", server.first_line),
         Err(output) => output,
     }
+}
+
+/// Listeners on `count` consecutive ports of `address`; dropping one frees its port. Each test
+/// uses a loopback address of its own, so no other test takes a freed port.
+fn consecutive_ports(address: &str, count: u16) -> (u16, Vec<TcpListener>) {
+    (0..100)
+        .find_map(|_| {
+            let first = TcpListener::bind((address, 0)).expect("a free port can be found");
+            let port = first.local_addr().expect("the port is known").port();
+            let rest = (1..count)
+                .map(|offset| TcpListener::bind((address, port.checked_add(offset)?)).ok())
+                .collect::<Option<Vec<_>>>()?;
+            Some((port, std::iter::once(first).chain(rest).collect()))
+        })
+        .expect("consecutive free ports can be found")
 }
 
 /// Asserts that `start` refuses `value` of the variable `name`, naming both, and that no
@@ -92,8 +109,77 @@ fn an_invalid_bind_variable_refuses_the_start() {
 }
 
 #[test]
+fn a_port_range_gives_its_lowest_free_port() {
+    let address = "127.0.0.3";
+    let (first, mut held) = consecutive_ports(address, 3);
+    let range = format!("{first}-{}", first + 2);
+    let env = Env::exporting(&[(PORT_RANGE, &range)]);
+
+    // The middle port is free, its neighbours are not.
+    held.remove(1);
+    let skipping = env.start("skipping", &["--bind", address]);
+    held.clear();
+    let lowest = env.start("lowest", &["--bind", address]);
+
+    let base = |port: u16| format!("http://{address}:{port}/");
+    assert!(
+        skipping.url.starts_with(&base(first + 1)),
+        "{}",
+        skipping.url
+    );
+    assert!(lowest.url.starts_with(&base(first)), "{}", lowest.url);
+}
+
+#[test]
+fn an_exhausted_port_range_refuses_the_start() {
+    let (port, _held) = consecutive_ports("127.0.0.1", 1);
+    let range = format!("{port}-{port}");
+    let env = Env::exporting(&[(PORT_RANGE, &range)]);
+
+    let output = refused(&env, &[]);
+
+    assert_eq!(output.status.code(), Some(1));
+    assert!(output.stdout.is_empty(), "{output:?}");
+    assert_eq!(
+        String::from_utf8_lossy(&output.stderr),
+        format!(
+            "shoryo: no free port in SHORYO_PORT_RANGE {range} on 127.0.0.1; \
+             `shoryo ps --all-repos` lists shoryo's servers, and other programs may hold the rest\n"
+        )
+    );
+    let listed = env.run(&["ps", "--all-repos", "--format", "json"], "");
+    assert_eq!(String::from_utf8_lossy(&listed.stdout).trim(), "[]");
+}
+
+#[test]
+fn port_flag_wins_over_the_range_even_when_the_range_is_full_or_invalid() {
+    let address = "127.0.0.4";
+    let (held_port, mut held) = consecutive_ports(address, 2);
+    let fixed = held_port + 1;
+    held.pop();
+    let full = format!("{held_port}-{held_port}");
+
+    for range in [full.as_str(), "abc"] {
+        let env = Env::exporting(&[(PORT_RANGE, range)]);
+
+        let chosen = env.start("fixed", &["--bind", address, "--port", &fixed.to_string()]);
+        let free = env.start("free", &["--bind", address, "--port", "0"]);
+
+        assert!(chosen.url.contains(&format!(":{fixed}/")), "{}", chosen.url);
+        assert!(!free.url.contains(":0/"), "{}", free.url);
+    }
+}
+
+#[test]
+fn an_invalid_port_range_refuses_the_start() {
+    for value in ["abc", "10-5", "0-10", "18700"] {
+        assert_invalid(PORT_RANGE, value);
+    }
+}
+
+#[test]
 fn empty_variables_count_as_unset() {
-    let env = Env::exporting(&[(BIND, "")]);
+    let env = Env::exporting(&[(BIND, ""), (PORT_RANGE, "")]);
 
     let server = env.start("store", &[]);
 
@@ -118,6 +204,7 @@ fn commands_other_than_start_do_not_read_the_variables() {
         let output = env
             .command(args)
             .env(BIND, "not-an-address")
+            .env(PORT_RANGE, "abc")
             .output()
             .expect("the command runs");
         assert!(output.status.success(), "{args:?}: {}", text(&output));
