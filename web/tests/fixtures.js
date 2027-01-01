@@ -9,6 +9,13 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
+// A developer's own remote-access settings would change the address and port under test.
+const {
+  SHORYO_BIND: _bind,
+  SHORYO_PUBLIC_HOST: _publicHost,
+  SHORYO_PORT_RANGE: _portRange,
+  ...inheritedEnv
+} = process.env;
 const bin = process.env.SHORYO_BIN ?? path.join(root, "target/debug/shoryo");
 
 function run(dirs, args, input = "") {
@@ -58,7 +65,7 @@ export const test = base.extend({
     const dirs = {
       work: scratch,
       env: {
-        ...process.env,
+        ...inheritedEnv,
         XDG_DATA_HOME: path.join(scratch, ".data"),
         XDG_CONFIG_HOME: path.join(scratch, ".config"),
       },

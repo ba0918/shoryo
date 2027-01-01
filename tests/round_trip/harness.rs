@@ -67,6 +67,9 @@ impl Env {
             .env("XDG_CONFIG_HOME", &self.config)
             .env_remove("HTTP_PROXY")
             .env_remove("http_proxy")
+            .env_remove("SHORYO_BIND")
+            .env_remove("SHORYO_PUBLIC_HOST")
+            .env_remove("SHORYO_PORT_RANGE")
             .envs(self.exported.iter().map(|(name, value)| (name, value)));
         command
     }
