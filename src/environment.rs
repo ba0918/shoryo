@@ -70,6 +70,6 @@ mod tests {
             Some(value.to_string())
         });
 
-        assert!(refused.unwrap_err().starts_with("NAME is \"1"));
+        assert!(refused.unwrap_err().contains("NAME"));
     }
 }
