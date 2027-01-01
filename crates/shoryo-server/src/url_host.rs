@@ -28,12 +28,21 @@ impl HostName {
     fn parse(text: &str) -> Option<Self> {
         // A browser reads a name whose last label is a number as an IPv4 address, so a
         // mistyped address such as 192.0.2.300 is no name either.
-        let last_is_number = text
-            .rsplit('.')
-            .next()
-            .is_some_and(|label| label.bytes().all(|byte| byte.is_ascii_digit()));
+        let last_is_number = text.rsplit('.').next().is_some_and(is_number);
         (text.len() <= 253 && text.split('.').all(is_label) && !last_is_number)
             .then(|| Self(text.to_string()))
+    }
+}
+
+/// A number as browsers read one in a host: decimal, or hexadecimal after `0x`, where a bare
+/// `0x` counts as zero (the WHATWG URL Standard's "ends in a number").
+fn is_number(label: &str) -> bool {
+    match label
+        .strip_prefix("0x")
+        .or_else(|| label.strip_prefix("0X"))
+    {
+        Some(digits) => digits.bytes().all(|byte| byte.is_ascii_hexdigit()),
+        None => label.bytes().all(|byte| byte.is_ascii_digit()),
     }
 }
 
@@ -66,6 +75,10 @@ mod tests {
             ("devbox", "devbox"),
             ("Dev-Box.example.net", "Dev-Box.example.net"),
             ("1password.example", "1password.example"),
+            ("ox", "ox"),
+            ("0xyz.example", "0xyz.example"),
+            ("0x10.example", "0x10.example"),
+            ("devbox.0xg", "devbox.0xg"),
             ("192.0.2.1", "192.0.2.1"),
             ("2001:db8::1", "[2001:db8::1]"),
         ] {
@@ -95,6 +108,11 @@ mod tests {
             "端末",
             "192.0.2.300",
             "123",
+            "0x7f000001",
+            "0X1F",
+            "0x",
+            "devbox.0x10",
+            "devbox.0X",
             &long_label,
             &long_name,
         ] {
