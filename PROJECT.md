@@ -10,6 +10,7 @@ The specification is in `docs/spec/`:
 - `question-images.md`: screenshot attachments, annotations, drafts and the agent's image references
 - `interaction.md`: how diagrams are moved, how arrivals from the LLM are announced, and which operations the screen promises (keyboard, focus, reduced motion)
 - `server.md`: start-up, the commands the agent uses, and the stored data
+- `remote-access.md`: the environment variables that let a browser on another host open the page (listen address, port range, the host shown in URLs)
 - `ps.md`: `shoryo ps`, the list of topics and their servers that a person (or the agent) uses to find a page URL or a server to stop
 - `skill.md`: what the shoryo skill tells the agent to do
 - `text-format.md`: which Markdown formatting the screen interprets in text parts and short texts, and where
@@ -53,7 +54,7 @@ The specification is in `docs/spec/`:
 
 ## Constraints
 
-- The server listens on 127.0.0.1 only unless `--bind` is given, and then warns that the page is plain HTTP.
+- The server listens on 127.0.0.1 only, unless `--bind` or the environment variable `SHORYO_BIND` names another address; then it warns that the page is plain HTTP. `SHORYO_PUBLIC_HOST` (the host in printed URLs) and `SHORYO_PORT_RANGE` (the ports to choose from) also shape what `shoryo start` prints (`docs/spec/remote-access.md`). Tests that run the binary remove all three from its environment unless they set them on purpose.
 - A topic's data lives in the per-user data directory, outside the repository, and shoryo never deletes it on its own (`docs/spec/server.md`, "記録の置き場所と寿命"). Never write brainstorm records into a repository.
 - The agent passes structured data only. It never writes HTML for the screen, and it never writes a question's text into the chat.
 - Distribution is a GitHub release installed through mise's github backend, so the binary must run without any file beside it.

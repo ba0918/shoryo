@@ -14,10 +14,16 @@ pub struct Env {
     pub data: PathBuf,
     pub config: PathBuf,
     pub work: PathBuf,
+    exported: Vec<(&'static str, String)>,
 }
 
 impl Env {
     pub fn new() -> Self {
+        Self::exporting(&[])
+    }
+
+    /// An environment whose shell exports `variables`; every command sees them.
+    pub fn exporting(variables: &[(&'static str, &str)]) -> Self {
         let root = tempfile::Builder::new()
             .prefix("shoryo-test-")
             .tempdir()
@@ -32,6 +38,10 @@ impl Env {
             data,
             config,
             work,
+            exported: variables
+                .iter()
+                .map(|(name, value)| (*name, (*value).to_string()))
+                .collect(),
         }
     }
 
@@ -56,7 +66,11 @@ impl Env {
             .env("XDG_DATA_HOME", &self.data)
             .env("XDG_CONFIG_HOME", &self.config)
             .env_remove("HTTP_PROXY")
-            .env_remove("http_proxy");
+            .env_remove("http_proxy")
+            .env_remove("SHORYO_BIND")
+            .env_remove("SHORYO_PUBLIC_HOST")
+            .env_remove("SHORYO_PORT_RANGE")
+            .envs(self.exported.iter().map(|(name, value)| (name, value)));
         command
     }
 

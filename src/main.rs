@@ -2,18 +2,19 @@
 
 mod cli;
 mod client;
+mod environment;
 mod ps;
 
 use cli::{Cli, Commands};
 
 use std::io::Read;
-use std::net::IpAddr;
+use std::net::{IpAddr, Ipv4Addr};
 use std::path::PathBuf;
 use std::process::ExitCode;
 
 use clap::Parser;
 use shoryo_server::location::{TopicLocation, TopicName};
-use shoryo_server::{ServeOptions, serve};
+use shoryo_server::{Port, ServeOptions, serve};
 
 fn main() -> ExitCode {
     match run(Cli::parse().command) {
@@ -79,11 +80,22 @@ fn run(command: Commands) -> Result<(), String> {
     }
 }
 
-fn start(topic: &str, bind: IpAddr, port: Option<u16>) -> Result<(), String> {
+fn start(topic: &str, bind: Option<IpAddr>, port: Option<u16>) -> Result<(), String> {
+    // A variable its flag replaces is not read, so a wrong value there refuses nothing.
+    let bind = match bind {
+        Some(address) => address,
+        None => environment::bind()?.unwrap_or(IpAddr::V4(Ipv4Addr::LOCALHOST)),
+    };
+    let port = match port {
+        Some(0) => Port::Free,
+        Some(port) => Port::Fixed(port),
+        None => environment::port_range()?.map_or(Port::Free, Port::LowestFreeIn),
+    };
     let options = ServeOptions {
         location: locate(topic)?,
         bind,
         port,
+        public_host: environment::public_host()?,
     };
     serve(options, |started| {
         println!("shoryo is serving topic {topic} at {}", started.url);
@@ -91,7 +103,7 @@ fn start(topic: &str, bind: IpAddr, port: Option<u16>) -> Result<(), String> {
             eprintln!("shoryo: warning: {warning}");
         }
     })
-    .map_err(|error| error.to_string())
+    .map_err(|error| environment::describe(&error))
 }
 
 fn post(topic: &str, route: &str, body: String) -> Result<serde_json::Value, String> {

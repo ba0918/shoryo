@@ -69,8 +69,8 @@ supported agents and installation options.
 ## Use
 
 Ask your agent to "do this brainstorm in shoryo". It starts the topic's server and gives you a
-URL to open in your browser. The server listens on `127.0.0.1` by default. Using `--bind` to
-listen elsewhere exposes the page over plain HTTP.
+URL to open in your browser. The server listens on `127.0.0.1` by default. To open the page
+from another machine, see [Open the page from another machine](#open-the-page-from-another-machine).
 
 Use the header to switch between English and Japanese and choose a light, dark or system
 theme. These settings apply across topics. On Linux, the default config file is
@@ -99,6 +99,34 @@ with `shoryo start`.
 Topic data stays outside the repository in your per-user data directory. On Linux, the
 default location is `~/.local/share/shoryo/`. shoryo never deletes this data. Remove a topic's
 directory yourself when you no longer need it.
+
+### Open the page from another machine
+
+When shoryo runs on one machine and your browser on another, set these environment variables
+where your agent runs `shoryo start`. The agent still runs `shoryo start <topic>` without
+options, and the URL it gives you opens as it is.
+
+| Variable | What it sets | Value |
+|---|---|---|
+| `SHORYO_BIND` | The address to listen on | One IP address |
+| `SHORYO_PUBLIC_HOST` | The host in the URLs shoryo prints | A host name or an IP address, without a scheme, port or path |
+| `SHORYO_PORT_RANGE` | The ports to choose from; the lowest free one is used | `N-M`, both ends included, from 1 to 65535 |
+
+```sh
+export SHORYO_BIND=100.64.0.10
+export SHORYO_PUBLIC_HOST=devbox
+export SHORYO_PORT_RANGE=18700-18709
+```
+
+Each variable works on its own, and an unset or empty one keeps the default: `127.0.0.1`, the
+listen address in URLs (`127.0.0.1` when listening on every address), and any free port.
+`--bind` overrides `SHORYO_BIND`, and `--port` overrides `SHORYO_PORT_RANGE`; `--port 0` takes
+any free port. With an invalid value, or when no port in the range is free, `shoryo start`
+prints the reason and does not start.
+
+Listening on an address other than `127.0.0.1`, by variable or by `--bind`, exposes the page
+over plain HTTP: anyone on the network path can read it, and anyone who has the URL can answer
+for you. `shoryo start` prints a warning when it does.
 
 ### Explanation-format change (0.1.1)
 
@@ -150,6 +178,7 @@ See [GitHub's publishing-source guide](https://docs.github.com/en/pages/getting-
 - [The screen](docs/spec/screen.md)
 - [Diagram controls, notifications and keyboard access](docs/spec/interaction.md)
 - [Start-up, the agent's commands and the stored data](docs/spec/server.md)
+- [Opening the page from another host](docs/spec/remote-access.md)
 - [Listing topics and their servers (`shoryo ps`)](docs/spec/ps.md)
 - [The shoryo skill](docs/spec/skill.md)
 - [Glossary](CONTEXT.md)

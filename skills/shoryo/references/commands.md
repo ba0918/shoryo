@@ -9,7 +9,7 @@ A topic name uses letters, digits, `.`, `_` and `-` only.
 
 | Command | What it does | Prints |
 |---|---|---|
-| `shoryo start <topic> [--port N] [--bind ADDR]` | Starts the topic's server and keeps running until stopped. Resumes the topic when it has data. Refuses when the topic's server is already running. | One line with the page URL. With `--bind` other than 127.0.0.1, a warning on stderr that the page is plain HTTP. |
+| `shoryo start <topic> [--port N] [--bind ADDR]` | Starts the topic's server and keeps running until stopped. Resumes the topic when it has data. Refuses when the topic's server is already running. Run it without options; see "Environment variables of `start`". | One line with the page URL. When it listens on an address other than 127.0.0.1, a warning on stderr that the page is plain HTTP. |
 | `shoryo round <topic> [FILE]` | Puts the next round on the screen. Reads the round JSON from FILE, or from stdin. | `Round N is on the screen: <URL>` — never the round's content. |
 | `shoryo wait <topic> [--ack ID,ID…] [--timeout SECONDS]` | Acknowledges the events with the given ids, then waits until there is at least one unacknowledged event and prints all of them. With `--timeout`, returns `{"events":[]}` when nothing happens in time; without it, waits as long as it takes. | `{"events":[…]}` |
 | `shoryo reply <topic> <ASK_ID> [FILE]` | Replies to an ask. Reads the reply JSON from FILE, or from stdin. The reply appears on the open page at once. Accepted for asks of a round already sent. | Nothing. |
@@ -39,6 +39,24 @@ on stderr, and `ps` exits with status 0.
 
 Result selectors are mutually exclusive and work online and offline. Unknown round numbers or
 decision/question/ask IDs fail instead of returning the full topic. A missing topic is not created by reading.
+
+## Environment variables of `start`
+
+The person may set these on the machine so that the page opens in a browser on another host.
+Only `start` reads them. Run plain `shoryo start <topic>` either way, without `--bind` or
+`--port`, and hand over the printed URL as it is.
+
+| Variable | What it sets | Value |
+|---|---|---|
+| `SHORYO_BIND` | The address to listen on, unless `--bind` is given. | One IP address |
+| `SHORYO_PUBLIC_HOST` | The host in every URL shoryo prints (`start`, `round`, `ps`). Commands still connect to the listen address. | A host name or an IP address, without a scheme, port or path |
+| `SHORYO_PORT_RANGE` | The ports to choose from, unless `--port` is given; the lowest free one is used. | `N-M`, both ends included, 1 to 65535 |
+
+An unset or empty variable keeps the default: 127.0.0.1, the listen address in URLs
+(127.0.0.1 when listening on every address), any free port. An invalid value, or a range with
+no free port, stops `start` with `shoryo: <reason>` and status 1. Tell the person that reason;
+do not get around it with `--bind` or `--port`, because the resulting URL may not open from
+their browser.
 
 ## Where the data lives
 
