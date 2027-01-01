@@ -92,7 +92,7 @@ impl fmt::Display for ServerError {
             Self::NoFreePort { range, bind, error } => {
                 write!(
                     f,
-                    "no free port in SHORYO_PORT_RANGE {range} on {bind}; `shoryo ps \
+                    "no free port in {range} on {bind}; `shoryo ps \
                      --all-repos` lists shoryo's servers, and other programs may hold the rest"
                 )?;
                 // An address this machine lacks, or ports it may not use, would otherwise read
@@ -254,6 +254,7 @@ mod tests {
         let in_use = message(std::io::ErrorKind::AddrInUse);
         let denied = message(std::io::ErrorKind::PermissionDenied);
 
+        assert!(in_use.starts_with("no free port in 20-22 on 127.0.0.1; "));
         assert!(in_use.ends_with("other programs may hold the rest"));
         assert_eq!(denied, format!("{in_use} (port 22: permission denied)"));
     }

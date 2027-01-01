@@ -103,7 +103,7 @@ fn start(topic: &str, bind: Option<IpAddr>, port: Option<u16>) -> Result<(), Str
             eprintln!("shoryo: warning: {warning}");
         }
     })
-    .map_err(|error| error.to_string())
+    .map_err(|error| environment::describe(&error))
 }
 
 fn post(topic: &str, route: &str, body: String) -> Result<serde_json::Value, String> {
