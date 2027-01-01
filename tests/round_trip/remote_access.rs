@@ -18,8 +18,10 @@ fn refused(env: &Env, args: &[&str]) -> Output {
     }
 }
 
-/// Listeners on `count` consecutive ports of `address`; dropping one frees its port. Each test
-/// uses a loopback address of its own, so no other test takes a freed port.
+/// Listeners on `count` consecutive ports of `address`; dropping one frees its port. A test
+/// that frees a port uses a loopback address of its own, which keeps the tests of this file
+/// apart. A server listening on every address could still be given the freed number before the
+/// test takes it again, which is possible but very unlikely.
 fn consecutive_ports(address: &str, count: u16) -> (u16, Vec<TcpListener>) {
     (0..100)
         .find_map(|_| {
