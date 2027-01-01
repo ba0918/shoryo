@@ -226,7 +226,13 @@ fn an_ipv6_public_host_is_bracketed_in_the_url() {
 
 #[test]
 fn an_invalid_public_host_refuses_the_start() {
-    for value in ["devbox:80", "http://devbox", "devbox/path", "two words"] {
+    for value in [
+        "devbox:80",
+        "http://devbox",
+        "devbox/path",
+        "two words",
+        "0.0.0.0",
+    ] {
         assert_invalid(PUBLIC_HOST, value);
     }
 }

@@ -15,10 +15,12 @@ pub enum UrlHost {
 pub struct HostName(String);
 
 impl UrlHost {
-    /// Reads an IP address or a host name, without a scheme, a port or a path.
+    /// Reads an IP address or a host name, without a scheme, a port or a path. The addresses
+    /// that stand for every address are refused.
     pub fn parse(text: &str) -> Option<Self> {
-        match text.parse() {
-            Ok(address) => Some(Self::Address(address)),
+        match text.parse::<IpAddr>() {
+            // 0.0.0.0 and :: mean every address when listening; no browser opens them.
+            Ok(address) => (!address.is_unspecified()).then_some(Self::Address(address)),
             Err(_) => HostName::parse(text).map(Self::Name),
         }
     }
@@ -113,6 +115,8 @@ mod tests {
             "0x",
             "devbox.0x10",
             "devbox.0X",
+            "0.0.0.0",
+            "::",
             &long_label,
             &long_name,
         ] {
