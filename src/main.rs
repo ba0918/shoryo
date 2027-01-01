@@ -2,12 +2,13 @@
 
 mod cli;
 mod client;
+mod environment;
 mod ps;
 
 use cli::{Cli, Commands};
 
 use std::io::Read;
-use std::net::IpAddr;
+use std::net::{IpAddr, Ipv4Addr};
 use std::path::PathBuf;
 use std::process::ExitCode;
 
@@ -79,7 +80,12 @@ fn run(command: Commands) -> Result<(), String> {
     }
 }
 
-fn start(topic: &str, bind: IpAddr, port: Option<u16>) -> Result<(), String> {
+fn start(topic: &str, bind: Option<IpAddr>, port: Option<u16>) -> Result<(), String> {
+    // A variable its flag replaces is not read, so a wrong value there refuses nothing.
+    let bind = match bind {
+        Some(address) => address,
+        None => environment::bind()?.unwrap_or(IpAddr::V4(Ipv4Addr::LOCALHOST)),
+    };
     let options = ServeOptions {
         location: locate(topic)?,
         bind,

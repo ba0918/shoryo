@@ -12,6 +12,7 @@ mod large_responses;
 mod lifecycle;
 mod page_stream;
 mod ps;
+mod remote_access;
 mod selective_results;
 mod skill_examples;
 mod times;

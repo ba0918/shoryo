@@ -1,7 +1,7 @@
 use super::ps::PsArgs;
 use clap::{Args, Parser, Subcommand};
 use shoryo_server::{AskId, DecisionId, QuestionId, ResultSelection};
-use std::net::{IpAddr, Ipv4Addr};
+use std::net::IpAddr;
 use std::path::PathBuf;
 
 /// Run brainstorm rounds on a local browser screen instead of the chat.
@@ -18,8 +18,9 @@ pub(super) enum Commands {
     Start {
         topic: String,
         /// The address to listen on; anything but 127.0.0.1 serves plain HTTP to others.
-        #[arg(long, default_value_t = IpAddr::V4(Ipv4Addr::LOCALHOST))]
-        bind: IpAddr,
+        /// Without it SHORYO_BIND decides, or 127.0.0.1 when that is unset.
+        #[arg(long)]
+        bind: Option<IpAddr>,
         /// A fixed port; without it a free port is used.
         #[arg(long)]
         port: Option<u16>,
