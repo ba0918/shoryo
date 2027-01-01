@@ -10,6 +10,7 @@ The specification is in `docs/spec/`:
 - `question-images.md`: screenshot attachments, annotations, drafts and the agent's image references
 - `interaction.md`: how diagrams are moved, how arrivals from the LLM are announced, and which operations the screen promises (keyboard, focus, reduced motion)
 - `server.md`: start-up, the commands the agent uses, and the stored data
+- `remote-access.md`: the environment variables that let a browser on another host open the page (listen address, port range, the host shown in URLs)
 - `ps.md`: `shoryo ps`, the list of topics and their servers that a person (or the agent) uses to find a page URL or a server to stop
 - `skill.md`: what the shoryo skill tells the agent to do
 - `text-format.md`: which Markdown formatting the screen interprets in text parts and short texts, and where
