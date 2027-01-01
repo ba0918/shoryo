@@ -4,6 +4,8 @@
 use std::net::TcpListener;
 use std::process::Output;
 
+use serde_json::json;
+
 use crate::harness::{Env, first_round, text};
 
 const BIND: &str = "SHORYO_BIND";
@@ -245,14 +247,12 @@ fn empty_variables_count_as_unset() {
 #[test]
 fn commands_other_than_start_do_not_read_the_variables() {
     let env = Env::new();
-    let _server = env.start("store", &[]);
-
-    for args in [
-        ["result", "store"].as_slice(),
-        &["wait", "store", "--timeout", "0"],
-        &["ps"],
-        &["stop", "store"],
-    ] {
+    let server = env.start("store", &[]);
+    std::fs::write(env.work.join("round.json"), first_round()).expect("the round can be written");
+    let reply = json!({ "parts": [{"type":"text","body":"It is one file on disk."}] });
+    std::fs::write(env.work.join("reply.json"), reply.to_string())
+        .expect("the reply can be written");
+    let run = |args: &[&str]| {
         let output = env
             .command(args)
             .env(BIND, "not-an-address")
@@ -261,5 +261,19 @@ fn commands_other_than_start_do_not_read_the_variables() {
             .output()
             .expect("the command runs");
         assert!(output.status.success(), "{args:?}: {}", text(&output));
+    };
+
+    run(&["round", "store", "round.json"]);
+    let asked = server.operate(json!({ "op": "ask", "question": "q1", "text": "Explain more" }));
+    assert_eq!(asked, 200);
+    let ask = server.view()["topic"]["rounds"][0]["asks"][0]["id"].to_string();
+    for args in [
+        ["reply", "store", &ask, "reply.json"].as_slice(),
+        &["result", "store"],
+        &["wait", "store", "--timeout", "0"],
+        &["ps"],
+        &["stop", "store"],
+    ] {
+        run(args);
     }
 }
