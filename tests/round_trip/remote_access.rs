@@ -4,9 +4,10 @@
 use std::net::TcpListener;
 use std::process::Output;
 
-use crate::harness::{Env, text};
+use crate::harness::{Env, first_round, text};
 
 const BIND: &str = "SHORYO_BIND";
+const PUBLIC_HOST: &str = "SHORYO_PUBLIC_HOST";
 const PORT_RANGE: &str = "SHORYO_PORT_RANGE";
 
 /// What `start` printed when it refused to serve.
@@ -178,8 +179,57 @@ fn an_invalid_port_range_refuses_the_start() {
 }
 
 #[test]
+fn every_printed_url_names_the_public_host_and_the_commands_still_connect() {
+    // `.invalid` never resolves (RFC 2606), so a command that used the name would fail.
+    let env = Env::exporting(&[(PUBLIC_HOST, "devbox.invalid")]);
+    let mut server = env.start("store", &[]);
+    let url = server.url.clone();
+
+    let round = env.run(&["round", "store"], &first_round());
+    let listed = env.run(&["ps", "--format", "json"], "");
+    let table = env.run(&["ps"], "");
+    let wait = env.run(&["wait", "store", "--timeout", "0"], "");
+    let result = env.run(&["result", "store"], "");
+
+    assert!(url.starts_with("http://devbox.invalid:"), "{url}");
+    assert!(text(&round).contains(&url), "{}", text(&round));
+    let listed: serde_json::Value = serde_json::from_slice(&listed.stdout).expect("ps prints JSON");
+    assert_eq!(listed[0]["server"]["url"], url);
+    assert!(text(&table).contains(&url), "{}", text(&table));
+    for output in [&round, &wait, &result] {
+        assert!(output.status.success(), "{}", text(output));
+    }
+    // The port and the path are the ones the server listens on.
+    server.url = url.replace("devbox.invalid", "127.0.0.1");
+    assert!(server.view()["topic"].is_object());
+    let stop = env.run(&["stop", "store"], "");
+    assert!(stop.status.success(), "{}", text(&stop));
+    server.finish();
+}
+
+#[test]
+fn an_ipv6_public_host_is_bracketed_in_the_url() {
+    let env = Env::exporting(&[(PUBLIC_HOST, "2001:db8::1")]);
+
+    let server = env.start("store", &[]);
+
+    assert!(
+        server.url.starts_with("http://[2001:db8::1]:"),
+        "{}",
+        server.url
+    );
+}
+
+#[test]
+fn an_invalid_public_host_refuses_the_start() {
+    for value in ["devbox:80", "http://devbox", "devbox/path", "two words"] {
+        assert_invalid(PUBLIC_HOST, value);
+    }
+}
+
+#[test]
 fn empty_variables_count_as_unset() {
-    let env = Env::exporting(&[(BIND, ""), (PORT_RANGE, "")]);
+    let env = Env::exporting(&[(BIND, ""), (PUBLIC_HOST, ""), (PORT_RANGE, "")]);
 
     let server = env.start("store", &[]);
 
@@ -204,6 +254,7 @@ fn commands_other_than_start_do_not_read_the_variables() {
         let output = env
             .command(args)
             .env(BIND, "not-an-address")
+            .env(PUBLIC_HOST, "http://devbox")
             .env(PORT_RANGE, "abc")
             .output()
             .expect("the command runs");

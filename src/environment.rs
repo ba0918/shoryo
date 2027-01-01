@@ -3,14 +3,24 @@
 use std::ffi::OsString;
 use std::net::IpAddr;
 
-use shoryo_server::PortRange;
+use shoryo_server::{PortRange, UrlHost};
 
 const BIND: &str = "SHORYO_BIND";
+const PUBLIC_HOST: &str = "SHORYO_PUBLIC_HOST";
 const PORT_RANGE: &str = "SHORYO_PORT_RANGE";
 
 /// The address to listen on when `--bind` is not given.
 pub(super) fn bind() -> Result<Option<IpAddr>, String> {
     read(BIND, "an IP address", |value| value.parse().ok())
+}
+
+/// The host the printed URLs name instead of the listen address.
+pub(super) fn public_host() -> Result<Option<UrlHost>, String> {
+    read(
+        PUBLIC_HOST,
+        "a host name or an IP address without a scheme, port or path",
+        UrlHost::parse,
+    )
 }
 
 /// The ports to choose from when `--port` is not given.

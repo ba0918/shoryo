@@ -9,6 +9,7 @@ mod listen;
 pub mod listing;
 pub mod location;
 pub mod store;
+mod url_host;
 
 use std::fmt;
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
@@ -20,6 +21,7 @@ use store::{Endpoint, EndpointFile, Lock};
 
 pub use listen::{Port, PortRange};
 pub use shoryo_core::{AskId, DecisionId, QuestionId, ResultSelection};
+pub use url_host::{HostName, UrlHost};
 
 #[derive(Debug)]
 pub enum ServerError {
@@ -111,6 +113,8 @@ pub struct ServeOptions {
     pub location: TopicLocation,
     pub bind: IpAddr,
     pub port: Port,
+    /// The host in the page's URL; `None` shows the address the commands connect to.
+    pub public_host: Option<UrlHost>,
 }
 
 /// What the binary prints once the server listens.
@@ -136,7 +140,8 @@ pub fn serve(options: ServeOptions, on_started: impl FnOnce(&Started)) -> Result
         let (listener, port) = listen::listen(options.bind, options.port).await?;
         let secret = secret()?;
         let host = page_host(options.bind);
-        let url = format!("http://{}/s/{secret}/", SocketAddr::new(host, port));
+        let url_host = options.public_host.unwrap_or(UrlHost::Address(host));
+        let url = format!("http://{url_host}:{port}/s/{secret}/");
         let endpoint = EndpointFile::write(
             &options.location,
             &Endpoint {

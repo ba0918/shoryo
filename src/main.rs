@@ -95,6 +95,7 @@ fn start(topic: &str, bind: Option<IpAddr>, port: Option<u16>) -> Result<(), Str
         location: locate(topic)?,
         bind,
         port,
+        public_host: environment::public_host()?,
     };
     serve(options, |started| {
         println!("shoryo is serving topic {topic} at {}", started.url);

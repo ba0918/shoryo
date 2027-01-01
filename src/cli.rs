@@ -15,6 +15,8 @@ pub(super) struct Cli {
 #[derive(Subcommand)]
 pub(super) enum Commands {
     /// Start the topic's server and keep it running; prints the page's URL.
+    ///
+    /// SHORYO_PUBLIC_HOST, a host name or an IP address, replaces the host in printed URLs.
     Start {
         topic: String,
         /// The address to listen on; anything but 127.0.0.1 serves plain HTTP to others.

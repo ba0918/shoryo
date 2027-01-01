@@ -20,7 +20,8 @@ pub struct Endpoint {
     pub host: IpAddr,
     pub port: u16,
     pub secret: String,
-    /// The page's URL, as printed at start-up.
+    /// The page's URL, as printed at start-up. Its host is for the person's browser and may not
+    /// resolve here, so commands never connect through it.
     pub url: String,
     /// The facts below are read with defaults, so a server started by an older binary, whose
     /// endpoint has none of them, is still reached.
