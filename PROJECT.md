@@ -54,7 +54,7 @@ The specification is in `docs/spec/`:
 
 ## Constraints
 
-- The server listens on 127.0.0.1 only unless `--bind` is given, and then warns that the page is plain HTTP.
+- The server listens on 127.0.0.1 only, unless `--bind` or the environment variable `SHORYO_BIND` names another address; then it warns that the page is plain HTTP. `SHORYO_PUBLIC_HOST` (the host in printed URLs) and `SHORYO_PORT_RANGE` (the ports to choose from) also shape what `shoryo start` prints (`docs/spec/remote-access.md`). Tests that run the binary remove all three from its environment unless they set them on purpose.
 - A topic's data lives in the per-user data directory, outside the repository, and shoryo never deletes it on its own (`docs/spec/server.md`, "記録の置き場所と寿命"). Never write brainstorm records into a repository.
 - The agent passes structured data only. It never writes HTML for the screen, and it never writes a question's text into the chat.
 - Distribution is a GitHub release installed through mise's github backend, so the binary must run without any file beside it.

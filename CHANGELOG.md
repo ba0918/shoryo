@@ -5,6 +5,15 @@ All notable changes to shoryo are recorded here. The version follows
 
 ## [Unreleased]
 
+### Added
+
+- Open the page from a browser on another machine without passing options each time. Set
+  `SHORYO_BIND` (the address to listen on), `SHORYO_PUBLIC_HOST` (the host in printed URLs)
+  and `SHORYO_PORT_RANGE` (`N-M`, the lowest free port is used), and a plain
+  `shoryo start <topic>` prints a URL that opens there. `--bind` and `--port` override the
+  variables. An invalid value or a range with no free port stops the start with an error.
+  Without the variables, nothing changes.
+
 ## [0.8.0] - 2026-12-27
 
 ### Added
