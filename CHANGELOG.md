@@ -5,6 +5,8 @@ All notable changes to shoryo are recorded here. The version follows
 
 ## [Unreleased]
 
+## [0.9.0] - 2027-01-02
+
 ### Added
 
 - Open the page from a browser on another machine without passing options each time. Set
@@ -398,7 +400,8 @@ The first release.
 - Releases carry a static Linux x86_64 binary that mise's github backend can install
   (`mise use -g github:ba0918/shoryo`).
 
-[Unreleased]: https://github.com/ba0918/shoryo/compare/v0.8.0...HEAD
+[Unreleased]: https://github.com/ba0918/shoryo/compare/v0.9.0...HEAD
+[0.9.0]: https://github.com/ba0918/shoryo/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/ba0918/shoryo/compare/v0.7.2...v0.8.0
 [0.7.2]: https://github.com/ba0918/shoryo/compare/v0.7.1...v0.7.2
 [0.7.1]: https://github.com/ba0918/shoryo/compare/v0.7.0...v0.7.1
